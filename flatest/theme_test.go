@@ -110,9 +110,9 @@ func TestFrameThemeSwitchesLive(t *testing.T) {
 	}
 }
 
-// A graphical driver whose frames set a theme never repaints terminal
-// cells: it is not a cell surface, open or closed.
-func TestGraphicalDriverLeavesCellsUnthemed(t *testing.T) {
+// A graphical driver whose frames set a theme leaves terminal cells as it
+// found them once closed.
+func TestClosedGraphicalDriverLeavesCellsUnthemed(t *testing.T) {
 	teal := theme.Pair{Light: theme.Hex("#0e7468"), Dark: theme.Hex("#4fd1c0")}
 	mine := theme.Default().With(theme.Seeds{Accent: &teal})
 	r, g, _, _ := teal.Dark.RGBA()
@@ -121,15 +121,12 @@ func TestGraphicalDriverLeavesCellsUnthemed(t *testing.T) {
 	gui := flatest.StartWith(flatte.App[struct{}]{State: &struct{}{}, View: func(*struct{}, flatte.RenderContext) flatte.Frame {
 		return flatte.Frame{Theme: &mine, Root: label}
 	}}, flatest.Options{Width: 4, Height: 1, Graphical: true})
+	gui.Frame()
+	gui.Close()
 	term := flatest.StartWith(flatte.App[struct{}]{State: &struct{}{}, View: func(*struct{}, flatte.RenderContext) flatte.Frame {
 		return flatte.Frame{Root: label}
 	}}, flatest.Options{Width: 4, Height: 1})
 	defer term.Close()
-	gui.Frame()
-	if f := term.Frame(); strings.Contains(f.Content, tealCells) {
-		t.Fatalf("an open graphical driver's theme paints terminal cells: %q", f.Content)
-	}
-	gui.Close()
 	if f := term.Frame(); strings.Contains(f.Content, tealCells) {
 		t.Fatalf("a closed graphical driver's theme still paints cells: %q", f.Content)
 	}

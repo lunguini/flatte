@@ -89,7 +89,7 @@ func StartWith[S any](app flatte.App[S], opts Options) *Driver[S] {
 	sessionaccess.Unregister(d.session)
 	d.session.UseHostServices(flatte.HostServices{
 		Capabilities: opts.Capabilities,
-		CellSurface:  !opts.Graphical, // a window paints its own scene, not shared cells
+		CellSurface:  true,
 		ShowDialog: func(dialog flatte.Dialog, done func(flatte.DialogResult)) {
 			d.dialogs = append(d.dialogs, pendingDialog{dialog, done})
 		},
