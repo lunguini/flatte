@@ -6,6 +6,7 @@ package flatest
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/lunguini/flatte"
@@ -75,10 +76,7 @@ func StartWith[S any](app flatte.App[S], opts Options) *Driver[S] {
 	d.session = flatte.NewSession(context.Background(), app)
 	if opts.Theme != nil {
 		d.session.UseTheme(*opts.Theme)
-		if !opts.Graphical {
-			layout.UseCellTheme(&d.session.Theme(false).Dark)
-			d.themedCells = true
-		}
+		d.themedCells = !opts.Graphical // its cells paint in it (stepSession)
 	}
 	access, ok := sessionaccess.For(d.session)
 	if !ok {
@@ -99,7 +97,7 @@ func StartWith[S any](app flatte.App[S], opts Options) *Driver[S] {
 		Beep: func() { d.beeps++ },
 	})
 	initial := flatte.ResizeEvent{Width: opts.Width, Height: opts.Height}
-	d.stepResult(d.session.Step(flatte.StepInput{Start: &initial, UpdatesPending: true}))
+	d.stepResult(d.stepSession(flatte.StepInput{Start: &initial, UpdatesPending: true}))
 	d.render()
 	return d
 }
@@ -125,8 +123,35 @@ func (d *Driver[S]) Send(ev flatte.Event) flatte.Frame {
 }
 
 // render asks the shared session step core to settle and paint a cell frame.
+// cells serialises driver steps: the cell palette terminal cells resolve
+// roles from is process-wide, so each step paints under its own driver's
+// palette (or none) and leaves none behind, and drivers in parallel tests
+// never see each other's themes.
+var cells sync.Mutex
+
+func (d *Driver[S]) stepSession(in flatte.StepInput) flatte.StepResult {
+	cells.Lock()
+	defer cells.Unlock()
+	layout.UseCellTheme(d.cellPalette())
+	defer layout.UseCellTheme(nil)
+	return d.session.Step(in)
+}
+
+// cellPalette is the palette this driver's cells paint in: its session's
+// theme once one was installed for cells (Options.Theme on a terminal, or
+// a frame's Theme), else none.
+func (d *Driver[S]) cellPalette() *theme.Palette {
+	if !d.themedCells && d.session.ThemeVersion() == 0 {
+		return nil
+	}
+	if th := d.session.Theme(false); th != nil {
+		return &th.Dark
+	}
+	return nil
+}
+
 func (d *Driver[S]) render() flatte.Frame {
-	result := d.session.Step(flatte.StepInput{FrameDue: true, RenderContext: d.renderContext()})
+	result := d.stepSession(flatte.StepInput{FrameDue: true, RenderContext: d.renderContext()})
 	d.stepResult(result)
 	return result.Frame
 }
@@ -137,7 +162,7 @@ func (d *Driver[S]) step(ev flatte.Event) {
 		d.width = e.Width
 		d.height = e.Height
 	}
-	d.stepResult(d.session.Step(flatte.StepInput{Events: []flatte.Event{ev}, UpdatesPending: true, RenderContext: d.renderContext()}))
+	d.stepResult(d.stepSession(flatte.StepInput{Events: []flatte.Event{ev}, UpdatesPending: true, RenderContext: d.renderContext()}))
 }
 
 func (d *Driver[S]) stepResult(result flatte.StepResult) {
@@ -145,7 +170,7 @@ func (d *Driver[S]) stepResult(result flatte.StepResult) {
 }
 
 func (d *Driver[S]) applyUpdates() {
-	d.stepResult(d.session.Step(flatte.StepInput{UpdatesPending: true, RenderContext: d.renderContext()}))
+	d.stepResult(d.stepSession(flatte.StepInput{UpdatesPending: true, RenderContext: d.renderContext()}))
 }
 
 // Settle runs every pending async body (to fixpoint — a body may dispatch
@@ -247,12 +272,6 @@ func (d *Driver[S]) Quit() bool { return d.quit }
 // Close calls the app's OnExit hook, mirroring what Run does on loop exit.
 // Call it at the end of a test to verify state-save callbacks.
 func (d *Driver[S]) Close() {
-	// The cell palette is process-wide: undo what this driver's session
-	// installed, graphical or not.
-	if d.themedCells || d.session.ThemeVersion() > 0 {
-		layout.UseCellTheme(nil)
-		d.themedCells = false
-	}
 	if d.close != nil {
 		d.close()
 		d.close = nil
