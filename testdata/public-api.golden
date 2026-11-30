@@ -1719,7 +1719,8 @@ flatui/layout package layout
   struct Row fields=3 comparable=false
   type Rule struct
   field Rule.NodeBase NodeBase [order=0]
-  struct Rule fields=1 comparable=false
+  field Rule.Hairline bool [order=1]
+  struct Rule fields=2 comparable=false
   type Run struct
   field Run.Text string [order=0]
   field Run.Style TextStyle [order=1]
