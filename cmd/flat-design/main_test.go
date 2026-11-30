@@ -175,6 +175,48 @@ func TestShowcaseThemesPassCheck(t *testing.T) {
 			}
 		}
 	}
+	// Each built-in theme in its own accent. (The accent dial's blues and
+	// teal are cut for Flatte's surfaces; With reports, not corrects, an
+	// app accent, so they are checked on Flatte's own only.)
+	for i := range themeNames {
+		s := &State{builtin: i, shape: 1, density: 1}
+		s.restyle()
+		if p := s.theme.Check(); len(p) > 0 {
+			t.Errorf("%s: %v", themeNames[i], p)
+		}
+	}
+}
+
+// The theme dial swaps the whole palette, the seeds riding on top, from
+// its popup or with t.
+func TestThemeDial(t *testing.T) {
+	th := theme.Default()
+	d := flatest.StartWith(app(), flatest.Options{Width: 120, Height: 40, Theme: &th})
+	t.Cleanup(d.Close)
+	if themeNames[0] != "Flatte" || len(themeNames) != len(theme.Builtin()) {
+		t.Fatalf("theme dial: %v", themeNames)
+	}
+	press(t, d, idTheme)
+	press(t, d, kit.OptionID(idTheme, 2))
+	gruvbox, _ := theme.ByName("gruvbox")
+	s := d.State()
+	if s.builtin != 2 || s.theme.Dark.Content != gruvbox.Dark.Content || s.theme.Size != gruvbox.Size {
+		t.Fatalf("theme %d not applied", s.builtin)
+	}
+	c := s.theme.Dark.Chrome
+	if frame := d.Frame().Content; !strings.Contains(frame, fmt.Sprintf("48;2;%d;%d;%d", c.R, c.G, c.B)) {
+		t.Error("cells not repainted in gruvbox's chrome")
+	}
+	d.Send(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'd'}) // a seed rides on the theme
+	if s := d.State(); s.theme.Dark.Content != gruvbox.Dark.Content || s.theme.Size == gruvbox.Size {
+		t.Error("density did not apply over the theme")
+	}
+	for range themeNames {
+		d.Send(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 't'})
+	}
+	if d.State().builtin != 2 {
+		t.Fatal("the theme dial does not cycle")
+	}
 }
 
 // The shell's rows sit inside their panes' padding (the pane's recipe): a

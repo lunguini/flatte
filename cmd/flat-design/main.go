@@ -41,6 +41,7 @@ var pageIcons = [pageCount]layout.IconName{layout.IconCircle, layout.IconInfo, l
 const (
 	idSidebar  = "sidebar"
 	pagePrefix = "page:"
+	idTheme    = "theme"
 	idDensity  = "density"
 	idShape    = "shape"
 	idAccent   = "accent"
@@ -61,8 +62,8 @@ const (
 	idFiles    = "files"
 )
 
-// themeNames are the dropdown demo's choices.
-var themeNames = []string{"System", "Light", "Dark"}
+// appearanceNames are the dropdown demo's choices.
+var appearanceNames = []string{"System", "Light", "Dark"}
 
 // controls are the focusable demo controls, in Tab order.
 var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idQuery, idCase, idWords, "check:format", "check:trim",
@@ -81,6 +82,7 @@ var accents = []struct {
 }
 
 var (
+	themeNames   = builtinNames()
 	densityNames = []string{"Compact", "Regular", "Comfortable"}
 	densities    = []theme.Density{theme.Compact, theme.Regular, theme.Comfortable}
 	shapeNames   = []string{"Square", "Subtle", "Round"}
@@ -91,6 +93,7 @@ var (
 // State is the page shown, the dials, and the component demos' state.
 type State struct {
 	page                   int
+	builtin                int // index into theme.Builtin()
 	density, shape, accent int // indexes into densities, shapes, accents
 	mode                   int // 0 follows the system, 1 light, 2 dark
 	theme                  theme.Theme
@@ -117,7 +120,7 @@ type State struct {
 // NewState opens on the colors in the default theme.
 func NewState() *State {
 	s := &State{density: 1, shape: 1, tab: 0, choice: 1, wrap: true, format: true, radio: 2, autosave: true, volume: 0.6}
-	s.dropdown.SetOptions(themeNames)
+	s.dropdown.SetOptions(appearanceNames)
 	s.restyle()
 	return s
 }
@@ -130,7 +133,7 @@ func (s *State) restyle() {
 		pair := accents[s.accent].pair
 		seeds.Accent = &pair
 	}
-	s.theme = theme.Default().With(seeds)
+	s.theme = theme.Builtin()[s.builtin].Theme.With(seeds)
 	switch s.mode { // one palette for both appearances pins the look
 	case 1:
 		s.theme.Dark = s.theme.Light
@@ -139,7 +142,7 @@ func (s *State) restyle() {
 	}
 }
 
-// Handle moves between pages (↑/↓, 1–5, a click), turns the dials (d, r,
+// Handle moves between pages (↑/↓, 1–5, a click), turns the dials (t, d, r,
 // a, or their segments) and quits (q).
 func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
@@ -160,6 +163,9 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			s.page = int(e.Rune - '1')
 		case e.Key == flatte.KeyCharacter && e.Rune == 'd':
 			s.density = (s.density + 1) % len(densities)
+			s.restyle()
+		case e.Key == flatte.KeyCharacter && e.Rune == 't':
+			s.builtin = (s.builtin + 1) % len(themeNames)
 			s.restyle()
 		case e.Key == flatte.KeyCharacter && e.Rune == 'r':
 			s.shape = (s.shape + 1) % len(shapes)
@@ -208,6 +214,8 @@ func dialKey(s *State, e flatte.KeyEvent) bool {
 
 func dialCount(id string) int {
 	switch id {
+	case idTheme:
+		return len(themeNames)
 	case idDensity:
 		return len(densities)
 	case idShape:
@@ -222,6 +230,8 @@ func dialCount(id string) int {
 
 func dialSelected(s *State, id string) int {
 	switch id {
+	case idTheme:
+		return s.builtin
 	case idDensity:
 		return s.density
 	case idShape:
@@ -297,7 +307,7 @@ func click(s *State, target string) {
 	if s.dialOpen != "" && target != s.dialOpen && !strings.HasPrefix(target, s.dialOpen+":") {
 		s.dialOpen = ""
 	}
-	for _, id := range []string{idDensity, idShape, idAccent, idMode} {
+	for _, id := range []string{idTheme, idDensity, idShape, idAccent, idMode} {
 		if target == id {
 			if s.dialOpen == id {
 				s.dialOpen = ""
@@ -322,6 +332,7 @@ func click(s *State, target string) {
 			}
 		}
 	}
+	dial(idTheme, len(themeNames), &s.builtin)
 	dial(idDensity, len(densities), &s.density)
 	dial(idShape, len(shapes), &s.shape)
 	dial(idAccent, len(accents), &s.accent)
@@ -423,9 +434,9 @@ func sidebar(s *State) layout.Node {
 	}}
 }
 
-// dials are the three seeds — density, shape, accent — as segmented
-// choices (named in their tooltips): the whole showcase restyles as they
-// turn.
+// dials are the theme and the three seeds — density, shape, accent — as
+// segmented choices (named in their tooltips): the whole showcase restyles
+// as they turn.
 func dials(s *State) layout.Node {
 	dial := func(name, id string, options []string, selected int) layout.Node {
 		return kit.Segmented{ID: id, Options: options, Selected: selected, Focused: s.focus == id, Tooltip: name, Open: s.dialOpen == id, Highlighted: s.dialIndex}.Layout()
@@ -438,6 +449,7 @@ func dials(s *State) layout.Node {
 		NodeBase: layout.NodeBase{H: layout.BarSize(), Gap: 1, PadLeft: 1, PadRight: 1, Box: layout.Box{Fill: layout.FillChrome}},
 		Align:    layout.AlignCenter,
 		Children: []layout.Node{
+			dial("Theme", idTheme, themeNames, s.builtin),
 			dial("Density", idDensity, densityNames, s.density),
 			dial("Shape", idShape, shapeNames, s.shape),
 			dial("Accent", idAccent, names, s.accent),
@@ -740,6 +752,15 @@ func shapePage(t *theme.Theme, g bool) layout.Node {
 				bar("radius-sm", r.Sm, "rows, tabs, badges"), bar("radius-md", r.Md, "controls"), bar("radius-lg", r.Lg, "popovers"),
 				bar("divider", st.Divider, "separators"), bar("focus", st.Focus, "the focus ring")),
 		}})
+}
+
+// builtinNames are the built-in themes' names, capitalized for the dial.
+func builtinNames() []string {
+	var out []string
+	for _, n := range theme.Builtin() {
+		out = append(out, strings.ToUpper(n.Name[:1])+n.Name[1:])
+	}
+	return out
 }
 
 // page is a page's title, one line about it, and its body.

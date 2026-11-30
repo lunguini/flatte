@@ -1816,6 +1816,8 @@ theme package theme
   const Round Roundness = 2
   const Square Roundness = 1
   const Subtle Roundness = 0
+  func Builtin()[]Named
+  func ByName(name string)(Theme, bool)
   func Contrast(fg color.NRGBA, bg color.NRGBA) float64
   func Default() Theme
   func Hex(s string) color.NRGBA
@@ -1823,6 +1825,7 @@ theme package theme
   func Over(c color.NRGBA, bg color.NRGBA) color.NRGBA
   method *Theme.Palette(dark bool) *Palette
   method Problem.String() string
+  method Scheme.Theme() Theme
   method Theme.Check()[]Problem
   method Theme.With(s Seeds) Theme
   type Density int
@@ -1834,6 +1837,11 @@ theme package theme
   field DiffColors.Fold color.NRGBA [order=4]
   field DiffColors.Blank color.NRGBA [order=5]
   struct DiffColors fields=6 comparable=true
+  type Named struct
+  field Named.Name string [order=0]
+  field Named.Summary string [order=1]
+  field Named.Theme Theme [order=2]
+  struct Named fields=3 comparable=true
   type Pair struct
   field Pair.Light color.NRGBA [order=0]
   field Pair.Dark color.NRGBA [order=1]
@@ -1887,6 +1895,35 @@ theme package theme
   field Radii.Lg float64 [order=2]
   struct Radii fields=3 comparable=true
   type Roundness int
+  type Scheme struct
+  field Scheme.Light SchemeColors [order=0]
+  field Scheme.Dark SchemeColors [order=1]
+  struct Scheme fields=2 comparable=true
+  type SchemeColors struct
+  field SchemeColors.Canvas color.NRGBA [order=0]
+  field SchemeColors.Chrome color.NRGBA [order=1]
+  field SchemeColors.Content color.NRGBA [order=2]
+  field SchemeColors.Field color.NRGBA [order=3]
+  field SchemeColors.Raised color.NRGBA [order=4]
+  field SchemeColors.Text color.NRGBA [order=5]
+  field SchemeColors.TextSecondary color.NRGBA [order=6]
+  field SchemeColors.TextMuted color.NRGBA [order=7]
+  field SchemeColors.Accent color.NRGBA [order=8]
+  field SchemeColors.Info color.NRGBA [order=9]
+  field SchemeColors.Success color.NRGBA [order=10]
+  field SchemeColors.Warning color.NRGBA [order=11]
+  field SchemeColors.Danger color.NRGBA [order=12]
+  field SchemeColors.Keyword color.NRGBA [order=13]
+  field SchemeColors.Type color.NRGBA [order=14]
+  field SchemeColors.Function color.NRGBA [order=15]
+  field SchemeColors.String color.NRGBA [order=16]
+  field SchemeColors.Number color.NRGBA [order=17]
+  field SchemeColors.Constant color.NRGBA [order=18]
+  field SchemeColors.Comment color.NRGBA [order=19]
+  field SchemeColors.Operator color.NRGBA [order=20]
+  field SchemeColors.Tag color.NRGBA [order=21]
+  field SchemeColors.Attribute color.NRGBA [order=22]
+  struct SchemeColors fields=23 comparable=true
   type Seeds struct
   field Seeds.Accent *Pair [order=0]
   field Seeds.Density Density [order=1]

@@ -607,6 +607,22 @@ if problems := t.Check(); len(problems) > 0 { /* a pair below 4.5:1 (3:1 for out
 flatte.Run(ctx, app, flatte.WithTheme(t))
 ```
 
+Built-in color schemes ship beside the default: `theme.Builtin()` lists
+them in a chooser's order (`Named{Name, Summary, Theme}`, Flatte's own
+first: `flatte`, `solarized`, `gruvbox`, `catppuccin`) and
+`theme.ByName("gruvbox")` finds one (case-blind; `""` is Flatte's own).
+Seeds apply on top. A scheme of your own is a `theme.Scheme` — the
+surfaces, text shades, accent, statuses and syntax colors you choose per
+appearance — and `Scheme.Theme()` derives the rest (accent family, tints,
+selection, diff fills, ANSI) and shifts any text color that falls short of
+`Check` in lightness, only as far as needed:
+
+```go
+th, ok := theme.ByName(settings.Theme) // or theme.Scheme{Light: …, Dark: …}.Theme()
+if !ok { th = theme.Default() }
+s.theme = th.With(s.seeds) // an app accent is reported by Check, not corrected
+```
+
 #### Grid faces
 
 A cell grid (`layout.Text`) is set in a face: `layout.FaceCode` (the
