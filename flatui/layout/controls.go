@@ -104,10 +104,15 @@ func (b Button) spelling() string {
 }
 
 // ends are the terminal's brackets around a button's label: "[ " and " ]",
-// tight for an icon button ("[▶]"), and spaces for a Plain one.
+// tight for an icon button ("[▶]"), and spaces for a Plain one — unless it
+// pads its sides, which already keep its label from its edges (a segmented
+// control's option).
 func (b Button) ends() (open, closing string) {
 	switch {
 	case b.Plain:
+		if b.padSides().horiz() > 0 {
+			return "", ""
+		}
 		return " ", " "
 	case b.Icon != IconNone:
 		return "[", "]"

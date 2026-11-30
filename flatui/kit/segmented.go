@@ -35,9 +35,9 @@ func (s Segmented) Layout() layout.Node {
 		// selected row are: a highlight on a canvas page and on a raised
 		// card alike (the raised fill vanished on a card). The control's
 		// focus lands on it alone. A plain Button fills the track's height
-		// and centers its label.
+		// and centers its label, a step from either side.
 		kids[i] = layout.Button{
-			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, Tooltip: s.Tooltip,
+			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip,
 				Box: layout.Box{Selected: chosen, Round: true, Interactive: !chosen}},
 			Label: o, Style: style, Plain: true, Focused: chosen && s.Focused,
 		}

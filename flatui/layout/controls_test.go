@@ -147,3 +147,15 @@ func TestIconAndPlainButtonSpellings(t *testing.T) {
 		}
 	}
 }
+
+// A plain button's spelling keeps its label from its edges with a space a
+// side; one that pads its sides already does, and spells none.
+func TestPlainButtonWithPaddingAddsNoSpaces(t *testing.T) {
+	if got := (Button{Label: "Go", Plain: true}).spelling(); got != " Go " {
+		t.Errorf("no padding: %q", got)
+	}
+	padded := Button{NodeBase: NodeBase{PadLeft: 1, PadRight: 1, NoPadding: true}, Label: "Go", Plain: true}
+	if got := padded.spelling(); got != "Go" {
+		t.Errorf("a step a side: %q", got)
+	}
+}
