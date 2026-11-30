@@ -5,7 +5,6 @@ import "github.com/lunguini/flatte/flatui/layout"
 // Point geometry shared by the native and canvas painters.
 const (
 	stepPoints             = 8.0
-	borderBand             = 12.0
 	strokeWidth            = 1.0
 	fieldInset             = 4.0
 	maxFontSize            = 512.0

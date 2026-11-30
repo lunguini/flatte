@@ -334,7 +334,7 @@ func metrics() layout.Metrics { return darkTheme.metrics() }
 
 // metrics is the layout metric for th's fonts on this machine: columns are
 // the fixed-pitch advance and lines the body font's pitch, both at the
-// code size; a step 8pt, a border a band of borderBand.
+// code size; a step is 8pt. Box borders are strokes, not layout insets.
 func (th theme) metrics() layout.Metrics {
 	zero := shape("0", th.font(fontKey{mono: true}))
 	defer zero.release()
@@ -353,7 +353,7 @@ func (th theme) metrics() layout.Metrics {
 		Step:           th.step,
 		Insets:         th.insets,
 		Sizes:          th.sizes,
-		Border:         borderBand,
+		Border:         0, // the GUI stroke overlays Rect and takes no layout space
 		MeasureText: func(text string, style layout.TextStyle, maxWidth float64) (float64, float64) {
 			f := th.styleFont(style)
 			lines := wrapWords(text, maxWidth, f.width)
@@ -719,7 +719,7 @@ func (p *painter) box(op layout.BoxOp) {
 		}
 		return
 	}
-	in := strokeRect(op.Rect, p.m.Border)
+	in := strokeRect(op.Rect, strokeWidth)
 	rad := min(p.th.radiusOf(op.Box.Border), in.Size.Width/2, in.Size.Height/2)
 	if hasBg {
 		p.fill(bg)
@@ -772,11 +772,11 @@ func (p *painter) legend(op layout.BoxOp, in CGRect, rad float64, stroke func())
 	})
 }
 
-// strokeRect is the centerline of a border stroke: half a band inside r,
+// strokeRect is the centerline of a border stroke: half its width inside r,
 // on half points so a 1pt stroke covers whole pixels at 1× and 2×.
-func strokeRect(r layout.PointRect, band float64) CGRect {
-	x0, y0 := math.Floor(r.X+band/2)+0.5, math.Floor(r.Y+band/2)+0.5
-	x1, y1 := math.Ceil(r.X+r.W-band/2)-0.5, math.Ceil(r.Y+r.H-band/2)-0.5
+func strokeRect(r layout.PointRect, width float64) CGRect {
+	x0, y0 := math.Floor(r.X+width/2)+0.5, math.Floor(r.Y+width/2)+0.5
+	x1, y1 := math.Ceil(r.X+r.W-width/2)-0.5, math.Ceil(r.Y+r.H-width/2)-0.5
 	if x1 <= x0 || y1 <= y0 {
 		return cgRect(r.X+0.5, r.Y+0.5, max(r.W-1, 0), max(r.H-1, 0))
 	}

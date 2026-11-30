@@ -119,8 +119,8 @@ func TestThemeRadius(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The stroke runs mid-band; its corner point is where it turns.
-		return img.At(int((r.X+borderBand/2)*2), int((r.Y+borderBand/2)*2))
+		// The stroke follows the box edge; its corner point is where it turns.
+		return img.At(int((r.X+strokeWidth/2)*2), int((r.Y+strokeWidth/2)*2))
 	}
 	if c := corner(-1); !near(c, color.RGBA{255, 0, 0, 255}, 40) {
 		t.Errorf("square corner %v, want the stroke", c)

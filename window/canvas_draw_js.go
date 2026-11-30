@@ -295,7 +295,7 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 			}
 		}
 	} else {
-		in := layout.PointRect{X: op.Rect.X + borderBand/2, Y: op.Rect.Y + borderBand/2, W: max(op.Rect.W-borderBand, 0), H: max(op.Rect.H-borderBand, 0)}
+		in := layout.PointRect{X: op.Rect.X + strokeWidth/2, Y: op.Rect.Y + strokeWidth/2, W: max(op.Rect.W-strokeWidth, 0), H: max(op.Rect.H-strokeWidth, 0)}
 		rad := min(canvasRadius(p.theme, op.Box.Border), in.W/2, in.H/2)
 		if hasBG {
 			p.fillRounded(in, rad, bg)

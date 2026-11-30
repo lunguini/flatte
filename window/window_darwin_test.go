@@ -51,7 +51,7 @@ func TestMetricsFromFonts(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := metrics()
-	if !(m.Column > 4 && m.Column < 12) || !(m.Line > 12 && m.Line < 28) || m.Step != 8 || m.Border != borderBand {
+	if !(m.Column > 4 && m.Column < 12) || !(m.Line > 12 && m.Line < 28) || m.Step != 8 || m.Border != 0 {
 		t.Fatalf("metrics = %+v", m)
 	}
 	// A line is the body font's height with room around it, on whole points.
@@ -169,14 +169,12 @@ func TestSnapshotDrawsScene(t *testing.T) {
 		}
 		scene := layout.LayoutScene(root(), 40*m.Column, 10*m.Line, m)
 		card, title, in, cells := scene.Rects["card"], scene.Rects["title"], scene.Rects["in"], scene.Rects["cells"]
-		// The border is a stroke in the middle of its band, as a
-		// box-drawing character sits mid-cell: nothing at the card's outer
-		// edge, red half a band in.
-		if !region(img, layout.PointRect{X: card.X + borderBand/2 - 1, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 40) {
-			t.Errorf("scale %v: no red border in the middle of the card's left band", scale)
+		// The box border is a thin stroke on the rect's edge.
+		if !region(img, layout.PointRect{X: card.X, Y: card.Y + 20, W: strokeWidth, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 40) {
+			t.Errorf("scale %v: no red border at the card's left edge", scale)
 		}
-		if region(img, layout.PointRect{X: card.X, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 80) {
-			t.Errorf("scale %v: border drawn at the card's outer edge", scale)
+		if region(img, layout.PointRect{X: card.X + strokeWidth + 1, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 80) {
+			t.Errorf("scale %v: border drawn away from the card's edge", scale)
 		}
 		// The focused input is outlined in the focus color.
 		if !region(img, layout.PointRect{X: in.X + in.W/2, Y: in.Y, W: 1, H: 2}, scale, toColor(darkTheme.caret), 40) {
@@ -334,7 +332,7 @@ func TestSnapshotOverlayIsRaised(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := layout.LayoutScene(root(), 40*m.Column, 12*m.Line, m).Rects["modal"]
-	if c := img.At(int((r.X+r.W-borderBand-2)*2), int((r.Y+r.H-borderBand-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
+	if c := img.At(int((r.X+r.W-strokeWidth-2)*2), int((r.Y+r.H-strokeWidth-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
 		t.Errorf("inside the modal: %v, want the surface color", c)
 	}
 	if c := img.At(int((r.X+1)*2), int((r.Y+1)*2)); !near(c, toColor(darkTheme.bg), 2) {
@@ -607,7 +605,7 @@ func TestSnapshotTitledBox(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := layout.LayoutScene(root(), 30*m.Column, 4*m.Line, m).Rects["box"]
-	in := strokeRect(r, borderBand)
+	in := strokeRect(r, strokeWidth)
 	rad := darkTheme.radiusOf(layout.BorderRounded)
 	gap0 := in.Origin.X + max(rad, titleGap) + titleGap
 	stroke := func(x0, x1 float64) layout.PointRect {

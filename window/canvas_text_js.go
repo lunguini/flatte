@@ -138,7 +138,7 @@ func (t canvasTextLayout) metrics() layout.Metrics {
 	}
 	step, insets, sizes := t.theme.spacing()
 	return layout.Metrics{
-		Column: column, Line: line, Step: step, Border: borderBand, Insets: insets, Sizes: sizes,
+		Column: column, Line: line, Step: step, Border: 0, Insets: insets, Sizes: sizes,
 		Faces:          map[layout.Face]layout.CellSize{layout.FaceTerminal: t.terminalCell()},
 		DefaultPadding: true, ControlHeight: t.theme.ControlHeight,
 		MeasureText: func(text string, style layout.TextStyle, maxWidth float64) (float64, float64) {
