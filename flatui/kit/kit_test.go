@@ -130,6 +130,45 @@ func TestIcon(t *testing.T) {
 	}
 }
 
+// A card's rows sit a step in from its sides, as far as from its top and
+// bottom (one step above the first and below the last), so the text is
+// never closer to the card's edge than to the row above it.
+func TestSectionCardInsets(t *testing.T) {
+	sec := Section{ID: "sec", Title: "Editor", Card: true, Children: []layout.Node{
+		Setting{ID: "set", Name: "Wrap", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: "wrap"}}}.Layout(),
+		Setting{ID: "set2", Name: "Indent", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: "indent"}}}.Layout(),
+	}}.Layout()
+	s := layout.LayoutScene(sec, 300, 300, points)
+	card, row, next := s.Rects["sec"], s.Rects["set"], s.Rects["set2"]
+	if row.X != card.X+points.Step {
+		t.Errorf("the row starts %v from the card's side, a step %v", row.X-card.X, points.Step)
+	}
+	// A step above and below each row, and the hairline between two.
+	if between := next.Y - row.Y - row.H; between != 2*points.Step+1 {
+		t.Errorf("rows are %v apart, a step, the hairline and a step %v", between, 2*points.Step+1)
+	}
+}
+
+// The chosen option is the selection on any surface (a canvas page, a
+// raised card): a highlight, not the raised fill a card already has. The
+// control's focus lands on it alone.
+func TestSegmentedChosenIsTheSelection(t *testing.T) {
+	seg := Segmented{ID: "seg", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}.Layout().(layout.Fit)
+	track := seg.Preferred.(layout.Row)
+	for i, o := range track.Children {
+		b, ok := o.(layout.Button)
+		if !ok {
+			t.Fatalf("option %d is %T, want a Button", i, o)
+		}
+		if chosen := i == 1; b.Box.Selected != chosen || b.Focused != chosen {
+			t.Errorf("option %d: selected %v focused %v", i, b.Box.Selected, b.Focused)
+		}
+		if b.Box.Fill != layout.FillNone {
+			t.Errorf("option %d fills %v over the selection", i, b.Box.Fill)
+		}
+	}
+}
+
 func TestListRowSelection(t *testing.T) {
 	box := func(n layout.Node) layout.Box { return n.(layout.Row).Box }
 	if b := box(ListRow{Selected: true, Active: true}.Layout()); !b.Selected || b.Fill != layout.FillNone {
@@ -188,24 +227,22 @@ func TestActiveTabEdge(t *testing.T) {
 
 // A segmented option's label sits in the middle of the control's height,
 // not at its top.
+// An option is a button the height of the track (its label centered is the
+// host's button drawing, as any Button's).
 func TestSegmentedLabelsCentered(t *testing.T) {
 	s := layout.LayoutScene(Segmented{ID: "seg", Options: []string{"Off", "On"}}.Layout(), 300, 100, points)
 	track := s.Rects["seg"]
 	found := 0
 	for _, op := range s.Ops {
-		if text, ok := op.(layout.TextOp); ok {
+		if c, ok := op.(layout.ControlOp); ok && c.Kind == layout.ControlButton {
 			found++
-			if text.Rect.H >= track.H {
-				t.Errorf("%q stretched to the control height %v: its text draws at the top", text.Text, text.Rect.H)
-			}
-			top, bottom := text.Rect.Y-track.Y, track.Y+track.H-(text.Rect.Y+text.Rect.H)
-			if d := top - bottom; d < -1 || d > 1 {
-				t.Errorf("%q: %v above, %v below", text.Text, top, bottom)
+			if c.Rect.H != track.H {
+				t.Errorf("option %q is %v tall in a %v track", c.Label, c.Rect.H, track.H)
 			}
 		}
 	}
 	if found != 2 {
-		t.Fatalf("%d labels drawn", found)
+		t.Fatalf("%d options drawn", found)
 	}
 }
 

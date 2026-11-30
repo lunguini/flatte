@@ -698,12 +698,14 @@ a terminal), `Segmented`
 (uses `layout.Fit` to show options side by side while they fit, then a button
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
-to the control, and option IDs stay `kit.OptionID(id, i)`), `ToggleButton` (an on/off
+to the control, and option IDs stay `kit.OptionID(id, i)`; the chosen option is
+the selection — the highlight a selected row has — on a canvas page and on a
+raised card alike, and the control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control; `Stacked` puts the control under them in a narrow column), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI), `EmptyState` and `Popover`.
+`Setting` (name, description, control; `Stacked` puts the control under them in a narrow column), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them), `EmptyState` and `Popover`.
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.
 Stateless: selection and values are app state, clicks are MouseEvents on

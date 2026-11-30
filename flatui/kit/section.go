@@ -30,6 +30,9 @@ func (s Section) Layout() layout.Node {
 	space := func(points, cells int) layout.Node {
 		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(points).Cells(cells), NoPadding: true}}
 	}
+	// A row's text sits a step in from the card's sides (the card's step
+	// and the row's own), as a step sits above and below it: never closer
+	// to the edge than to the row above.
 	rows := []layout.Node{space(cardInset, 0)}
 	for i, c := range s.Children {
 		if i > 0 {
@@ -42,10 +45,11 @@ func (s Section) Layout() layout.Node {
 		rows = append(rows, c)
 	}
 	rows = append(rows, space(cardInset, 0))
-	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows})
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
+	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }
 
 // cardInset is the room above and below each row of a Card section, in
-// points.
-const cardInset = 10
+// points: a step at the regular density.
+const cardInset = 8

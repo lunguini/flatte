@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui"
 	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 	"github.com/lunguini/flatte/theme"
@@ -56,11 +57,16 @@ const (
 	idVolume   = "volume"
 	idCase     = "toggle:case"
 	idWords    = "toggle:words"
+	idSelect   = "theme"
+	idFiles    = "files"
 )
+
+// themeNames are the dropdown demo's choices.
+var themeNames = []string{"System", "Light", "Dark"}
 
 // controls are the focusable demo controls, in Tab order.
 var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idQuery, idCase, idWords, "check:format", "check:trim",
-	idRadio + "0", idRadio + "1", idRadio + "2", "switch:autosave", idVolume, idChoice, idWrap, idFont}
+	idRadio + "0", idRadio + "1", idRadio + "2", "switch:autosave", idVolume, idChoice, idWrap, idFont, idSelect}
 
 // accents are the showcase's accent seeds (all pass theme.Check).
 var accents = []struct {
@@ -93,6 +99,7 @@ type State struct {
 
 	row, tab, choice int
 	wrap, popover    bool
+	dropdown         flatui.Select // the dropdown demo (the Settings groups)
 
 	// focus is the focused demo control's ID ("": none); the rest is the
 	// Controls group's state.
@@ -109,6 +116,7 @@ type State struct {
 // NewState opens on the colors in the default theme.
 func NewState() *State {
 	s := &State{density: 1, shape: 1, tab: 0, choice: 1, wrap: true, format: true, radio: 2, autosave: true, volume: 0.6}
+	s.dropdown.SetOptions(themeNames)
 	s.restyle()
 	return s
 }
@@ -252,6 +260,14 @@ func controlKey(s *State, e flatte.KeyEvent) bool {
 		if r := []rune(s.query); len(r) > 0 {
 			s.query = string(r[:len(r)-1])
 		}
+	case s.focus == idSelect && s.dropdown.IsOpen() && e.Key == flatte.KeyEscape:
+		s.dropdown.Close()
+	case s.focus == idSelect && s.dropdown.IsOpen() && (e.Key == flatte.KeyUp || e.Key == flatte.KeyDown):
+		if e.Key == flatte.KeyUp {
+			s.dropdown.MoveUp()
+		} else {
+			s.dropdown.MoveDown()
+		}
 	case e.Key == flatte.KeyEnter, e.Key == flatte.KeyCharacter && e.Rune == ' ':
 		click(s, s.focus)
 	case e.Key == flatte.KeyLeft || e.Key == flatte.KeyRight:
@@ -316,6 +332,9 @@ func click(s *State, target string) {
 	}
 	if slices.Contains(controls, target) {
 		s.focus = target
+	}
+	if s.dropdown.Click(target, idSelect) || s.dropdown.Click(target, "card:"+idSelect) {
+		return
 	}
 	switch {
 	case strings.HasPrefix(target, rowPrefix):
@@ -499,7 +518,12 @@ func componentsPage(s *State) layout.Node {
 		return []layout.Node{
 			kit.Setting{ID: prefix + "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: prefix + idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(prefix + idWrap)}}.Layout(),
 			kit.Setting{ID: prefix + "set:tabs", Name: "Indent with", Control: kit.Segmented{ID: prefix + idChoice, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.choice, Focused: f(prefix + idChoice)}.Layout()}.Layout(),
+			kit.Setting{ID: prefix + "set:theme", Name: "Appearance", Description: "A dropdown (flatui.Select): a choice among names.", Control: s.dropdown.Layout(prefix+idSelect, f(prefix+idSelect))}.Layout(),
 			kit.Setting{ID: prefix + "set:font", Name: "Font", Control: layout.Input{NodeBase: layout.NodeBase{ID: prefix + idFont, W: layout.Fixed(20)}, Value: "Menlo", Focused: f(prefix + idFont)}}.Layout(),
+			kit.Setting{ID: prefix + "set:reset", Name: "", Control: layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
+				layout.Button{NodeBase: layout.NodeBase{ID: prefix + "reset", Tooltip: "A secondary and a quiet button"}, Label: "Reset…"},
+				layout.Button{NodeBase: layout.NodeBase{ID: prefix + "defaults"}, Label: "Defaults", Plain: true},
+			}}}.Layout(),
 		}
 	}
 	settings := kit.Section{Title: "Editor", Children: settingRows("")}
@@ -555,9 +579,13 @@ func shellPage(s *State) layout.Node {
 	}{{"cmd", 0, layout.IconFolder}, {"flat-design", 1, layout.IconFolder}, {"main.go", 2, layout.IconFile}, {"main_test.go", 2, layout.IconFile},
 		{"theme", 0, layout.IconFolder}, {"theme.go", 1, layout.IconFile}, {"seeds.go", 1, layout.IconFile}}
 	tree := []layout.Node{kit.PaneHeader{Title: "Files", Actions: []layout.Node{layout.Button{NodeBase: layout.NodeBase{ID: "newFile"}, Icon: layout.IconPlus, Label: "+", Plain: true}}}.Layout()}
+	rows := []layout.Node{}
 	for i, f := range files {
-		tree = append(tree, kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: f.icon, Title: f.name, Indent: f.depth, Selected: i == s.row, Active: true}.Layout())
+		rows = append(rows, kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: f.icon, Title: f.name, Indent: f.depth, Selected: i == s.row, Active: true}.Layout())
 	}
+	// The pane's recipe: rows inside its padding, so a selected row's
+	// rounded highlight has room from the pane's edges.
+	tree = append(tree, layout.Col{NodeBase: layout.NodeBase{ID: idFiles, W: layout.Grow(1), PanePadding: true}, Children: rows})
 	code := []string{"package main", "", "import \"github.com/lunguini/flatte/flatui/kit\"", "", "func row(name string) layout.Node {", "\treturn kit.ListRow{Title: name}.Layout()", "}"}
 	lines := make([]layout.Node, len(code))
 	for i, l := range code {
@@ -572,8 +600,10 @@ func shellPage(s *State) layout.Node {
 	}}
 	sessions := layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(28), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillChrome}}, Children: []layout.Node{
 		kit.PaneHeader{Title: "Agents", Meta: "2"}.Layout(),
-		kit.ListRow{Title: "Design system", Trailing: []layout.Node{kit.Badge{Text: "working", Tone: kit.ToneInfo}.Layout()}}.Layout(),
-		kit.ListRow{Title: "Fix the tree", Trailing: []layout.Node{kit.Badge{Text: "needs you", Tone: kit.ToneWarning}.Layout()}}.Layout(),
+		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PanePadding: true}, Children: []layout.Node{
+			kit.ListRow{Title: "Design system", Trailing: []layout.Node{kit.Badge{Text: "working", Tone: kit.ToneInfo}.Layout()}}.Layout(),
+			kit.ListRow{Title: "Fix the tree", Trailing: []layout.Node{kit.Badge{Text: "needs you", Tone: kit.ToneWarning}.Layout()}}.Layout(),
+		}},
 	}}
 	shell := layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Fixed(16), Box: layout.Box{Border: layout.BorderRounded}}, Children: []layout.Node{
 		layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(26), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillChrome}}, Children: tree},

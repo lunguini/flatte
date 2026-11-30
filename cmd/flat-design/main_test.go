@@ -177,6 +177,19 @@ func TestShowcaseThemesPassCheck(t *testing.T) {
 	}
 }
 
+// The shell's rows sit inside their panes' padding (the pane's recipe): a
+// selected row's rounded highlight has a step from the pane's edges.
+func TestShellRowsInsideTheirPanes(t *testing.T) {
+	s := NewState()
+	s.page = pageShell
+	m := layout.Metrics{Column: 7.03, Line: 17, Step: 8, Border: 1, DefaultPadding: true}
+	sc := layout.LayoutScene(View(s, flatte.RenderContext{Width: 120, Height: 44, Graphical: true}).Root, 120*m.Column, 44*m.Line, m)
+	pane, row := sc.Rects[idFiles], sc.Rects[rowPrefix+"0"]
+	if row.X != pane.X+m.Step {
+		t.Errorf("the first row starts %v into the pane, a step %v", row.X-pane.X, m.Step)
+	}
+}
+
 func TestComponentsDemoClicks(t *testing.T) {
 	d := flatest.StartWith(app(), flatest.Options{Width: 120, Height: 84}) // all of the page on screen
 	t.Cleanup(d.Close)
