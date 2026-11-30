@@ -8,7 +8,8 @@ import (
 // leading icon) on its tone's tint, rounded, one line tall, with the hover
 // wash over it. It sits in a line of text, beside badges, where a full
 // Button would be too tall and a link too faint. Its node ID is ID:
-// clicks arrive on it. ToneNeutral is the usual one.
+// clicks arrive on it. ToneNeutral (accent text on the neutral tint) is
+// the usual one.
 type Chip struct {
 	ID      string
 	Text    string
@@ -19,9 +20,11 @@ type Chip struct {
 }
 
 func (c Chip) Layout() layout.Node {
+	// A neutral chip's text is the accent: on the same tint as a neutral
+	// Badge, it is what says "this is a button".
 	style := layout.TextStyle{Role: layout.TextMeta, Color: c.Tone.color()}
 	if c.Tone == ToneNeutral {
-		style.Color = layout.ColorDefault
+		style.Color = layout.ColorAccent
 	}
 	var kids []layout.Node
 	if c.Icon != layout.IconNone {
@@ -29,7 +32,7 @@ func (c Chip) Layout() layout.Node {
 		if g == "" {
 			g = glyph(c.Icon)
 		}
-		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(actionPoints)}, Name: c.Icon, Text: g, Style: layout.TextStyle{Color: c.Tone.color()}})
+		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(actionPoints)}, Name: c.Icon, Text: g, Style: layout.TextStyle{Color: style.Color}})
 	}
 	kids = append(kids, layout.Label{Text: c.Text, Style: style})
 	return layout.Row{
