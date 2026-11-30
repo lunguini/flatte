@@ -57,6 +57,49 @@ func TestFitMeasuresPreferredTextInWindowPoints(t *testing.T) {
 	}
 }
 
+func TestFitUsesMeasureTreeButLaysOutPreferred(t *testing.T) {
+	preferred := Row{NodeBase: NodeBase{ID: "preferred"}, Children: []Node{
+		Label{NodeBase: NodeBase{ID: "visible"}, Text: "ok"},
+	}}
+	measure := Label{Text: "measured width"}
+	fallback := Label{NodeBase: NodeBase{ID: "fallback"}, Text: "x"}
+	fit := Fit{Preferred: preferred, Fallback: fallback, Measure: measure}
+
+	narrow := Compose(fit, 13, 1)
+	if _, ok := narrow.Rects["fallback"]; !ok {
+		t.Fatal("the measured tree did not select the fallback when too wide")
+	}
+	if _, ok := narrow.Rects["visible"]; ok {
+		t.Fatal("the preferred tree was laid out when its measurement did not fit")
+	}
+	wide := Compose(fit, 14, 1)
+	if _, ok := wide.Rects["visible"]; !ok {
+		t.Fatal("the measured tree did not select the preferred tree when it fit")
+	}
+	if _, ok := wide.Rects["fallback"]; ok {
+		t.Fatal("the fallback was laid out even though the measurement fit")
+	}
+}
+
+func TestFitMeasuresItsMeasureTreeInWindowPoints(t *testing.T) {
+	measure := Label{Text: "folder"}
+	preferred := Label{NodeBase: NodeBase{ID: "visible"}, Text: "x"}
+	fallback := Label{NodeBase: NodeBase{ID: "fallback"}, Text: "x"}
+	m := Metrics{Column: 8, Line: 16, Step: 8, MeasureText: func(text string, _ TextStyle, _ float64) (float64, float64) {
+		if text == "folder" {
+			return 81, 16
+		}
+		return 8, 16
+	}}
+	fit := Fit{Preferred: preferred, Fallback: fallback, Measure: measure}
+	if _, ok := LayoutScene(fit, 80, 32, m).Rects["fallback"]; !ok {
+		t.Fatal("the 81pt measurement fit in 80pt")
+	}
+	if _, ok := LayoutScene(fit, 81, 32, m).Rects["visible"]; !ok {
+		t.Fatal("the preferred tree did not fit its measured 81pt width")
+	}
+}
+
 func TestFitFallbackClaimsSpaceBeforeClippingSiblings(t *testing.T) {
 	fit := func(id string) Node {
 		return Fit{

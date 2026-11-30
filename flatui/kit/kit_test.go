@@ -327,6 +327,96 @@ func TestTabsFill(t *testing.T) {
 	}
 }
 
+func TestTabsAutoFillMeasuresNaturalContentInBothHosts(t *testing.T) {
+	makeTabs := func(rest bool) Tabs {
+		t := Tabs{
+			ID: "tabs", AutoFill: true, Active: 0,
+			Tabs: []Tab{{ID: "a", Label: "alpha.go", Close: "a:x"}, {ID: "b", Label: "beta.go", Close: "b:x"}},
+		}
+		if rest {
+			t.Rest = layout.Label{NodeBase: layout.NodeBase{ID: "folder"}, Text: "src › internal", Truncate: true}
+		}
+		return t
+	}
+
+	// The labels and close actions fit without the folder. The intrinsic Rest
+	// width participates in the auto-fill choice, although its visible wrapper
+	// expands into the remaining room when the natural branch is selected.
+	withoutRest := layout.Compose(makeTabs(false).Layout(), 32, 1)
+	withRest := layout.Compose(makeTabs(true).Layout(), 32, 1)
+	if _, filled := withoutRest.Rects["tabs.fill"]; filled {
+		t.Fatalf("tabs filled without Rest: %q", withoutRest.Frame)
+	}
+	if _, filled := withRest.Rects["tabs.fill"]; !filled {
+		t.Fatalf("tabs did not account for Rest: %q", withRest.Frame)
+	}
+
+	m := points
+	m.MeasureText = func(text string, _ layout.TextStyle, _ float64) (float64, float64) {
+		if strings.Contains(text, "alpha") || strings.Contains(text, "beta") {
+			return float64(len([]rune(text))) * 17, 16
+		}
+		return float64(len([]rune(text))) * 8, 16
+	}
+	wide := layout.LayoutScene(makeTabs(true).Layout(), 500, 36, m)
+	if _, filled := wide.Rects["tabs.fill"]; filled {
+		t.Fatal("wide point strip unexpectedly filled")
+	}
+	narrow := layout.LayoutScene(makeTabs(true).Layout(), 180, 36, m)
+	if _, filled := narrow.Rects["tabs.fill"]; !filled {
+		t.Fatal("point text metrics did not select the filled branch")
+	}
+	if a, b := narrow.Rects["a"], narrow.Rects["b"]; a.W != b.W {
+		t.Fatalf("auto-filled point tabs are not equal width: %v and %v", a.W, b.W)
+	}
+
+	minimum := makeTabs(false)
+	minimum.Rest = layout.Fit{
+		Preferred: layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: "folder", Truncate: true},
+		Fallback:  &layout.Spacer{},
+		MinWidth:  layout.Fixed(12),
+	}
+	if _, filled := layout.Compose(minimum.Layout(), 32, 1).Rects["tabs.fill"]; !filled {
+		t.Fatal("a growing Rest's minimum width did not participate in the fill choice")
+	}
+}
+
+func TestTabsAutoFillTerminalGolden(t *testing.T) {
+	strip := Tabs{ID: "tabs", AutoFill: true, Active: 1, Tabs: []Tab{
+		{ID: "a", Label: "main.go", Close: "a:x"},
+		{ID: "b", Label: "long_name.go", Close: "b:x"},
+	}}
+	c := layout.Compose(strip.Layout(), 24, 1)
+	if _, filled := c.Rects["tabs.fill"]; !filled {
+		t.Fatal("fixture did not select auto-fill")
+	}
+	got := strings.TrimRight(stripANSI(c.Frame), " ")
+	want, err := os.ReadFile("testdata/tabs-auto-fill.golden")
+	if err != nil {
+		t.Fatalf("%v; actual terminal frame: %q", err, got)
+	}
+	if got != strings.TrimRight(string(want), "\n") {
+		t.Fatalf("terminal tabs %q, want %q", got, want)
+	}
+}
+
+func TestTabsAutoFillDefersToHeldWidths(t *testing.T) {
+	strip := Tabs{ID: "tabs", AutoFill: true, Scroll: true, Held: 30, Tabs: []Tab{
+		{ID: "a", Label: "first", W: layout.Fixed(16)},
+		{ID: "b", Label: "second", W: layout.Fixed(13)},
+	}}
+	node, ok := strip.Layout().(layout.Row)
+	if !ok {
+		t.Fatalf("held AutoFill layout is %T, want a stable row", strip.Layout())
+	}
+	if !node.Box.ReportLeave {
+		t.Fatal("held strip does not report pointer leave")
+	}
+	if _, filled := layout.Compose(node, 24, 1).Rects["tabs.fill"]; filled {
+		t.Fatal("AutoFill replaced explicitly held tab widths")
+	}
+}
+
 // A hairline stands between tabs, seen on the strip.
 func TestTabsStandApart(t *testing.T) {
 	strip := Tabs{Tabs: []Tab{{ID: "a", Label: "a.go"}, {ID: "b", Label: "b.go"}, {ID: "c", Label: "c.go"}}, Active: 0}

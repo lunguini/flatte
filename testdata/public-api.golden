@@ -1147,17 +1147,18 @@ flatui/kit package kit
   field Tabs.Tabs []Tab [order=1]
   field Tabs.Active int [order=2]
   field Tabs.Fill bool [order=3]
-  field Tabs.Trailing []layout.Node [order=4]
-  field Tabs.End []layout.Node [order=5]
-  field Tabs.Scroll bool [order=6]
-  field Tabs.Offset int [order=7]
-  field Tabs.Held int [order=8]
-  field Tabs.Surface layout.Fill [order=9]
-  field Tabs.Ground layout.Fill [order=10]
-  field Tabs.Plain bool [order=11]
-  field Tabs.Unfocused bool [order=12]
-  field Tabs.Rest layout.Node [order=13]
-  struct Tabs fields=14 comparable=false
+  field Tabs.AutoFill bool [order=4]
+  field Tabs.Trailing []layout.Node [order=5]
+  field Tabs.End []layout.Node [order=6]
+  field Tabs.Scroll bool [order=7]
+  field Tabs.Offset int [order=8]
+  field Tabs.Held int [order=9]
+  field Tabs.Surface layout.Fill [order=10]
+  field Tabs.Ground layout.Fill [order=11]
+  field Tabs.Plain bool [order=12]
+  field Tabs.Unfocused bool [order=13]
+  field Tabs.Rest layout.Node [order=14]
+  struct Tabs fields=15 comparable=false
   type ToggleButton struct
   field ToggleButton.ID string [order=0]
   field ToggleButton.Label string [order=1]
@@ -1560,8 +1561,9 @@ flatui/layout package layout
   type Fit struct
   field Fit.Preferred Node [order=0]
   field Fit.Fallback Node [order=1]
-  field Fit.MinWidth Size [order=2]
-  struct Fit fields=3 comparable=true
+  field Fit.Measure Node [order=2]
+  field Fit.MinWidth Size [order=3]
+  struct Fit fields=4 comparable=true
   type Icon struct
   field Icon.NodeBase NodeBase [order=0]
   field Icon.Name IconName [order=1]

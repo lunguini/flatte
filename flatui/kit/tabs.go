@@ -41,10 +41,15 @@ type Tab struct {
 // with layout.ClampScroll over the rects of ViewID and ContentID, and bring
 // a tab into view with layout.ScrollToShow. It needs an ID.
 type Tabs struct {
-	ID       string
-	Tabs     []Tab
-	Active   int
-	Fill     bool
+	ID     string
+	Tabs   []Tab
+	Active int
+	Fill   bool
+	// AutoFill uses natural tab widths while the strip's measured content
+	// fits, and equal-width tabs when it does not. The filled branch is
+	// reported as ID + ".fill" in layout rects. AutoFill is ignored while
+	// Held is set; existing Fill behavior is unchanged when AutoFill is false.
+	AutoFill bool
 	Trailing []layout.Node
 	End      []layout.Node
 	Scroll   bool
@@ -133,7 +138,35 @@ func HoldTabs(widths []float64, i int, gap, limit float64, fill bool) []float64 
 func (t Tabs) Layout() layout.Node {
 	if t.Held > 0 {
 		t.Fill = false
+		t.AutoFill = false
 	}
+	if t.AutoFill && len(t.Tabs) > 0 {
+		natural := t
+		natural.Fill = false
+		natural.AutoFill = false
+		natural.Scroll = false
+
+		measured := natural
+		measured.Rest = measuredRest(t.Rest)
+
+		filled := t
+		filled.Fill = true
+		filled.AutoFill = false
+		fallback := layout.Col{
+			NodeBase: layout.NodeBase{ID: t.ID + ".fill", W: layout.Grow(1), H: layout.BarSize(), NoPadding: true},
+			Align:    layout.AlignStretch,
+			Children: []layout.Node{filled.layout(false)},
+		}
+		return layout.Fit{
+			Preferred: natural.layout(false),
+			Fallback:  fallback,
+			Measure:   measured.layout(true),
+		}
+	}
+	return t.layout(false)
+}
+
+func (t Tabs) layout(measureRest bool) layout.Node {
 	tabs := make([]layout.Node, 0, 2*len(t.Tabs))
 	for i, tab := range t.Tabs {
 		if i > 0 {
@@ -162,7 +195,7 @@ func (t Tabs) Layout() layout.Node {
 				content.W = layout.Size{Kind: layout.SizeContent, Value: t.Held}
 			}
 			// The trailing nodes scroll along, right after the tabs.
-			content.Children = append(append(content.Children, trailing...), t.rest())
+			content.Children = append(append(content.Children, trailing...), t.rest(false))
 			trailing = nil
 		}
 		kids = []layout.Node{layout.Scroll{NodeBase: layout.NodeBase{ID: t.ViewID(), W: layout.Grow(1), H: layout.Grow(1)}, ScrollX: true, OffsetX: t.Offset, Child: content}}
@@ -171,7 +204,7 @@ func (t Tabs) Layout() layout.Node {
 	}
 	kids = append(kids, trailing...)
 	if !t.Fill && !t.Scroll {
-		kids = append(kids, t.rest())
+		kids = append(kids, t.rest(measureRest))
 	}
 	if len(t.End) > 0 {
 		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: layout.Grow(1), PadLeft: 1, PadRight: 1, Gap: 1}, Align: layout.AlignCenter, Children: t.End})
@@ -186,15 +219,51 @@ func (t Tabs) Layout() layout.Node {
 
 // rest is the room after an unfilled strip's tabs: Rest, padded as End is,
 // or empty.
-func (t Tabs) rest() layout.Node {
+func (t Tabs) rest(measure bool) layout.Node {
 	if t.Rest == nil {
 		return &layout.Spacer{NodeBase: layout.NodeBase{W: layout.Grow(1)}}
 	}
 	nb := layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1), PadLeft: 1}
+	if measure {
+		nb.W = layout.Auto()
+	}
 	if len(t.End) == 0 {
 		nb.PadRight = 1
 	}
 	return layout.Row{NodeBase: nb, Align: layout.AlignCenter, Children: []layout.Node{t.Rest}}
+}
+
+// measuredRest gives Rest a content-sized wrapper in AutoFill's measurement
+// tree. A Fit with a growing Preferred and MinWidth contributes that minimum;
+// the rendered Rest wrapper remains growing in the selected layout tree.
+func measuredRest(rest layout.Node) layout.Node {
+	if rest == nil {
+		return nil
+	}
+	min, ok := fitGrowMinimum(rest)
+	if !ok {
+		return rest
+	}
+	return &layout.Spacer{NodeBase: layout.NodeBase{W: min}}
+}
+
+func fitGrowMinimum(n layout.Node) (layout.Size, bool) {
+	fit := func(f layout.Fit) (layout.Size, bool) {
+		if f.MinWidth.Kind == layout.SizeAuto || f.Preferred == nil {
+			return layout.Size{}, false
+		}
+		w, _ := f.Preferred.Size()
+		return f.MinWidth, w.Kind == layout.SizeGrow
+	}
+	switch f := n.(type) {
+	case layout.Fit:
+		return fit(f)
+	case *layout.Fit:
+		if f != nil {
+			return fit(*f)
+		}
+	}
+	return layout.Size{}, false
 }
 
 func (t Tabs) tab(tab Tab, active bool) layout.Node {
