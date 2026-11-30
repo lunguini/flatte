@@ -287,7 +287,7 @@ Use these names for every app:
 | Keyboard | type switch to `flatte.KeyEvent` |
 | Mouse | `flatte.WithMouse(...)` plus `flatte.MouseEvent` |
 | Held modifiers in a window | `flatte.ModifiersEvent`; terminals report them on `MouseEvent` |
-| App pointer cursor | `Frame.Pointer: flatte.PointerShapeHand` for a native hand cursor |
+| App pointer cursor | `Frame.Pointer: flatte.PointerShapeHand` for a native hand cursor; `PointerShapeGrab` / `PointerShapeGrabbing` (open / closed hand) for dragging |
 | Solved layout of a `Frame.Root` | handle `flatte.LayoutEvent` |
 | Inline (non-fullscreen) mode | `flatte.WithInline()` |
 | Handle Ctrl+C yourself | `flatte.WithoutDefaultQuit()` |
@@ -405,6 +405,7 @@ shared geometry and add their own fields.
 | `Bordered` | `bool` | Draw a rounded border; adds one inset cell per side. Shorthand for `Box{Border: BorderRounded}`. |
 | `Overlay` | `bool` | Treat this node as a centered overlay layer (see below). An overlay does not size its parent. |
 | `Anchor` | `string` | For an `Overlay`: place it just below the node with this ID, left-aligned, above it when there is no room, inside the frame (dropdowns, context menus). An anchor not laid out centers it. |
+| `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). |
 | `Tooltip` | `string` | Help text a window shows while the pointer rests on the node (the innermost one with a tooltip): a raised bubble the window draws near the pointer after about 0.6s, hidden by a press or moving off; the terminal ignores it. |
 | `ID` | `string` | Record this node's solved rect under `ID` for hit-testing. |
 | `Chrome` | `func(Rect) string` | Custom container decoration (styled border, background, title) painted under the children in place of the default `Pad`/`Box` fill; layout inset still comes from `Pad` and the border. Terminal-only: prefer `Box` when it can say what you need. |
@@ -513,6 +514,11 @@ is skipped in the base distribution, then composed on top: its rect is cleared
 and the node is recursed so descendants still get rects recorded. Overlay axis
 size comes from `Fixed`/`Content` (exact, clamped to the viewport), `Auto`
 (fills the viewport), or `Grow` (viewport fraction, per the weight rule above).
+`Anchor` and `At` place it instead of centering it (see the field table). An
+overlay whose root `Box.Background` is `color.Transparent` is see-through: its
+layer is not cleared, so the page shows around what it draws and under its
+translucent fills (an overlay with its own background or border paints just
+that surface).
 `layout.Overlay(base, layer)` is a lower-level string compositor for tiny local
 blocks. Prefer an overlay node when composing an app frame.
 
@@ -838,8 +844,10 @@ case flatte.MouseEvent:
 Native windows send `MouseMotion` when the pointer moves without a button.
 They also send `ModifiersEvent` when held modifiers change, so an app can
 update a hover while the pointer rests. Set `Frame.Pointer` to
-`PointerShapeHand` for a native pointing hand; the default keeps the host's
-control and text-field cursor behavior. Terminal hosts report modifiers on
+`PointerShapeHand` for a native pointing hand, or `PointerShapeGrab` /
+`PointerShapeGrabbing` for an open or closed hand while something can be or
+is being dragged; a window applies it during button drags too. The default
+keeps the host's control and text-field cursor behavior. Terminal hosts report modifiers on
 mouse events, need `MouseModeAllMotion` for unpressed pointer movement, and
 ignore `Frame.Pointer`.
 

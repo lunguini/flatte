@@ -74,7 +74,7 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 					raised = box.Rect == op.Rect
 				}
 			}
-			if !raised {
+			if !raised && !op.SeeThrough {
 				p.fillRect(op.Rect, p.theme.Background)
 			}
 			p.layer, p.inLayer = op.Rect, true

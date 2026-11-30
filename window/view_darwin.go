@@ -78,6 +78,10 @@ func (st *windowState) showPointer(shape pointer) {
 		name = "resizeLeftRightCursor"
 	case pointerResizeRows:
 		name = "resizeUpDownCursor"
+	case pointerGrab:
+		name = "openHandCursor"
+	case pointerGrabbing:
+		name = "closedHandCursor"
 	}
 	class("NSCursor").Send(sel(name)).Send(sel("set"))
 }
@@ -269,6 +273,11 @@ func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(obj
 				return
 			}
 			st.ui.mouseClicks(p.X, p.Y, button, action, eventMods(event), objc.Send[int](event, sel("clickCount")))
+			// AppKit sends no mouseMoved: while a button is held, so the
+			// frame's pointer is applied here.
+			if shape, ok := st.ui.pointerAfter(p.X, p.Y, action); ok {
+				st.showPointer(shape)
+			}
 		}
 	}
 }

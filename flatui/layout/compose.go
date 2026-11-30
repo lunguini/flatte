@@ -301,8 +301,11 @@ func (p *cellPainter) chrome(n Node, r, clip rect[int]) {
 	paintChrome(n, Rect(r), p.buf, Rect(clip))
 }
 
-func (p *cellPainter) layer(r rect[int]) {
+func (p *cellPainter) layer(r rect[int], seeThrough bool) {
 	p.order++
+	if seeThrough {
+		return // the page's cells (and pictures) stay under it
+	}
 	visible := Rect(r).Intersect(Rect{W: p.buf.Width(), H: p.buf.Height()})
 	if visible.W > 0 && visible.H > 0 {
 		p.layers = append(p.layers, orderedRect{rect: visible, order: p.order})

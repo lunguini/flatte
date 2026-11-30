@@ -662,6 +662,10 @@ func canvasCursor(p pointer) string {
 		return "col-resize"
 	case pointerResizeRows:
 		return "row-resize"
+	case pointerGrab:
+		return "grab"
+	case pointerGrabbing:
+		return "grabbing"
 	default:
 		return "default"
 	}

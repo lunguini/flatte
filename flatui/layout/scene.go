@@ -260,9 +260,14 @@ type ImageOp struct {
 
 // LayerOp starts a logical overlay layer. A native backend lets an
 // immediately following root BoxOp paint its own surface, preserving the
-// page outside rounded corners; undecorated overlays clear their rectangle.
+// page outside rounded corners; undecorated overlays clear their rectangle,
+// unless SeeThrough (the overlay's root Box is color.Transparent), which
+// leaves the page showing under the layer's content.
 // Input/tooltip barriers are independent of this painting behavior.
-type LayerOp struct{ Rect PointRect }
+type LayerOp struct {
+	Rect       PointRect
+	SeeThrough bool
+}
 
 // CaretOp is a further caret of a Text (Text.Carets): a GUI draws its
 // blinking caret bar at Cell's left edge, clipped to Clip, alongside the
@@ -388,6 +393,15 @@ func (p pointMetric) fine(v float64) float64 {
 	return v
 }
 
+func (p pointMetric) at(v float64, horizontal bool) float64 {
+	if v != v || math.IsInf(v, 0) {
+		return 0
+	}
+	if horizontal {
+		return v * p.Column
+	}
+	return v * p.Line
+}
 func (p pointMetric) anchorPull() (x, y float64) {
 	return p.Border / 2, max(p.Border/2-anchorGap, 0)
 }
@@ -815,7 +829,7 @@ func (p *scenePainter) chrome(n Node, r, clip rect[float64]) {
 	p.box(r, clip, getBox(n))
 }
 
-func (p *scenePainter) layer(r rect[float64]) {
-	p.ops = append(p.ops, LayerOp{Rect: PointRect(r)})
+func (p *scenePainter) layer(r rect[float64], seeThrough bool) {
+	p.ops = append(p.ops, LayerOp{Rect: PointRect(r), SeeThrough: seeThrough})
 	p.tips = append(p.tips, tip{area: PointRect(r)})
 }

@@ -25,8 +25,9 @@ type Frame struct {
 	// shapes and colors a Text's carets by it (nil: blinking bars), and
 	// blinks every caret only when it is nil or says Blink.
 	CursorStyle *CursorStyle
-	// Pointer requests a native pointing-hand cursor. The default leaves
-	// the host's control and text-field pointer behavior in charge.
+	// Pointer requests a native pointer shape: a pointing hand, or an open
+	// or closed hand for dragging. The default leaves the host's control
+	// and text-field pointer behavior in charge.
 	Pointer PointerShape
 	// Title sets the terminal window title when non-empty. It is emitted
 	// only when it changes, and reset on exit if it was ever set.
@@ -82,11 +83,19 @@ type CursorStyle struct {
 }
 
 // PointerShape is the native window's pointer cursor. Terminals ignore it.
+// A window applies it while the pointer moves and during button drags.
 type PointerShape int
 
 const (
+	// PointerShapeDefault leaves the host's own shape: an arrow, a text
+	// beam over a field, a hand over a control.
 	PointerShapeDefault PointerShape = iota
+	// PointerShapeHand is the pointing hand of a link.
 	PointerShapeHand
+	// PointerShapeGrab is an open hand: something that can be dragged.
+	PointerShapeGrab
+	// PointerShapeGrabbing is a closed hand: something being dragged.
+	PointerShapeGrabbing
 )
 
 // ComposeFrame resolves frame.Root, when set, into frame.Content at

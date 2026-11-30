@@ -93,3 +93,27 @@ func TestRoundedOverlayPreservesEarlierOverlayAtItsCorners(t *testing.T) {
 		t.Errorf("second popup did not paint its own surface: %v", got)
 	}
 }
+
+// A see-through layer is not cleared: the page shows around its content,
+// and through a translucent fill in it.
+func TestSeeThroughOverlayKeepsThePage(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	m := metrics()
+	all := layout.PointRect{W: 120, H: 100}
+	base := overlayPage()
+	before := renderImage(layout.Scene{Ops: base}, darkTheme, m, 120, 100, 2, nil, presentation{})
+	ghost := layout.PointRect{X: 30, Y: 30, W: 40, H: 20}
+	ops := append(append([]layout.Op{}, base...), layout.LayerOp{Rect: all, SeeThrough: true},
+		layout.BoxOp{Rect: ghost, Clip: all, Box: layout.Box{Background: color.NRGBA{R: 255, A: 128}}})
+	img := renderImage(layout.Scene{Ops: ops}, darkTheme, m, 120, 100, 2, nil, presentation{})
+	if got, want := img.At(10*2, 80*2), before.At(10*2, 80*2); !near(got, want, 1) {
+		t.Errorf("see-through layer cleared the page: %v want %v", got, want)
+	}
+	page := before.At(50*2, 40*2).(color.RGBA)
+	got := img.At(50*2, 40*2).(color.RGBA)
+	if want := (color.RGBA{uint8((int(page.R) + 255) / 2), page.G / 2, page.B / 2, 255}); !near(got, want, 3) {
+		t.Errorf("translucent fill over the page: %v, want %v (page %v)", got, want, page)
+	}
+}

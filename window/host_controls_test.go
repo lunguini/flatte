@@ -220,3 +220,98 @@ func TestHostResizeBoxShowsAResizePointer(t *testing.T) {
 		t.Fatal("resize pointer outside the splitter")
 	}
 }
+
+// An app's Frame.Pointer shows during a button drag too: AppKit sends a
+// drag no hover, so the host applies the frame's shape after each press
+// and drag event, and hovers again on the release.
+func TestFramePointerAppliesDuringADrag(t *testing.T) {
+	type dragState struct {
+		pointer flatte.PointerShape
+		claim   bool
+	}
+	s := &dragState{claim: true}
+	app := flatte.App[dragState]{
+		State: s,
+		Handle: func(s *dragState, ev flatte.Event, _ flatte.Effects[dragState]) {
+			m, ok := ev.(flatte.MouseEvent)
+			if !ok || m.Button != flatte.MouseLeft || !s.claim {
+				return
+			}
+			switch m.Action {
+			case flatte.MousePress:
+				s.pointer = flatte.PointerShapeGrab
+			case flatte.MouseMotion:
+				s.pointer = flatte.PointerShapeGrabbing
+			case flatte.MouseRelease:
+				s.pointer = flatte.PointerShapeDefault
+			}
+		},
+		View: func(s *dragState, _ flatte.RenderContext) flatte.Frame {
+			return flatte.Frame{Root: layout.Col{Children: []layout.Node{
+				layout.Label{NodeBase: layout.NodeBase{ID: "tab"}, Text: "tab"},
+				layout.Input{NodeBase: layout.NodeBase{ID: "name"}, Value: "x"},
+			}}, Pointer: s.pointer}
+		},
+	}
+	h, _ := newTestHostWithApp(t, app)
+	h.start(200, 100)
+	h.render()
+	tab, name := h.scene.Rects["tab"], h.scene.Rects["name"]
+	step := func(x, y float64, action flatte.MouseAction) (pointer, bool) {
+		h.mouse(x, y, flatte.MouseLeft, action, 0)
+		return h.pointerAfter(x, y, action)
+	}
+	if shape, ok := step(tab.X+1, tab.Y+1, flatte.MousePress); !ok || shape != pointerGrab {
+		t.Fatalf("press: %v %v, want the open hand", shape, ok)
+	}
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); !ok || shape != pointerGrabbing {
+		t.Fatalf("drag over a field: %v %v, want the closed hand", shape, ok)
+	}
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseRelease); !ok || shape != pointerText {
+		t.Fatalf("release over a field: %v %v, want what hover shows", shape, ok)
+	}
+	if h.pointerX != name.X+2 || !h.pointerKnown {
+		t.Fatalf("the release did not record the pointer: %v %v", h.pointerX, h.pointerKnown)
+	}
+
+	// A drag the app does not claim keeps the shape it began with.
+	s.claim = false
+	h.mouse(tab.X+1, tab.Y+1, flatte.MouseLeft, flatte.MousePress, 0)
+	if _, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); ok {
+		t.Fatal("an unclaimed drag changed the pointer")
+	}
+	// One that stops asking mid-drag goes back to the arrow.
+	s.claim = true
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); !ok || shape != pointerGrabbing {
+		t.Fatalf("claimed mid-drag: %v %v", shape, ok)
+	}
+	s.claim = false
+	s.pointer = flatte.PointerShapeDefault
+	h.dirty = true
+	if shape, ok := step(name.X+3, name.Y+2, flatte.MouseMotion); !ok || shape != pointerArrow {
+		t.Fatalf("stopped asking mid-drag: %v %v, want the arrow", shape, ok)
+	}
+	if _, ok := step(name.X+4, name.Y+2, flatte.MouseMotion); ok {
+		t.Fatal("the arrow was shown again")
+	}
+}
+
+// Every frame pointer maps to its backend shape when hovering.
+func TestFramePointerShapes(t *testing.T) {
+	for frame, want := range map[flatte.PointerShape]pointer{
+		flatte.PointerShapeHand:     pointerHand,
+		flatte.PointerShapeGrab:     pointerGrab,
+		flatte.PointerShapeGrabbing: pointerGrabbing,
+	} {
+		s := &testState{pointer: frame, root: func(*testState) layout.Node {
+			return layout.Input{NodeBase: layout.NodeBase{ID: "name"}, Value: "x"}
+		}}
+		h, _ := newTestHost(t, s)
+		h.start(200, 100)
+		h.render()
+		r := h.scene.Rects["name"]
+		if shape, _ := h.hover(r.X+2, r.Y+2); shape != want {
+			t.Errorf("frame %v: %v, want %v", frame, shape, want)
+		}
+	}
+}

@@ -84,12 +84,15 @@ type surface struct {
 	cursorStyle   *flatte.CursorStyle // the last frame's CursorStyle
 	// cursor is a string frame's Frame.Cursor, in cells; Root frames show the
 	// focused Input's caret instead.
-	cursor          *flatte.Cursor
-	pointer         flatte.PointerShape
-	mods            flatte.Mod
-	pointerX        float64
-	pointerY        float64
-	pointerKnown    bool
+	cursor       *flatte.Cursor
+	pointer      flatte.PointerShape
+	mods         flatte.Mod
+	pointerX     float64
+	pointerY     float64
+	pointerKnown bool
+	// dragPointer is a frame's Pointer shown during the current button
+	// drag (see pointerAfter).
+	dragPointer     bool
 	delivered       map[string]layout.Rect
 	deliveredPoints map[string]layout.PointRect
 	deliveredFaces  map[layout.Face]layout.CellSize
@@ -164,6 +167,9 @@ type ui interface {
 	modifiers(flatte.Mod)
 	hover(x, y float64) (pointer, string)
 	refreshPointer() (pointer, string)
+	// pointerAfter is the pointer to show after a button event (false:
+	// leave it); see surface.pointerAfter.
+	pointerAfter(x, y float64, action flatte.MouseAction) (pointer, bool)
 	presentation() presentation
 	// withTip is a scene with the presentation's tooltip drawn over it.
 	withTip(layout.Scene, presentation) layout.Scene
@@ -248,6 +254,8 @@ const (
 	pointerText                  // over a text field
 	pointerResizeColumns         // over a vertical splitter (Box.Resize)
 	pointerResizeRows            // over a horizontal splitter
+	pointerGrab                  // Frame.Pointer: an open hand
+	pointerGrabbing              // Frame.Pointer: a closed hand
 )
 
 // textLayout is where a backend puts carets in the text fields it draws.
@@ -688,8 +696,8 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 			shape = pointerText
 		}
 	}
-	if s.pointer == flatte.PointerShapeHand {
-		shape = pointerHand
+	if frame, ok := s.framePointer(); ok {
+		shape = frame
 	}
 	tooltip, changed := s.scrollAt(x, y, tooltip)
 	changed = changed || id != s.pres.hovered
@@ -712,6 +720,46 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 		s.h.handle(flatte.LeaveEvent{ID: id, Window: s.id})
 	}
 	return shape, tooltip
+}
+
+// framePointer is the shape the last frame's Pointer asks for; false for
+// PointerShapeDefault, which leaves the host's own.
+func (s *surface) framePointer() (pointer, bool) {
+	switch s.pointer {
+	case flatte.PointerShapeHand:
+		return pointerHand, true
+	case flatte.PointerShapeGrab:
+		return pointerGrab, true
+	case flatte.PointerShapeGrabbing:
+		return pointerGrabbing, true
+	}
+	return pointerArrow, false
+}
+
+// pointerAfter is the pointer shape to show after a button event at (x, y)
+// was delivered, and false to leave the shown one. A backend that sends no
+// hover while a button is held (AppKit) calls it after each press, drag and
+// release. A press or drag shows the frame's Pointer, which an app sets to
+// show what it drags, or the arrow once the frame stops asking mid-drag;
+// otherwise the shape the drag began with stays. A release hovers at
+// (x, y), so the shape follows the frame again at once.
+func (s *surface) pointerAfter(x, y float64, action flatte.MouseAction) (pointer, bool) {
+	if action == flatte.MouseRelease {
+		s.dragPointer = false
+		shape, _ := s.hover(x, y)
+		return shape, true
+	}
+	s.fresh()
+	shape, ok := s.framePointer()
+	switch {
+	case ok:
+		s.dragPointer = true
+		return shape, true
+	case s.dragPointer:
+		s.dragPointer = false
+		return pointerArrow, true
+	}
+	return pointerArrow, false
 }
 
 func (s *surface) refreshPointer() (pointer, string) {

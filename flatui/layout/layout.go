@@ -323,6 +323,15 @@ type NodeBase struct {
 	// side's inset (more room above a list keeps the pane's sides); Pad
 	// replaces every side.
 	PanePadding bool
+
+	// At places an Overlay with its top-left this far from the frame's
+	// top-left, or from its Anchor's when that is laid out, instead of
+	// centered or below the Anchor: a dragged item under the pointer, a
+	// preview over part of a pane. It is in columns and lines, fractional
+	// where the backend has points (a terminal rounds down), and the layer
+	// is kept inside the frame. A bordered overlay is not pulled toward its
+	// anchor.
+	At *Point
 }
 
 func (n NodeBase) noPadding() bool   { return n.NoPadding }
@@ -707,6 +716,18 @@ func getAnchor(n Node) string {
 }
 
 func (n NodeBase) anchor() string { return n.Anchor }
+
+func getAt(n Node) *Point {
+	if a, ok := n.(interface{ at() *Point }); ok {
+		return a.at()
+	}
+	return nil
+}
+
+func (n NodeBase) at() *Point { return n.At }
+
+// Point is a position in columns and lines (NodeBase.At).
+type Point struct{ X, Y float64 }
 
 func getID(n Node) string {
 	if ider, ok := n.(interface{ GetID() string }); ok {

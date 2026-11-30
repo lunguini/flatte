@@ -518,14 +518,15 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 			// A decorated overlay paints its own raised surface. Clearing its
 			// bounding rectangle first would erase the page outside rounded
 			// corners (and outside a clipped surface). Plain overlays still
-			// need the legacy rectangular clear behind their content.
+			// need the legacy rectangular clear behind their content; a
+			// see-through one lets the page show under its content.
 			raisedBox := false
 			if i+1 < len(s.Ops) {
 				if next, ok := s.Ops[i+1].(layout.BoxOp); ok {
 					raisedBox = next.Rect == op.Rect
 				}
 			}
-			if !raisedBox {
+			if !raisedBox && !op.SeeThrough {
 				p.fill(p.th.bg)
 				cgContextFillRect(p.ctx, rectOf(op.Rect))
 			}

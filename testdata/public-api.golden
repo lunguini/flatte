@@ -60,6 +60,8 @@ flatte package flatte
   const MouseWheelRight MouseButton = 7
   const MouseWheelUp MouseButton = 4
   const PointerShapeDefault PointerShape = 0
+  const PointerShapeGrab PointerShape = 2
+  const PointerShapeGrabbing PointerShape = 3
   const PointerShapeHand PointerShape = 1
   const WindowCloseRequest WindowEventKind = 1
   const WindowFocused WindowEventKind = 0
@@ -1664,7 +1666,8 @@ flatui/layout package layout
   struct Label fields=10 comparable=false
   type LayerOp struct
   field LayerOp.Rect PointRect [order=0]
-  struct LayerOp fields=1 comparable=true
+  field LayerOp.SeeThrough bool [order=1]
+  struct LayerOp fields=2 comparable=true
   type Meter struct
   field Meter.NodeBase NodeBase [order=0]
   field Meter.Value float64 [order=1]
@@ -1714,9 +1717,14 @@ flatui/layout package layout
   field NodeBase.NoPadding bool [order=15]
   field NodeBase.ItemPadding bool [order=16]
   field NodeBase.PanePadding bool [order=17]
-  struct NodeBase fields=18 comparable=false
+  field NodeBase.At *Point [order=18]
+  struct NodeBase fields=19 comparable=false
   type Op interface
   interface Op method isOp()
+  type Point struct
+  field Point.X float64 [order=0]
+  field Point.Y float64 [order=1]
+  struct Point fields=2 comparable=true
   type PointRect struct
   field PointRect.X float64 [order=0]
   field PointRect.Y float64 [order=1]

@@ -1,6 +1,9 @@
 package layout
 
-import "math"
+import (
+	"image/color"
+	"math"
+)
 
 // The solver is generic over its length unit so the terminal (int cells) and
 // a GUI (float64 points) share one implementation of the distribution,
@@ -31,6 +34,9 @@ type metric[T unit] interface {
 	// GUI strokes a border in the middle of its band; cells draw it at the
 	// edge (zero).
 	anchorPull() (x, y T)
+	// at is a NodeBase.At coordinate: v columns (horizontal) or lines,
+	// exact in points, rounded down to cells; zero when not finite.
+	at(v float64, horizontal bool) T
 	// grip is how far a splitter's (Box.Resize) hit area reaches past each
 	// side of its box across its axis: a GUI's hairline splitter stays easy
 	// to grab; a cell is grabbable already (zero).
@@ -155,8 +161,14 @@ func (c cells) token(t Token, horizontal bool) int {
 func (cells) border() int { return 1 }
 
 func (cells) anchorPull() (x, y int) { return 0, 0 }
-func (cells) grip() int              { return 0 }
-func (cells) fine(float64) int       { return 0 }
+func (cells) at(v float64, _ bool) int {
+	if v != v || math.IsInf(v, 0) {
+		return 0
+	}
+	return int(max(min(math.Floor(v), float64(maxInt/2)), -float64(maxInt/2)))
+}
+func (cells) grip() int        { return 0 }
+func (cells) fine(float64) int { return 0 }
 func (cells) padding(n Node) sidesOf[int] {
 	p := getPadSides(n)
 	return sidesOf[int](p)
@@ -689,6 +701,18 @@ func anchoredOf[T unit](r, anchor rect[T], vpW, vpH, pullX, pullY T) rect[T] {
 	return r
 }
 
+// placedOf places a layer of r's size with its top-left at (x, y), inside
+// the frame.
+func placedOf[T unit](r rect[T], x, y, vpW, vpH T) rect[T] {
+	r.X = min(max(x, 0), max(vpW-r.W, 0))
+	r.Y = min(max(y, 0), max(vpH-r.H, 0))
+	return r
+}
+
+// seeThrough reports an overlay whose root Box is explicitly
+// color.Transparent: its layer is not cleared, so the page shows through.
+func seeThrough(o Node) bool { return getBox(o).Background == color.Transparent }
+
 // clampScrollOf is ClampScroll in solver units.
 func clampScrollOf[T unit](m metric[T], offset, viewport, content T) T {
 	return min(max(offset, 0), max(m.sub(max(content, 0), max(viewport, 0)), 0))
@@ -715,7 +739,8 @@ func scrollContentOf[T unit](h sized[T], viewport T) T {
 type painter[T unit] interface {
 	leaf(n Node, r, clip rect[T]) []hitOf[T]
 	chrome(n Node, r, clip rect[T])
-	layer(r rect[T])
+	// layer starts an overlay layer at r: cleared, unless seeThrough.
+	layer(r rect[T], seeThrough bool)
 }
 
 type hitOf[T unit] struct {
@@ -770,7 +795,15 @@ func solveTree[T unit](m metric[T], root Node, w, h T, p painter[T]) *solver[T] 
 func (s *solver[T]) walkOverlay(o Node, w, h T) {
 	m := s.m
 	r := centeredOf(m, o, w, h)
-	if a, ok := s.rects[getAnchor(o)]; ok {
+	a, anchored := s.rects[getAnchor(o)]
+	switch at := getAt(o); {
+	case at != nil:
+		var origin rect[T]
+		if anchored {
+			origin = a
+		}
+		r = placedOf(r, m.add(origin.X, m.at(at.X, true)), m.add(origin.Y, m.at(at.Y, false)), w, h)
+	case anchored:
 		var px, py T
 		if getBox(o).hasBorder() {
 			px, py = m.anchorPull()
@@ -778,7 +811,7 @@ func (s *solver[T]) walkOverlay(o Node, w, h T) {
 		r = anchoredOf(r, a, w, h, px, py)
 	}
 	if s.paint != nil {
-		s.paint.layer(r)
+		s.paint.layer(r, seeThrough(o))
 	}
 	// The layer is a hit barrier: above everything painted before it, below
 	// its own nodes.
