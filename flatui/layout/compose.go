@@ -243,7 +243,7 @@ func (p *cellPainter) leaf(n Node, rr, cc rect[int]) []hitOf[int] {
 	}
 	if l, ok := n.(Label); ok {
 		var hits []hitOf[int]
-		for _, h := range l.runCellHits(r, AlignStart) {
+		for _, h := range l.runCellHits(r, l.Align) {
 			area := h.rect.Intersect(clip)
 			if h.id != "" && area.W > 0 && area.H > 0 {
 				hits = append(hits, hitOf[int]{id: h.id, rect: rect[int](h.rect), area: rect[int](area)})

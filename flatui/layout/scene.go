@@ -127,9 +127,10 @@ type BoxOp struct {
 	ID         string // the node's (for Box.Hover)
 }
 
-// TextOp draws a Label's text from the top-left of Rect (the label's content
-// box), one line per "\n" — and, when Wrap, wrapped by words at Rect's
-// width as MeasureText wraps it. For a rich-text Label, Runs holds its runs
+// TextOp draws a Label's text in Rect (the label's content box), one line per
+// "\n" — and, when Wrap, wrapped by words at Rect's width as MeasureText
+// wraps it. Align positions each line at its start, center, or end. For a
+// rich-text Label, Runs holds its runs
 // with their styles resolved (Text is their text, Style the Label's), wrapped
 // as MeasureRuns wraps them. Selectable is the Label's: the backend lets
 // the user select and copy the text.
@@ -144,6 +145,7 @@ type TextOp struct {
 	KeepEnd    int  // but keeps this many bytes at its end after it (TruncatedTail)
 	ID         string
 	HoverFg    color.Color
+	Align      Align
 }
 
 // InputOp draws a text field in Rect (the input's content box). Caret is a
@@ -675,7 +677,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	case Label:
 		p.box(r, clip, l.box())
 		content := p.content(n, r)
-		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg}
+		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg, Align: l.Align}
 		if len(l.Runs) > 0 {
 			op.Text, op.Runs = l.plain(), l.runs()
 			hits = p.runHits(l, content, clip)
@@ -759,7 +761,7 @@ func (p *scenePainter) runHits(l Label, content PointRect, clip rect[float64]) [
 	}
 	areas := map[string][]PointRect{}
 	if p.m.RunRects != nil {
-		areas = p.m.RunRects(l.runs(), content.W, l.Wrap, AlignStart)
+		areas = p.m.RunRects(l.runs(), content.W, l.Wrap, l.Align)
 	} else {
 		column, line := p.m.Column, p.m.Line
 		if column <= 0 || math.IsNaN(column) {
@@ -771,7 +773,7 @@ func (p *scenePainter) runHits(l Label, content PointRect, clip rect[float64]) [
 		cols := max(int(math.Floor(content.W/column)), 0)
 		cellLabel := l
 		cellLabel.NodeBase = NodeBase{}
-		for _, h := range cellLabel.runCellHits(Rect{W: cols}, AlignStart) {
+		for _, h := range cellLabel.runCellHits(Rect{W: cols}, l.Align) {
 			areas[h.id] = append(areas[h.id], PointRect{X: float64(h.rect.X) * column, Y: float64(h.rect.Y) * line, W: float64(h.rect.W) * column, H: float64(h.rect.H) * line})
 		}
 	}

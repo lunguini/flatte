@@ -109,6 +109,8 @@ func (s TextStyle) lipgloss() lipgloss.Style {
 // width breaks), in cells in the terminal and in the font in a GUI. A
 // wrapping Label fills the width on an Auto width, and its Auto height is
 // its wrapped line count at the width it gets.
+// Align positions every line within the text box: left (zero/AlignStart),
+// centered (AlignCenter), or right (AlignEnd). It does not change wrapping.
 //
 // Runs makes it rich text: when set, the label's text is the runs' text in
 // order, each in its own Style (a run with a zero Style takes the Label's),
@@ -138,6 +140,10 @@ type Label struct {
 	// this named label. It colors the whole label, including Runs; nil keeps
 	// the label's normal and per-run colors. Terminals ignore it.
 	HoverFg color.Color
+	// Align places each line within the label's text box. AlignStart and the
+	// zero value are left aligned; AlignCenter and AlignEnd center or right
+	// align every line, including wrapped lines.
+	Align Align
 }
 
 // Run is a span of a Label's text in a style of its own.
@@ -376,7 +382,21 @@ func (l Label) Render(r Rect) string {
 		}
 		out = strings.Join(lines, "\n")
 	}
+	out = alignCellLines(out, r.insetBy(l.insetSides()).W, l.Align)
 	return fillBox(out, r, l.padSides(), l.box())
+}
+
+func alignCellLines(text string, width int, align Align) string {
+	if align != AlignCenter && align != AlignEnd {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if offset := alignCellOffset(align, width, ansi.StringWidth(line)); offset > 0 {
+			lines[i] = strings.Repeat(" ", offset) + line
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // TruncatedTail is the end of text a cut-off line keeps: its last keep

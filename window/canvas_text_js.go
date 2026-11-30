@@ -176,6 +176,7 @@ type canvasLineMetrics struct{ pitch, ascent, height float64 }
 type canvasLine struct {
 	span
 	y float64
+	x float64
 	canvasLineMetrics
 }
 
@@ -272,7 +273,8 @@ func (rt canvasRichText) layout(op layout.TextOp) []canvasLine {
 	lines := make([]canvasLine, len(spans))
 	y := op.Rect.Y
 	for i, line := range spans {
-		lines[i] = canvasLine{span: line.span, y: y, canvasLineMetrics: line.metrics}
+		x := op.Rect.X + canvasAlignOffset(op.Align, op.Rect.W, rt.width(line.start, line.end))
+		lines[i] = canvasLine{span: line.span, y: y, x: x, canvasLineMetrics: line.metrics}
 		y += line.metrics.pitch
 	}
 	return lines
@@ -406,7 +408,7 @@ func (p canvasTextLayout) textOffset(op layout.TextOp, x, y float64) int {
 	lines := rt.layout(op)
 	for i, line := range lines {
 		if y < line.y+line.pitch || i == len(lines)-1 {
-			return rt.nearest(line.span, x-op.Rect.X)
+			return rt.nearest(line.span, x-line.x)
 		}
 	}
 	return 0

@@ -835,10 +835,10 @@ func (p *painter) text(op layout.TextOp, from, to int) {
 				x1 += rt.fonts[0].width(" ")
 			}
 			p.fill(p.th.selection)
-			cgContextFillRect(p.ctx, cgRect(op.Rect.X+x0, ln.y, x1-x0, ln.pitch))
+			cgContextFillRect(p.ctx, cgRect(ln.x+x0, ln.y, x1-x0, ln.pitch))
 		}
 		base := ln.y + (ln.pitch-ln.height)/2 + ln.ascent
-		x := op.Rect.X
+		x := ln.x
 		end, ellipsis, tail := ln.end, -1, ln.end
 		if w := rt.width(ln.start, ln.end); op.Truncate && w > op.Rect.W {
 			off, more := p.scroll.offset(op, w-op.Rect.W, p.now)
@@ -920,6 +920,7 @@ func (rt richText) truncated(sp span, width float64) (end, run int) {
 type laidLine struct {
 	span
 	y float64
+	x float64
 	lineMetrics
 }
 
@@ -942,7 +943,8 @@ func (rt richText) layout(op layout.TextOp) []laidLine {
 	lines := make([]laidLine, len(spans))
 	y := op.Rect.Y
 	for i, sp := range spans {
-		lines[i] = laidLine{span: sp, y: y, lineMetrics: rt.metrics(sp)}
+		x := op.Rect.X + textAlignOffset(op.Align, op.Rect.W, rt.width(sp.start, sp.end))
+		lines[i] = laidLine{span: sp, y: y, x: x, lineMetrics: rt.metrics(sp)}
 		y += lines[i].pitch
 	}
 	return lines
@@ -1215,7 +1217,7 @@ func (w windowText) textOffset(op layout.TextOp, x, y float64) int {
 	lines := rt.layout(op)
 	for i, ln := range lines {
 		if y < ln.y+ln.pitch || i == len(lines)-1 {
-			return rt.nearest(ln.span, x-op.Rect.X)
+			return rt.nearest(ln.span, x-ln.x)
 		}
 	}
 	return 0

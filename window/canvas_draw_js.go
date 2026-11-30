@@ -384,12 +384,12 @@ func (p *canvasPainter) textOp(op layout.TextOp, from, to int) {
 		if selectedFrom < selectedTo {
 			x := rt.width(line.start, selectedFrom)
 			w := rt.width(selectedFrom, selectedTo)
-			p.fillRect(layout.PointRect{X: op.Rect.X + x, Y: line.y, W: w, H: line.pitch}, p.theme.Selection)
+			p.fillRect(layout.PointRect{X: line.x + x, Y: line.y, W: w, H: line.pitch}, p.theme.Selection)
 		}
 		base := line.y + (line.pitch-line.height)/2 + line.ascent
 		end := line.end
 		ellipsis, ellipsisRun, tail := false, 0, line.end
-		x := op.Rect.X
+		x := line.x
 		if w := rt.width(line.start, line.end); op.Truncate && w > op.Rect.W {
 			off, more := p.pres.scroll.offset(op, w-op.Rect.W, p.pres.now)
 			p.scrolling = p.scrolling || more

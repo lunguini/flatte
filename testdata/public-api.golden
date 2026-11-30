@@ -1642,7 +1642,8 @@ flatui/layout package layout
   field Label.Truncate bool [order=6]
   field Label.KeepEnd int [order=7]
   field Label.HoverFg color.Color [order=8]
-  struct Label fields=9 comparable=false
+  field Label.Align Align [order=9]
+  struct Label fields=10 comparable=false
   type LayerOp struct
   field LayerOp.Rect PointRect [order=0]
   struct LayerOp fields=1 comparable=true
@@ -1806,7 +1807,8 @@ flatui/layout package layout
   field TextOp.KeepEnd int [order=8]
   field TextOp.ID string [order=9]
   field TextOp.HoverFg color.Color [order=10]
-  struct TextOp fields=11 comparable=false
+  field TextOp.Align Align [order=11]
+  struct TextOp fields=12 comparable=false
   type TextRole int
   type TextStyle struct
   field TextStyle.Role TextRole [order=0]
