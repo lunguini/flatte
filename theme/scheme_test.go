@@ -22,6 +22,9 @@ func TestBuiltinSchemesPassCheck(t *testing.T) {
 			t.Errorf("%s: a scheme keeps Flatte's type, space, sizes and radii", n.Name)
 		}
 		for _, p := range []Palette{th.Light, th.Dark} {
+			if p.Chrome == p.Content { // panes on the ground would not stand out
+				t.Errorf("%s: chrome and content are one color", n.Name)
+			}
 			for _, c := range []color.NRGBA{p.Accent, p.AccentHover, p.Focus, p.SelectionActive, p.InfoTint, p.SuccessTint, p.WarningTint, p.DangerTint, p.Diff.Add, p.Diff.AddWord, p.Diff.Del, p.Diff.DelWord, p.Diff.Fold, p.Diff.Blank, p.Match, p.CurrentLine, p.Divider, p.ControlBorder, p.Shadow, p.Syntax.Func, p.Syntax.Comment, p.Syntax.Link, p.ANSI[4], p.ANSI[13]} {
 				if c.A == 0 {
 					t.Errorf("%s: a derived color is unset", n.Name)

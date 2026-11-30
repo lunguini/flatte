@@ -32,7 +32,7 @@ var builtin = []Named{
 		Keyword: Hex("#9d0006"), Type: Hex("#b57614"), Function: Hex("#076678"), String: Hex("#79740e"), Number: Hex("#8f3f71"), Constant: Hex("#8f3f71"),
 		Comment: Hex("#928374"), Operator: Hex("#3c3836"), Tag: Hex("#af3a03"), Attribute: Hex("#8f3f71"),
 	}, Dark: SchemeColors{
-		Canvas: Hex("#1d2021"), Chrome: Hex("#282828"), Content: Hex("#282828"), Field: Hex("#3c3836"), Raised: Hex("#3c3836"),
+		Canvas: Hex("#1d2021"), Chrome: Hex("#1d2021"), Content: Hex("#282828"), Field: Hex("#3c3836"), Raised: Hex("#3c3836"),
 		Text: Hex("#ebdbb2"), TextSecondary: Hex("#bdae93"), TextMuted: Hex("#928374"), Accent: Hex("#83a598"),
 		Info: Hex("#83a598"), Success: Hex("#b8bb26"), Warning: Hex("#fabd2f"), Danger: Hex("#fb4934"),
 		Keyword: Hex("#fb4934"), Type: Hex("#fabd2f"), Function: Hex("#83a598"), String: Hex("#b8bb26"), Number: Hex("#d3869b"), Constant: Hex("#d3869b"),
