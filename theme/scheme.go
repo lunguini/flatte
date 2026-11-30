@@ -19,8 +19,9 @@ type Scheme struct {
 
 // SchemeColors is what a scheme's author chooses for one appearance. A
 // zero syntax color takes the role's default (Type from the accent,
-// Comment from TextMuted, Variable from Text, and so on); a zero Info is
-// the accent.
+// Comment from TextMuted, Variable from Text, and so on); Namespace, Todo,
+// Label, FormatVerb, StructTag and TypeParameter derive from those existing
+// text, status and syntax colors. A zero Info is the accent.
 type SchemeColors struct {
 	Canvas, Chrome, Content, Field, Raised color.NRGBA
 	Text, TextSecondary, TextMuted         color.NRGBA
@@ -59,6 +60,7 @@ func (c SchemeColors) palette(dark bool) Palette {
 	c.Success, c.Warning, c.Danger = p.Success, p.Warning, p.Danger
 	p = c.derive(dark)
 	conform(&p, dark)
+	deriveSyntaxExtras(&p)
 	return p
 }
 

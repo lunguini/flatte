@@ -99,29 +99,35 @@ type DiffColors struct {
 // SyntaxColors give code tokens their own colors. Every field is checked
 // against Content, CurrentLine and both diff line fills.
 type SyntaxColors struct {
-	Keyword      color.NRGBA // language keywords
-	String       color.NRGBA // strings and characters
-	Comment      color.NRGBA // comments
-	Number       color.NRGBA // numeric literals
-	Type         color.NRGBA // types and constructors
-	Func         color.NRGBA // function declarations
-	Control      color.NRGBA // control-flow keywords
-	Method       color.NRGBA // methods and calls
-	Variable     color.NRGBA // local and global variables
-	Parameter    color.NRGBA // function parameters
-	Property     color.NRGBA // fields and properties
-	Builtin      color.NRGBA // built-in names
-	Constant     color.NRGBA // named and boolean constants
-	Escape       color.NRGBA // escapes and regular expressions
-	DocComment   color.NRGBA // documentation comments
-	Operator     color.NRGBA // operators
-	Punctuation  color.NRGBA // brackets and punctuation
-	Tag          color.NRGBA // markup tags
-	Attribute    color.NRGBA // markup attributes
-	Preprocessor color.NRGBA // preprocessor directives
-	Annotation   color.NRGBA // annotations and decorators
-	Heading      color.NRGBA // markup headings
-	Link         color.NRGBA // links
+	Keyword       color.NRGBA // language keywords
+	String        color.NRGBA // strings and characters
+	Comment       color.NRGBA // comments
+	Number        color.NRGBA // numeric literals
+	Type          color.NRGBA // types and constructors
+	Func          color.NRGBA // function declarations
+	Control       color.NRGBA // control-flow keywords
+	Method        color.NRGBA // methods and calls
+	Variable      color.NRGBA // local and global variables
+	Parameter     color.NRGBA // function parameters
+	Property      color.NRGBA // fields and properties
+	Builtin       color.NRGBA // built-in names
+	Constant      color.NRGBA // named and boolean constants
+	Escape        color.NRGBA // escapes and regular expressions
+	DocComment    color.NRGBA // documentation comments
+	Operator      color.NRGBA // operators
+	Punctuation   color.NRGBA // brackets and punctuation
+	Tag           color.NRGBA // markup tags
+	Attribute     color.NRGBA // markup attributes
+	Preprocessor  color.NRGBA // preprocessor directives
+	Annotation    color.NRGBA // annotations and decorators
+	Heading       color.NRGBA // markup headings
+	Link          color.NRGBA // links
+	Namespace     color.NRGBA // package and module names
+	Todo          color.NRGBA // TODO and FIXME markers
+	Label         color.NRGBA // jump labels
+	FormatVerb    color.NRGBA // formatting verbs such as %v
+	StructTag     color.NRGBA // Go struct tags and similar metadata
+	TypeParameter color.NRGBA // generic type parameters
 }
 
 // TypeScale is the text styles' size and line height in points and weight
@@ -275,7 +281,7 @@ var defaultPalette = paletteTable{
 }
 
 func (t paletteTable) build(dark bool) Palette {
-	return withAccent(Palette{
+	p := withAccent(Palette{
 		Canvas: t.Canvas.forAppearance(dark), Chrome: t.Chrome.forAppearance(dark), Content: t.Content.forAppearance(dark), Field: t.Field.forAppearance(dark), Raised: t.Raised.forAppearance(dark),
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
@@ -304,6 +310,8 @@ func (t paletteTable) build(dark bool) Palette {
 			t.ANSI[12].forAppearance(dark), t.ANSI[13].forAppearance(dark), t.ANSI[14].forAppearance(dark), t.ANSI[15].forAppearance(dark),
 		},
 	}, t.Accent.forAppearance(dark), dark) // the accent family derives from the one pair, as a seed's does
+	deriveSyntaxExtras(&p)
+	return p
 }
 
 func light() Palette { return defaultPalette.build(false) }

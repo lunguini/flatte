@@ -1994,7 +1994,13 @@ theme package theme
   field SyntaxColors.Annotation color.NRGBA [order=20]
   field SyntaxColors.Heading color.NRGBA [order=21]
   field SyntaxColors.Link color.NRGBA [order=22]
-  struct SyntaxColors fields=23 comparable=true
+  field SyntaxColors.Namespace color.NRGBA [order=23]
+  field SyntaxColors.Todo color.NRGBA [order=24]
+  field SyntaxColors.Label color.NRGBA [order=25]
+  field SyntaxColors.FormatVerb color.NRGBA [order=26]
+  field SyntaxColors.StructTag color.NRGBA [order=27]
+  field SyntaxColors.TypeParameter color.NRGBA [order=28]
+  struct SyntaxColors fields=29 comparable=true
   type TextSpec struct
   field TextSpec.Size float64 [order=0]
   field TextSpec.Line float64 [order=1]

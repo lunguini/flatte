@@ -20,6 +20,7 @@ func TestSyntaxColorsMeetContrastInEveryPalette(t *testing.T) {
 	wantRoles := []string{
 		"Keyword", "Control", "Type", "Func", "Method", "Variable", "Parameter", "Property", "Builtin", "Constant", "Number", "String", "Escape",
 		"Comment", "DocComment", "Operator", "Punctuation", "Tag", "Attribute", "Preprocessor", "Annotation", "Heading", "Link",
+		"Namespace", "Todo", "Label", "FormatVerb", "StructTag", "TypeParameter",
 	}
 	fields := reflect.TypeOf(SyntaxColors{})
 	if fields.NumField() != len(wantRoles) {
@@ -87,6 +88,36 @@ func TestSyntaxColorsMeetContrastInEveryPalette(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("Check did not report low contrast for %s", want)
+		}
+	}
+}
+
+func TestDerivedSyntaxRolesStayDistinctAcrossBuiltins(t *testing.T) {
+	for _, named := range Builtin() {
+		for _, appearance := range []struct {
+			name string
+			p    Palette
+		}{{"light", named.Theme.Light}, {"dark", named.Theme.Dark}} {
+			y := appearance.p.Syntax
+			for _, pair := range []struct {
+				role string
+				got  color.NRGBA
+				near []color.NRGBA
+			}{
+				{"Namespace", y.Namespace, []color.NRGBA{y.Variable, y.Type}},
+				{"Todo", y.Todo, []color.NRGBA{y.Comment, y.DocComment}},
+				{"Label", y.Label, []color.NRGBA{y.Control, y.Type}},
+				{"FormatVerb", y.FormatVerb, []color.NRGBA{y.String, y.Escape}},
+				{"StructTag", y.StructTag, []color.NRGBA{y.Attribute, y.Type}},
+				{"TypeParameter", y.TypeParameter, []color.NRGBA{y.Type, y.Label}},
+			} {
+				if !distinctFrom(pair.got, pair.near, 0.07) {
+					t.Errorf("%s %s Syntax.%s is too close to a neighboring role", named.Name, appearance.name, pair.role)
+				}
+			}
+		}
+		if problems := named.Theme.Check(); len(problems) != 0 {
+			t.Errorf("%s: %v", named.Name, problems)
 		}
 	}
 }

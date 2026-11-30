@@ -66,6 +66,9 @@ func (t Theme) Check() []Problem {
 			{"Syntax.Tag", y.Tag, 4.5}, {"Syntax.Attribute", y.Attribute, 4.5},
 			{"Syntax.Preprocessor", y.Preprocessor, 4.5}, {"Syntax.Annotation", y.Annotation, 4.5},
 			{"Syntax.Heading", y.Heading, 4.5}, {"Syntax.Link", y.Link, 4.5},
+			{"Syntax.Namespace", y.Namespace, 4.5}, {"Syntax.Todo", y.Todo, 4.5},
+			{"Syntax.Label", y.Label, 4.5}, {"Syntax.FormatVerb", y.FormatVerb, 4.5},
+			{"Syntax.StructTag", y.StructTag, 4.5}, {"Syntax.TypeParameter", y.TypeParameter, 4.5},
 		} {
 			check(s.name, s.fg, s.need, code)
 		}

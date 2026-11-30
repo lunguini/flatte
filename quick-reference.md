@@ -670,12 +670,16 @@ colors). `RenderContext.Theme` and `RenderContext.Palette` carry the theme
 to View for colors no role covers (a syntax or diff palette).
 `flatest.Options.Theme` gives a test driver the same theme.
 
-`Palette.Syntax` colors keywords, control flow, types, functions, methods,
-variables, parameters, properties, built-ins, constants, numbers, strings,
-escapes and regular expressions, comments, documentation comments, operators,
-punctuation, tags, attributes, preprocessor directives, annotations, headings
-and links. `Theme.Check` checks every syntax color on the content, current-line
-and diff fills: 4.5:1, with a 3:1 floor for comments and punctuation.
+`Palette.Syntax` colors keywords, control flow, types, type parameters,
+functions, methods, variables, package names, parameters, properties,
+built-ins, constants, numbers, strings, escapes and regular expressions,
+format verbs, comments, documentation comments, TODO/FIXME markers, labels,
+operators, punctuation, tags, struct tags, attributes, preprocessor directives,
+annotations, headings and links. Package names derive from the secondary text
+seed; the editor-specific roles derive from existing syntax and status seeds,
+so built-in schemes need no extra colors. `Theme.Check` checks every syntax
+color on the content, current-line and diff fills: 4.5:1, with a 3:1 floor for
+comments and punctuation.
 
 Density sets the spacing in a window: one `Pad` or `Gap` step is
 `Space[1]` (8pt regular, 6 compact, 10 comfortable), controls and
