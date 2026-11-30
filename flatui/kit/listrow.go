@@ -138,10 +138,13 @@ func (r ListRow) Layout() layout.Node {
 // before the row's gap).
 const disclosurePoints = 8
 
+// iconColor keeps icons neutral: a selected row reads by its fill, and
+// colour stays free for meaning (an app's status colours). On the strong
+// selection the icon follows the title.
 func iconColor(r ListRow) layout.TextColor {
 	switch {
 	case r.Selected && r.Active:
-		return layout.ColorAccent
+		return layout.ColorDefault
 	case r.Disabled || r.TitleColor == layout.ColorDisabled:
 		return layout.ColorDisabled
 	}
