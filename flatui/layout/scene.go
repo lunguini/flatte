@@ -523,7 +523,16 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		return p.content(l.NodeBase, p.cols(cw), p.lines(ch))
 	case Image:
 		if pw, ph := l.pixels(); pw > 0 && ph > 0 {
-			return p.content(l.NodeBase, float64(pw), float64(ph))
+			w, h = p.content(l.NodeBase, float64(pw), float64(ph))
+			if ratio, hasAspect := l.aspectHeight(); hasAspect {
+				if width >= 0 {
+					inset := insetsOf[float64](p, l)
+					contentWidth := max(width-horizOf[float64](p, inset), 0)
+					h = sized[float64]{Kind: SizeContent, Value: contentWidth*ratio + vertOf[float64](p, inset)}
+				}
+				h = capSized[float64](p, l.H, h, false)
+			}
+			return w, h
 		}
 		// No picture: its text, drawn as a Label's.
 		tw, th := p.label(l.label(), 0)

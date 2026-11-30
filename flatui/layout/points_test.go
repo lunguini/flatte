@@ -2,6 +2,7 @@ package layout
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -48,6 +49,58 @@ func measureWords(text string, advance, lineH, maxWidth float64) (w, h float64) 
 }
 
 var pt = scaledMetric(1)
+
+func TestPointsAspectImageUsesSolvedWidthAndHeightCap(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 4, 2))
+	aspect := func(nb NodeBase) Image {
+		return Image{NodeBase: nb, Source: src, Aspect: true}
+	}
+	imageNode := aspect(NodeBase{ID: "image", W: Grow(1)})
+	root := Col{Children: []Node{imageNode}}
+	if got := solvePoints(root, 300, 500)["image"]; got.W != 300 || got.H != 150 {
+		t.Fatalf("aspect image = %+v, want 300×150 from its solved width", got)
+	}
+
+	imageNode.H = Auto().AtMost(120)
+	root.Children[0] = imageNode
+	if got := solvePoints(root, 300, 500)["image"]; got.W != 300 || got.H != 120 {
+		t.Fatalf("capped aspect image = %+v, want 300×120", got)
+	}
+
+	// Padding and a border come out of the width first, and go back on top:
+	// a step is 8pt and a border 1pt in pt.
+	padded := aspect(NodeBase{ID: "image", W: Grow(1), Pad: 1, Bordered: true})
+	if got := solvePoints(Col{Children: []Node{padded}}, 300, 500)["image"]; got.W != 300 || got.H != 159 {
+		t.Errorf("padded aspect image = %+v, want 300×159: (300-18)/2 plus 18", got)
+	}
+	// A Row measures the image at the width distribution gives it, after the
+	// Fixed sibling's 10 columns (75pt).
+	row := Col{Children: []Node{Row{Children: []Node{
+		aspect(NodeBase{ID: "image", W: Grow(1)}),
+		Label{NodeBase: NodeBase{W: Fixed(10)}, Text: "side"},
+	}}}}
+	if got := solvePoints(row, 400, 500)["image"]; got.W != 325 || got.H != 162.5 {
+		t.Errorf("row aspect image = %+v, want 325×162.5", got)
+	}
+	// A Col inside a Row takes the Row's width, and is as tall as the picture.
+	nested := Col{Children: []Node{Row{Children: []Node{Col{NodeBase: NodeBase{ID: "col", W: Grow(1)}, Children: []Node{
+		aspect(NodeBase{ID: "image", W: Grow(1)}),
+	}}}}}}
+	if got := solvePoints(nested, 400, 500); got["image"] != (rect[float64]{W: 400, H: 200}) || got["col"] != (rect[float64]{W: 400, H: 200}) {
+		t.Errorf("nested aspect image = %+v in col %+v, want 400×200", got["image"], got["col"])
+	}
+	// A Fit's fallback (a picture narrower than its natural size) is measured
+	// at the width it falls back to.
+	fitted := Fit{Preferred: aspect(NodeBase{ID: "preferred", W: Points(400)}), Fallback: aspect(NodeBase{ID: "image", W: Grow(1), H: Auto().AtMost(120)})}
+	if got := solvePoints(Col{Children: []Node{fitted}}, 300, 500)["image"]; got.W != 300 || got.H != 120 {
+		t.Errorf("fit fallback aspect image = %+v, want 300×120", got)
+	}
+	// A terminal-only Cells hint leaves the height Auto for a GUI.
+	hinted := aspect(NodeBase{ID: "image", W: Grow(1), H: Auto().Cells(1)})
+	if got := solvePoints(Col{Children: []Node{hinted}}, 300, 500)["image"]; got.H != 150 {
+		t.Errorf("hinted aspect image = %+v, want 150pt: Cells is a terminal length", got)
+	}
+}
 
 func solvePoints(root Node, w, h float64) map[string]rect[float64] {
 	return solveTree[float64](pt, root, w, h, nil).rects
@@ -191,7 +244,7 @@ func TestPointsHomogeneousWithWrapping(t *testing.T) {
 		rng := rand.New(rand.NewPCG(uint64(i), 0x3a9))
 		g := &treeGen{rng: rng, wrap: true}
 		root := g.node(0)
-		if wraps(root) {
+		if dependsOnWidth(root) {
 			wrapped++
 		}
 		w, h := 1+rng.Float64()*500, 1+rng.Float64()*300

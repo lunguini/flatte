@@ -33,18 +33,59 @@ const (
 // terminals detected through Kitty's graphics protocol when the complete
 // content box is visible; clipped and covered images keep the cell fallback.
 // Text remains the subtle, wrapped fallback and supplies the natural size on
-// Auto axes. Give art an explicit box size. Each fallback terminal cell
-// represents two vertically stacked image pixels. A Round Box does not round
-// terminal art. A GUI reads Source when it first draws it: to change the
-// picture, give a new image rather than changing its pixels.
+// Auto axes. Set Aspect to derive an Auto height instead: the width solved in
+// the same layout pass times Source's pixel ratio (a terminal reads its 8×16
+// pixel cell), so a W: Grow(1) image fills its column at the picture's own
+// height; H.AtMost caps that height. An Auto width still comes from Text, as
+// for any Image. Each fallback terminal cell represents two vertically
+// stacked image pixels. A Round Box does not round terminal art. A GUI reads
+// Source when it first draws it: to change the picture, give a new image
+// rather than changing its pixels.
 type Image struct {
 	NodeBase
 	Source image.Image
 	Text   string
 	Fit    ImageFit
+
+	// Aspect derives an Auto height from the solved width and Source's pixel
+	// ratio (see the type doc). An explicit H wins.
+	Aspect bool
 }
 
+// Size keeps Text's natural size: an aspect height, like a wrapping Label's,
+// is known only once the solver measures the node at a width (see the
+// metric's leaf).
 func (i Image) Size() (Size, Size) { return i.label().Size() }
+
+// aspectHeight is Source's height/width ratio when Aspect sizes the image's
+// Auto height: Aspect is set, H is Auto, and the source has usable
+// dimensions.
+func (i Image) aspectHeight() (float64, bool) {
+	if !i.Aspect || i.H.Kind != SizeAuto || isNilImage(i.Source) {
+		return 0, false
+	}
+	b := i.Source.Bounds()
+	if b.Dx() <= 0 || b.Dy() <= 0 {
+		return 0, false
+	}
+	return float64(b.Dy()) / float64(b.Dx()), true
+}
+
+// aspectCells is an aspect image's content height in terminal rows at a
+// content width: the renderer's cell is 8×16 pixels, so the width is width×8
+// pixels and the height width×8×ratio pixels, in 16-pixel rows, rounded to
+// the nearest row (never zero: a visible picture keeps one) and saturating
+// like the cell metric's arithmetic.
+func aspectCells(width int, sourceRatio float64) int {
+	if width <= 0 || !(sourceRatio > 0) || math.IsInf(sourceRatio, 0) {
+		return 0
+	}
+	height := float64(width) * PointsPerColumn / PointsPerLine * sourceRatio
+	if !(height < float64(maxInt)-1) {
+		return maxInt
+	}
+	return max(int(math.Round(height)), 1)
+}
 
 // Render draws the image with an unspecified (color-capable) terminal
 // profile. Frame composition supplies the output terminal's actual profile.

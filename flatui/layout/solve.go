@@ -52,7 +52,7 @@ type metric[T unit] interface {
 
 	// leaf reports a leaf's own size claims (not a known container's) when
 	// laid out width wide; width < 0 means the width is not known yet. Only
-	// a wrapping Label's height depends on it.
+	// a wrapping Label's or an aspect Image's height depends on it.
 	leaf(n Node, width T) (w, h sized[T])
 }
 
@@ -68,6 +68,13 @@ type sized[T unit] struct {
 
 func toSized[T unit](m metric[T], s Size, horizontal bool) sized[T] {
 	z := toSizedUncapped(m, s, horizontal)
+	return capSized(m, s, z, horizontal)
+}
+
+// capSized caps an exact length (Fixed or Content) at s.Max points, which
+// only the metric can read; Auto and Grow pass through. An aspect Image
+// applies it to the height it derives for an Auto H.
+func capSized[T unit](m metric[T], s Size, z sized[T], horizontal bool) sized[T] {
 	if s.Max > 0 && (z.Kind == SizeFixed || z.Kind == SizeContent) {
 		z.Value = min(z.Value, m.points(s.Max, horizontal))
 	}
@@ -173,39 +180,65 @@ func (cells) spread(rem, n int) (int, int)       { return rem / n, rem % n }
 func (cells) one() int                           { return 1 }
 func (cells) leaf(n Node, width int) (w, h sized[int]) {
 	w, h = sizedOf(cells{}, n)
+	// A terminal-only length on H (Cells) is not Auto here, so Aspect leaves it.
+	if img, ok := imageNode(n); ok && !img.H.hasCells {
+		if ratio, hasAspect := img.aspectHeight(); hasAspect && width >= 0 {
+			inset := insetsOf[int](cells{}, img)
+			contentWidth := max(width-horizOf[int](cells{}, inset), 0)
+			contentHeight := aspectCells(contentWidth, ratio)
+			h = capSized(cells{}, img.H, sized[int]{Kind: SizeContent, Value: satAdd(contentHeight, vertOf[int](cells{}, inset))}, false)
+		}
+	}
 	if l, ok := wrapping(n); ok {
 		h = toSized[int](cells{}, l.wrapHeight(width), false)
 	}
 	return w, h
 }
 
-// wraps reports whether n's height can depend on its width: it is, or holds
-// in its layout, a wrapping Label. Only such subtrees are measured again
-// once a width is known, so layouts without wrapping cost what they did.
-func wraps(n Node) bool {
+func imageNode(n Node) (Image, bool) {
+	switch img := n.(type) {
+	case Image:
+		return img, true
+	case *Image:
+		if img != nil {
+			return *img, true
+		}
+	}
+	return Image{}, false
+}
+
+// dependsOnWidth reports whether n's height can depend on its width: it is, or
+// holds in its layout, a wrapping Label or an Image whose Aspect derives its
+// height. Only such subtrees are measured again once a width is known.
+func dependsOnWidth(n Node) bool {
 	if _, ok := wrapping(n); ok {
 		return true
 	}
+	if img, ok := imageNode(n); ok {
+		if _, hasAspect := img.aspectHeight(); hasAspect {
+			return true
+		}
+	}
 	if f, ok := n.(Fit); ok {
-		return wraps(f.Preferred) || wraps(f.Fallback)
+		return dependsOnWidth(f.Preferred) || dependsOnWidth(f.Fallback)
 	}
 	if f, ok := n.(*Fit); ok && f != nil {
-		return wraps(f.Preferred) || wraps(f.Fallback)
+		return dependsOnWidth(f.Preferred) || dependsOnWidth(f.Fallback)
 	}
 	if sc, ok := n.(scroller); ok {
 		child, _ := sc.scroll()
-		return child != nil && wraps(child)
+		return child != nil && dependsOnWidth(child)
 	}
 	if c, ok := n.(childContainer); ok {
-		return anyWraps(c.GetChildren())
+		return anyDependsOnWidth(c.GetChildren())
 	}
 	return false
 }
 
-// anyWraps reports whether a non-overlay child wraps (see wraps).
-func anyWraps(children []Node) bool {
+// anyDependsOnWidth reports whether a non-overlay child depends on width.
+func anyDependsOnWidth(children []Node) bool {
 	for _, c := range children {
-		if !isOverlay(c) && wraps(c) {
+		if !isOverlay(c) && dependsOnWidth(c) {
 			return true
 		}
 	}
@@ -307,7 +340,8 @@ func insetsFrom[T unit](m metric[T], p sides, box Box) sidesOf[T] {
 func intrinsic[T unit](m metric[T], n Node) (w, h sized[T]) { return measure(m, n, noWidth[T]()) }
 
 // measure is intrinsic for a node laid out width wide (width < 0: not
-// known): heights that depend on width — wrapped text — are measured at it.
+// known): heights that depend on width — wrapped text, an aspect Image —
+// are measured at it.
 func measure[T unit](m metric[T], n Node, width T) (w, h sized[T]) {
 	switch c := n.(type) {
 	case Fit:
@@ -392,7 +426,7 @@ func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, ga
 	children = nonOverlayChildren(children)
 	gap = max(gap, 0)
 	var rowWidths []T
-	if horizontal && width >= 0 && anyWraps(children) {
+	if horizontal && width >= 0 && anyDependsOnWidth(children) {
 		rowWidths = distribute(m, children, true, gap, width, noWidth[T]())
 	}
 	for i, c := range children {
@@ -400,7 +434,7 @@ func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, ga
 		switch {
 		case rowWidths != nil:
 			_, ch = measure(m, c, rowWidths[i])
-		case !horizontal && width >= 0 && wraps(c):
+		case !horizontal && width >= 0 && dependsOnWidth(c):
 			_, ch = measure(m, c, crossOf(cw, width))
 		}
 		mn, cr := cw.normalized(), ch.normalized()
@@ -473,7 +507,7 @@ func distribute[T unit](m metric[T], children []Node, horizontal bool, gap, avai
 		if horizontal {
 			sizes[i] = cw.normalized()
 		} else {
-			if cross >= 0 && wraps(c) {
+			if cross >= 0 && dependsOnWidth(c) {
 				_, ch = measure(m, c, crossOf(cw, cross))
 			}
 			sizes[i] = ch.normalized()

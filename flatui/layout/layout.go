@@ -194,7 +194,8 @@ func (s Size) Cells(n int) Size {
 // AtMost caps s at points: a panel 84 columns wide but never wider than
 // 520pt in a window, where a column's width depends on the font. A
 // terminal reads the cap at PointsPerColumn × PointsPerLine, rounding up.
-// Auto and Grow sizes ignore it; points <= 0 removes the cap.
+// Auto and Grow sizes otherwise ignore it; an aspect Image applies H.Max to
+// its derived Auto height. Points <= 0 removes the cap.
 func (s Size) AtMost(points int) Size {
 	s.Max = max(points, 0)
 	return s

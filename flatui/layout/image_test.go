@@ -164,6 +164,131 @@ func TestImageTerminalGolden(t *testing.T) {
 	}
 }
 
+func TestImageAspectTerminalGolden(t *testing.T) {
+	// A 4×3 picture: a red, a green and a blue row, told apart in the art.
+	row := func(c color.RGBA) []color.RGBA { return []color.RGBA{c, c, c, c} }
+	src := colorImage([][]color.RGBA{
+		row(color.RGBA{R: 255, A: 255}), row(color.RGBA{G: 255, A: 255}), row(color.RGBA{B: 255, A: 255}),
+	})
+	root := Col{Children: []Node{
+		Image{NodeBase: NodeBase{ID: "aspect", W: Grow(1)}, Source: src, Fit: ImageContain, Aspect: true},
+		Label{NodeBase: NodeBase{ID: "after"}, Text: "after"},
+	}}
+	comp := Compose(root, 8, 4)
+	// 8 columns are 64 pixels wide; the 4×3 picture is then 48 pixels tall,
+	// in 16-pixel rows: three.
+	if r := comp.Rects["aspect"]; r.W != 8 || r.H != 3 {
+		t.Fatalf("aspect image rect = %+v, want 8×3 for an 8-column width and the 8×16 cell ratio", r)
+	}
+	if r := comp.Rects["after"]; r.Y != 3 {
+		t.Fatalf("label after the image = %+v, want it on row 3", r)
+	}
+	want, err := os.ReadFile(filepath.Join("testdata", "image-aspect.golden"))
+	if err != nil {
+		t.Fatalf("read image aspect golden: %v (actual output %q)", err, comp.Frame)
+	}
+	if comp.Frame != string(want) {
+		t.Fatalf("image aspect output = %q, want golden %q", comp.Frame, want)
+	}
+}
+
+func TestImageAspectUsesTheSolvedWidth(t *testing.T) {
+	src := solidImage(2, 1, color.RGBA{A: 255}) // 2:1: a quarter of the width in rows
+	aspect := func(nb NodeBase) Node {
+		return Image{NodeBase: nb, Source: src, Aspect: true}
+	}
+	rects := Solve
+
+	// A Row measures the image at the width distribution gives it, once the
+	// Fixed sibling has its claim, and is exactly that tall.
+	row := Col{Children: []Node{Row{Children: []Node{
+		aspect(NodeBase{ID: "image", W: Grow(1)}),
+		Label{NodeBase: NodeBase{W: Fixed(4)}, Text: "side"},
+	}}}}
+	if r := rects(row, 20, 30)["image"]; r != (Rect{W: 16, H: 4}) {
+		t.Errorf("row image = %+v, want 16×4 (16 columns × 8 px × 1/2 / 16 px)", r)
+	}
+	// Padding and a border come out of the width before the ratio, and go
+	// back on top of the height.
+	padded := aspect(NodeBase{ID: "image", W: Grow(1), Pad: 1, Bordered: true})
+	if r := rects(Col{Children: []Node{padded}}, 12, 30)["image"]; r != (Rect{W: 12, H: 6}) {
+		t.Errorf("padded image = %+v, want 12×6: (12-4)/4 rows of content plus 4 of inset", r)
+	}
+	// A Col inside a Row is measured at the width the Row gives it.
+	nested := Col{Children: []Node{Row{Children: []Node{Col{NodeBase: NodeBase{ID: "col", W: Grow(1)}, Children: []Node{
+		aspect(NodeBase{ID: "image", W: Grow(1)}),
+	}}}}}}
+	if got := rects(nested, 20, 30); got["image"] != (Rect{W: 20, H: 5}) || got["col"] != (Rect{W: 20, H: 5}) {
+		t.Errorf("nested image = %+v in col %+v, want both 20×5", got["image"], got["col"])
+	}
+	// Stretched to a taller Col, the image still takes only its own height.
+	if r := rects(Row{Children: []Node{Col{NodeBase: NodeBase{W: Grow(1)}, Children: []Node{
+		aspect(NodeBase{ID: "image", W: Grow(1)}),
+	}}}}, 20, 30)["image"]; r != (Rect{W: 20, H: 5}) {
+		t.Errorf("stretched image = %+v, want 20×5", r)
+	}
+	// A Fit's fallback is measured through the same rule.
+	fitted := Fit{Preferred: aspect(NodeBase{ID: "preferred", W: Fixed(30)}), Fallback: aspect(NodeBase{ID: "image", W: Grow(1)})}
+	if r := rects(Col{Children: []Node{fitted}}, 20, 30)["image"]; r != (Rect{W: 20, H: 5}) {
+		t.Errorf("fit fallback image = %+v, want 20×5", r)
+	}
+}
+
+func TestImageAspectCapsAndYieldsToExplicitHeights(t *testing.T) {
+	src := solidImage(2, 1, color.RGBA{A: 255}) // 2:1: a quarter of the width in rows
+	solved := func(h Size) Rect {
+		return Solve(Col{Children: []Node{Image{NodeBase: NodeBase{ID: "image", W: Grow(1), H: h}, Source: src, Aspect: true}}}, 40, 30)["image"]
+	}
+	if r := solved(Auto()); r.H != 10 {
+		t.Errorf("uncapped = %+v, want 10 rows", r)
+	}
+	if r := solved(Auto().AtMost(40)); r.H != 3 { // ⌈40 / 16⌉ rows
+		t.Errorf("capped at 40pt = %+v, want 3 rows", r)
+	}
+	// An explicit height wins, in cells, points or a terminal-only hint.
+	for _, c := range []struct {
+		h    Size
+		want int
+	}{{Fixed(5), 5}, {Points(100), 7}, {Auto().Cells(1), 1}} {
+		if r := solved(c.h); r.H != c.want {
+			t.Errorf("H %+v = %+v, want %d rows", c.h, r, c.want)
+		}
+	}
+	// Rounding never drops a visible picture.
+	thin := solidImage(8, 1, color.RGBA{A: 255})
+	if r := Solve(Col{Children: []Node{Image{NodeBase: NodeBase{ID: "image", W: Grow(1)}, Source: thin, Aspect: true}}}, 1, 3)["image"]; r.H != 1 {
+		t.Errorf("an 8:1 picture one column wide = %+v, want one row", r)
+	}
+}
+
+func TestImageAspectKeepsTextSizeUntilMeasured(t *testing.T) {
+	src := solidImage(2, 1, color.RGBA{A: 255})
+	aspect := Image{Source: src, Text: "pic", Aspect: true}
+	if w, h := aspect.Size(); w != (Size{Kind: SizeContent, Value: 3}) || h != (Size{Kind: SizeContent, Value: 1}) {
+		t.Errorf("Size = %+v %+v, want Text's 3×1: an aspect height is derived at layout", w, h)
+	}
+	// Before a width is known (intrinsic measurement) the leaf still reports
+	// Text's height; once one is, the height follows it.
+	if _, h := intrinsic(cells{}, aspect); h != (sized[int]{Kind: SizeContent, Value: 1}) {
+		t.Errorf("intrinsic height = %+v, want Text's one row", h)
+	}
+	if _, h := (cells{}).leaf(aspect, 20); h != (sized[int]{Kind: SizeContent, Value: 5}) {
+		t.Errorf("height at 20 columns = %+v, want 5 rows", h)
+	}
+	if !dependsOnWidth(aspect) {
+		t.Error("an aspect image does not depend on its width")
+	}
+	// A source without dimensions never derives one.
+	empty := aspect
+	empty.Source = image.NewRGBA(image.Rect(0, 0, 0, 0))
+	if _, h := (cells{}).leaf(empty, 20); h != (sized[int]{Kind: SizeContent, Value: 1}) {
+		t.Errorf("an empty source at 20 columns = %+v, want Text's one row", h)
+	}
+	if dependsOnWidth(empty) {
+		t.Error("an image without a usable source depends on its width")
+	}
+}
+
 func TestImageUsesTerminalRendererANSI256Mapping(t *testing.T) {
 	// A near-red RGB value should be converted to the nearest xterm-256 entry
 	// by the same cell-buffer renderer that handles other Flatte styles.

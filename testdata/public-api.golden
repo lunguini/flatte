@@ -1585,7 +1585,8 @@ flatui/layout package layout
   field Image.Source image.Image [order=1]
   field Image.Text string [order=2]
   field Image.Fit ImageFit [order=3]
-  struct Image fields=4 comparable=false
+  field Image.Aspect bool [order=4]
+  struct Image fields=5 comparable=false
   type ImageFit int
   type ImageOp struct
   field ImageOp.Rect PointRect [order=0]
