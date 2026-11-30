@@ -2,6 +2,7 @@ package kit
 
 import (
 	"math"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -127,6 +128,42 @@ func TestIcon(t *testing.T) {
 	c := layout.Compose(Icon(layout.IconFolder, layout.ColorSecondary), 10, 1)
 	if !strings.HasPrefix(stripANSI(c.Frame), "▸") {
 		t.Errorf("cells: %q", c.Frame)
+	}
+}
+
+func TestActionTextGlyphUsesWindowTextWidthAndTwoTerminalCells(t *testing.T) {
+	m := points
+	m.MeasureText = func(text string, _ layout.TextStyle, _ float64) (float64, float64) {
+		return float64(len([]rune(text))) * 10, 16
+	}
+	root := func(glyph string) layout.Node {
+		return layout.Row{Align: layout.AlignStart, Children: []layout.Node{
+			Action{ID: "shortcut", Icon: layout.IconNone, Glyph: glyph}.Layout(),
+		}}
+	}
+	two := layout.LayoutScene(root("M↓"), 100, 32, m).Rects["shortcut"]
+	one := layout.LayoutScene(root("M"), 100, 32, m).Rects["shortcut"]
+	if two.W != 26 || one.W != 16 {
+		t.Fatalf("window widths: two glyphs %v, one glyph %v; want 26 and 16", two.W, one.W)
+	}
+
+	var text string
+	for _, op := range layout.LayoutScene(root("M↓"), 100, 32, m).Ops {
+		if label, ok := op.(layout.TextOp); ok {
+			text = label.Text
+		}
+	}
+	if text != "M↓" {
+		t.Fatalf("window text %q, want both glyphs", text)
+	}
+	terminal := layout.Compose(Action{Icon: layout.IconNone, Glyph: "M↓"}.Layout(), 2, 1)
+	got := strings.TrimRight(stripANSI(terminal.Frame), " ")
+	want, err := os.ReadFile("testdata/action-text.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != strings.TrimRight(string(want), "\n") {
+		t.Fatalf("terminal text %q, want %q", got, want)
 	}
 }
 

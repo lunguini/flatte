@@ -6,11 +6,12 @@ import (
 
 // Action is a small icon button inside a row, a tab or a pane header — a
 // tab's close, a row's reveal: in a window a compact square with the hover
-// wash under its icon, in a terminal its glyph. Its node ID is ID.
+// wash under its icon, in a terminal its glyph. With IconNone, Glyph is text
+// in both hosts and a window sizes the action to that text. Its node ID is ID.
 type Action struct {
 	ID      string
 	Icon    layout.IconName
-	Glyph   string // the terminal spelling ("" : the icon's glyph)
+	Glyph   string // the terminal spelling ("": the icon's glyph); IconNone also draws it as window text
 	Tooltip string
 	Color   layout.TextColor // of the icon (the default: secondary)
 }
@@ -24,22 +25,32 @@ func (a Action) Layout() layout.Node {
 	if g == "" {
 		g = glyph(a.Icon)
 	}
-	return layout.Row{
-		NodeBase: layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Interactive: a.ID != ""}},
-		Align:    layout.AlignCenter,
-		Children: []layout.Node{
+	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Interactive: a.ID != ""}}
+	var children []layout.Node
+	if a.Icon == layout.IconNone {
+		nb.W = (layout.Size{Kind: layout.SizeAuto}).Cells(2)
+		inset := layout.Points(actionTextInsetPoints).Cells(0)
+		children = []layout.Node{
+			&layout.Spacer{NodeBase: layout.NodeBase{W: inset}},
+			layout.Label{Text: g, Style: layout.TextStyle{Color: c}},
+			&layout.Spacer{NodeBase: layout.NodeBase{W: inset}},
+		}
+	} else {
+		children = []layout.Node{
 			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Grow(1)}},
 			layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(actionIconPoints)}, Name: a.Icon, Text: g, Style: layout.TextStyle{Color: c}},
 			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Grow(1)}},
-		},
+		}
 	}
+	return layout.Row{NodeBase: nb, Align: layout.AlignCenter, Children: children}
 }
 
 // An Action's box and icon widths in a window (two cells each in a
 // terminal: the glyph and a space).
 const (
-	actionPoints     = 16
-	actionIconPoints = 10
+	actionPoints          = 16
+	actionIconPoints      = 10
+	actionTextInsetPoints = 3
 )
 
 // ToggleButton is an on/off button with a short label or an icon — a find
