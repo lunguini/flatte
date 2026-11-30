@@ -1080,3 +1080,20 @@ func TestChip(t *testing.T) {
 		t.Errorf("points: %+v %+v", s.Rects["files"], s.Rects["resume"])
 	}
 }
+
+func TestFileTypeIconsHaveTheirOwnTerminalGlyphs(t *testing.T) {
+	seen := map[string]layout.IconName{}
+	for name := layout.IconMarkdown; name <= layout.IconText; name++ {
+		g := glyph(name)
+		if g == "•" || ansi.StringWidth(g) < 1 || ansi.StringWidth(g) > 2 {
+			t.Errorf("icon %d glyph %q: want its own, one or two cells", name, g)
+		}
+		if other, dup := seen[g]; dup {
+			t.Errorf("icons %d and %d share the glyph %q", other, name, g)
+		}
+		seen[g] = name
+		if c := layout.Compose(Icon(name, layout.ColorSecondary), 4, 1); !strings.Contains(c.Frame, g) {
+			t.Errorf("icon %d draws %q in a terminal, want %q", name, c.Frame, g)
+		}
+	}
+}

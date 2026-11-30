@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 	"sync"
+
+	"github.com/lunguini/flatte/internal/iconshape"
 )
 
 // A terminal that shows images draws an icon button with room for more
@@ -59,6 +61,9 @@ func vectorIconGeometry(name IconName) (iconGeometry, bool) {
 }
 
 func buildIconGeometry(name IconName) (iconGeometry, bool) {
+	if name >= IconMarkdown && name <= IconText {
+		return sharedIconGeometry(iconshape.FileTypes[name-IconMarkdown]), true
+	}
 	at := func(a, b float64) iconPoint { return iconPoint{a, b} }
 	sw := iconStrokeWidth
 	line := func(pts ...iconPoint) iconStroke { return iconStroke{pts: pts, width: sw} }
@@ -255,6 +260,27 @@ func buildIconGeometry(name IconName) (iconGeometry, bool) {
 		return iconGeometry{strokes: []iconStroke{line(at(0, -0.45), at(0.1, -0.1), at(0.45, 0), at(0.1, 0.1), at(0, 0.45), at(-0.1, 0.1), at(-0.45, 0), at(-0.1, -0.1), at(0, -0.45))}}, true
 	}
 	return iconGeometry{}, false
+}
+
+// sharedIconGeometry is a shape both hosts draw, in the unit box's line
+// width.
+func sharedIconGeometry(sh iconshape.Shape) iconGeometry {
+	var g iconGeometry
+	for _, st := range sh.Strokes {
+		pts := make([]iconPoint, len(st.Pts))
+		for i, p := range st.Pts {
+			pts[i] = iconPoint{p.X, p.Y}
+		}
+		g.strokes = append(g.strokes, iconStroke{pts: pts, fill: st.Fill, width: iconStrokeWidth})
+	}
+	for _, c := range sh.Circles {
+		r := c.R
+		if !c.Fill {
+			r -= iconStrokeWidth / 2
+		}
+		g.circles = append(g.circles, iconCircle{c: iconPoint{c.C.X, c.C.Y}, r: r, fill: c.Fill, width: iconStrokeWidth})
+	}
+	return g
 }
 
 // covers reports whether the unit-box point p is inside the shape.

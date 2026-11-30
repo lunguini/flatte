@@ -1,0 +1,65 @@
+package iconshape
+
+import (
+	"math"
+	"testing"
+)
+
+// The stroke's half width in the unit box, as the hosts draw a large icon.
+const halfStroke = 1.0 / 18
+
+func TestFileTypeShapesStayInTheUnitBox(t *testing.T) {
+	if len(FileTypes) != 15 {
+		t.Fatalf("%d file-type shapes, want 15", len(FileTypes))
+	}
+	// Points stay within 0.48, as the other large icons do, so a stroke's
+	// round cap reaches at most just past the box.
+	in := func(p Point) bool {
+		return math.Abs(p.X) <= 0.48+1e-9 && math.Abs(p.Y) <= 0.48+1e-9
+	}
+	for i, s := range FileTypes {
+		if len(s.Strokes)+len(s.Circles) == 0 {
+			t.Errorf("shape %d is empty", i)
+		}
+		for _, st := range s.Strokes {
+			if len(st.Pts) < 2 {
+				t.Errorf("shape %d has a stroke of %d points", i, len(st.Pts))
+			}
+			for _, p := range st.Pts {
+				if !in(p) {
+					t.Errorf("shape %d point %+v leaves the box", i, p)
+				}
+			}
+		}
+		for _, c := range s.Circles {
+			if math.Abs(c.C.X)+c.R > 0.5+1e-9 || math.Abs(c.C.Y)+c.R > 0.5+1e-9 {
+				t.Errorf("shape %d circle %+v leaves the box", i, c)
+			}
+		}
+	}
+}
+
+func TestMonogramLettersSitSideBySide(t *testing.T) {
+	// The two capitals keep a gap wider than a stroke between them.
+	go_ := FileTypes[1]
+	var leftMax, rightMin = -1.0, 1.0
+	for _, st := range go_.Strokes {
+		for _, p := range st.Pts {
+			if p.X < 0 {
+				leftMax = max(leftMax, p.X)
+			} else {
+				rightMin = min(rightMin, p.X)
+			}
+		}
+	}
+	if gap := rightMin - leftMax; gap < 2*halfStroke+0.05 {
+		t.Errorf("letters %.3f apart; want a visible gap", gap)
+	}
+}
+
+func TestArcEndsAtItsAngles(t *testing.T) {
+	pts := arc(Point{0, 0}, 1, 2, 0, 90)
+	if a, b := pts[0], pts[len(pts)-1]; math.Abs(a.X-1) > 1e-9 || math.Abs(a.Y) > 1e-9 || math.Abs(b.X) > 1e-9 || math.Abs(b.Y-2) > 1e-9 {
+		t.Fatalf("arc ends %+v %+v, want (1,0) and (0,2)", a, b)
+	}
+}

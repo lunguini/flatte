@@ -128,3 +128,33 @@ func TestChevronButtonsDrawTheirChevron(t *testing.T) {
 		}
 	}
 }
+
+func TestSnapshotFileTypeIcons(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	root := func() layout.Node {
+		row := func(size int) layout.Node {
+			r := layout.Row{NodeBase: layout.NodeBase{Gap: 1}}
+			for n := layout.IconFile; n <= layout.IconText; n++ {
+				if n == layout.IconFile || n >= layout.IconMarkdown {
+					r.Children = append(r.Children, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(size), H: layout.Points(size * 5 / 4)}, Name: n, Text: "? "})
+				}
+			}
+			return r
+		}
+		return layout.Col{NodeBase: layout.NodeBase{Pad: 1, Gap: 1}, Children: []layout.Node{row(16), row(48)}}
+	}
+	img, err := Snapshot(snapApp(root), Options{Width: 120, Height: 10}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path := os.Getenv("FLAT_SNAPSHOT_FILE_ICONS"); path != "" {
+		f, _ := os.Create(path)
+		defer f.Close()
+		png.Encode(f, img)
+	}
+	if img.Bounds().Dx() == 0 {
+		t.Fatal("empty snapshot")
+	}
+}

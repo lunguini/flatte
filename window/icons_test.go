@@ -80,3 +80,28 @@ func TestIconShapes(t *testing.T) {
 		t.Fatalf("chevron = %+v", p)
 	}
 }
+
+func TestFileTypeIconsStayInTheirBox(t *testing.T) {
+	const cx, cy, s = 50.0, 40.0, 14.0
+	for name := layout.IconMarkdown; name <= layout.IconText; name++ {
+		g, ok := symbol(name, cx, cy, s)
+		if !ok || len(g.polys)+len(g.circles) == 0 {
+			t.Fatalf("icon %d has no shape", name)
+		}
+		for _, p := range g.polys {
+			if !p.fill && !(p.round && p.width >= 1.25) {
+				t.Errorf("icon %d stroke %+v: want round, at least 1.25pt", name, p)
+			}
+			for _, pt := range p.pts {
+				if math.Abs(pt.X-cx) > s/2 || math.Abs(pt.Y-cy) > s/2 {
+					t.Errorf("icon %d point %+v outside its %vpt box", name, pt, s)
+				}
+			}
+		}
+		for _, c := range g.circles {
+			if math.Abs(c.c.X-cx)+c.r > s/2+1e-9 || math.Abs(c.c.Y-cy)+c.r > s/2+1e-9 {
+				t.Errorf("icon %d circle %+v outside its box", name, c)
+			}
+		}
+	}
+}

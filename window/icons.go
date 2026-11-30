@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/lunguini/flatte/flatui/layout"
+	"github.com/lunguini/flatte/internal/iconshape"
 )
 
 // iconShape is the shape of a layout.Icon drawn in the rect (x, y, w, h).
@@ -53,6 +54,9 @@ func symbol(name layout.IconName, cx, cy, s float64) (cellShape, bool) {
 	arrow := []point{at(-0.4, 0), at(0.4, 0)}
 	head := []point{at(0.08, -0.32), at(0.4, 0), at(0.08, 0.32)}
 	turns := map[layout.IconName]int{layout.IconArrowDown: 1, layout.IconArrowLeft: 2, layout.IconArrowUp: 3}
+	if name >= layout.IconMarkdown && name <= layout.IconText {
+		return sharedShape(iconshape.FileTypes[name-layout.IconMarkdown], at, sw, s), true
+	}
 	switch name {
 	case layout.IconCheck:
 		return cellShape{polys: []poly{line(at(-0.4, 0.02), at(-0.12, 0.32), at(0.42, -0.32))}}, true
@@ -204,6 +208,31 @@ func symbol(name layout.IconName, cx, cy, s float64) (cellShape, bool) {
 		return cellShape{polys: []poly{line(at(0, -0.45), at(0.1, -0.1), at(0.45, 0), at(0.1, 0.1), at(0, 0.45), at(-0.1, 0.1), at(-0.45, 0), at(-0.1, -0.1), at(0, -0.45))}}, true
 	}
 	return cellShape{}, false
+}
+
+// sharedShape is a shape both hosts draw, scaled by at into an s-point box
+// and stroked sw wide.
+func sharedShape(sh iconshape.Shape, at func(a, b float64) point, sw, s float64) cellShape {
+	var g cellShape
+	for _, st := range sh.Strokes {
+		pts := make([]point, len(st.Pts))
+		for i, p := range st.Pts {
+			pts[i] = at(p.X, p.Y)
+		}
+		if st.Fill {
+			g.polys = append(g.polys, poly{pts: pts, fill: true})
+		} else {
+			g.polys = append(g.polys, poly{pts: pts, width: sw, round: true})
+		}
+	}
+	for _, c := range sh.Circles {
+		if c.Fill {
+			g.circles = append(g.circles, circle{c: at(c.C.X, c.C.Y), r: c.R * s, fill: true})
+		} else {
+			g.circles = append(g.circles, circle{c: at(c.C.X, c.C.Y), r: c.R*s - sw/2, width: sw})
+		}
+	}
+	return g
 }
 
 // rotated is pts turned clockwise (down is +y) by quarter turns about c.

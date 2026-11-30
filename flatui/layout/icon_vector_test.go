@@ -7,10 +7,12 @@ import (
 
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/lunguini/flatte/internal/iconshape"
 )
 
 func TestVectorIconGeometryCoversEveryLargeShape(t *testing.T) {
-	for name := IconCheck; name <= IconReset; name++ {
+	for name := IconCheck; name <= IconText; name++ {
 		if name >= IconChevronLeft && name <= IconChevronDown {
 			continue // first-column shapes, as IconChevronRight
 		}
@@ -110,5 +112,16 @@ func TestVectorIconKeepsAMargin(t *testing.T) {
 		if a := play.At(p[0], p[1]).(color.NRGBA).A; a != 0 {
 			t.Fatalf("pixel %v in the margin has alpha %d", p, a)
 		}
+	}
+}
+
+func TestFileTypeIconsTakeTheSharedShapes(t *testing.T) {
+	if n := int(IconText-IconMarkdown) + 1; n != len(iconshape.FileTypes) {
+		t.Fatalf("%d file-type names for %d shapes", n, len(iconshape.FileTypes))
+	}
+	g, ok := vectorIconGeometry(IconBraces)
+	want := iconshape.FileTypes[IconBraces-IconMarkdown]
+	if !ok || len(g.strokes) != len(want.Strokes) || g.strokes[0].pts[0] != (iconPoint{want.Strokes[0].Pts[0].X, want.Strokes[0].Pts[0].Y}) {
+		t.Fatalf("braces = %+v, want the shared shape", g)
 	}
 }

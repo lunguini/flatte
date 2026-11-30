@@ -81,6 +81,25 @@ const (
 	// An arrow turning back counter-clockwise (↺): reset to the default,
 	// revert.
 	IconReset
+	// File-type marks, monochrome, for a file's row or tab; IconFile stays
+	// the mark of any other file. IconMarkdown is M↓ in a box; IconGo,
+	// IconJavaScript, IconTypeScript, IconPython and IconRust are the
+	// monograms GO, JS, TS, PY and RS.
+	IconMarkdown
+	IconGo
+	IconJavaScript
+	IconTypeScript
+	IconPython
+	IconRust
+	IconBraces      // { }: JSON and other data
+	IconSliders     // three sliders: configuration
+	IconImage       // a framed landscape
+	IconContainers  // stacked containers on a hull: a container recipe
+	IconHammer      // a build recipe
+	IconCertificate // a page with a seal: a license, a lock or checksum file
+	IconBook        // an open book: a README
+	IconGit         // a branch in a diamond: git's own files
+	IconText        // a page of lines
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text
