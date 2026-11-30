@@ -1012,6 +1012,7 @@ flatui/kit package kit
   const ToneSuccess Tone = 3
   const ToneWarning Tone = 4
   func HoldTabs(widths[]float64, i int, gap float64, limit float64, fill bool)[]float64
+  func Icon(name layout.IconName, c layout.TextColor) layout.Node
   func NameEnd(name string) int
   func OptionID(id string, i int) string
   method Action.Layout() layout.Node
@@ -1071,7 +1072,8 @@ flatui/kit package kit
   field ListRow.Strong bool [order=12]
   field ListRow.Italic bool [order=13]
   field ListRow.KeepEnd int [order=14]
-  struct ListRow fields=15 comparable=false
+  field ListRow.Runs []layout.Run [order=15]
+  struct ListRow fields=16 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]

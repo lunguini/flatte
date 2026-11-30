@@ -21,7 +21,7 @@ type EmptyState struct {
 func (e EmptyState) Layout() layout.Node {
 	kids := []layout.Node{}
 	if e.Icon != layout.IconNone {
-		kids = append(kids, icon(e.Icon, layout.ColorMuted))
+		kids = append(kids, Icon(e.Icon, layout.ColorMuted))
 	}
 	if e.Title != "" {
 		role := layout.TextTitle

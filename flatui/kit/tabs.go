@@ -223,7 +223,7 @@ func (t Tabs) tab(tab Tab, active bool) layout.Node {
 		if tab.Modified {
 			c = layout.ColorWarning
 		}
-		parts = append(parts, icon(tab.Icon, c))
+		parts = append(parts, Icon(tab.Icon, c))
 	}
 	label := layout.Label{Text: tab.Label, Style: style, Truncate: true, KeepEnd: tab.KeepEnd}
 	w := layout.Auto()

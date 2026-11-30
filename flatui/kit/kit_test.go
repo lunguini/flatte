@@ -75,6 +75,61 @@ func TestComponentsInCells(t *testing.T) {
 
 // Selection: the active list's row is Selected (the strong fill, and a
 // highlight in an unthemed terminal), an inactive one takes the quiet fill.
+// A row's title can be rich: Runs take Title's place (a quick open's match
+// highlights) with the row's selection, and a run without a color of its
+// own takes the title's.
+func TestListRowRuns(t *testing.T) {
+	row := ListRow{ID: "q", Icon: layout.IconFile, TitleColor: layout.ColorSecondary,
+		Runs: []layout.Run{{Text: "ma", Style: layout.TextStyle{Color: layout.ColorAccent, Bold: true}}, {Text: "in.go"}}}
+	s := layout.LayoutScene(row.Layout(), 300, 100, points)
+	var text string
+	found := false
+	for _, op := range s.Ops {
+		if op, ok := op.(layout.TextOp); ok && len(op.Runs) > 0 {
+			found = true
+			for _, r := range op.Runs {
+				text += r.Text
+			}
+			if op.Runs[0].Style.Color != layout.ColorAccent || !op.Runs[0].Style.Bold {
+				t.Errorf("first run %+v", op.Runs[0].Style)
+			}
+			if op.Style.Color != layout.ColorSecondary || op.Runs[1].Style.Color != layout.ColorSecondary {
+				t.Errorf("the title's style %v is the row's; a plain run's %v takes it", op.Style.Color, op.Runs[1].Style.Color)
+			}
+		}
+	}
+	if !found || text != "main.go" {
+		t.Errorf("runs drawn: %q", text)
+	}
+	if b := (ListRow{Runs: []layout.Run{{Text: "x"}}, Selected: true, Active: true}).Layout().(layout.Row).Box; !b.Selected {
+		t.Error("a rich row lost its selection")
+	}
+	c := layout.Compose(row.Layout(), 30, 1)
+	if !strings.Contains(stripANSI(c.Frame), "main.go") {
+		t.Errorf("cells: %q", c.Frame)
+	}
+}
+
+// Icon is a component's icon on its own: 16 points in a window (the size
+// of a row's and a tab's), its glyph in a terminal.
+func TestIcon(t *testing.T) {
+	n := layout.Row{Children: []layout.Node{Icon(layout.IconFolder, layout.ColorSecondary)}}
+	s := layout.LayoutScene(n, 100, 100, points)
+	var icons []layout.IconOp
+	for _, op := range s.Ops {
+		if i, ok := op.(layout.IconOp); ok {
+			icons = append(icons, i)
+		}
+	}
+	if len(icons) != 1 || icons[0].Rect.W != 16 || icons[0].Name != layout.IconFolder {
+		t.Errorf("icons %+v", icons)
+	}
+	c := layout.Compose(Icon(layout.IconFolder, layout.ColorSecondary), 10, 1)
+	if !strings.HasPrefix(stripANSI(c.Frame), "▸") {
+		t.Errorf("cells: %q", c.Frame)
+	}
+}
+
 func TestListRowSelection(t *testing.T) {
 	box := func(n layout.Node) layout.Box { return n.(layout.Row).Box }
 	if b := box(ListRow{Selected: true, Active: true}.Layout()); !b.Selected || b.Fill != layout.FillNone {

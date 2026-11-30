@@ -492,11 +492,18 @@ func componentsPage(s *State) layout.Node {
 		kit.Badge{Text: "ready", Tone: kit.ToneSuccess}.Layout(), kit.Badge{Text: "needs you", Tone: kit.ToneWarning}.Layout(),
 		kit.Badge{Text: "failed", Tone: kit.ToneDanger}.Layout(), kit.Badge{Text: "3", Tone: kit.ToneAccent}.Layout(),
 	}}
-	settings := kit.Section{Title: "Editor", Children: []layout.Node{
-		kit.Setting{ID: "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(idWrap)}}.Layout(),
-		kit.Setting{ID: "set:tabs", Name: "Indent with", Control: kit.Segmented{ID: idChoice, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.choice, Focused: f(idChoice)}.Layout()}.Layout(),
-		kit.Setting{ID: "set:font", Name: "Font", Control: layout.Input{NodeBase: layout.NodeBase{ID: idFont, W: layout.Fixed(20)}, Value: "Menlo", Focused: f(idFont)}}.Layout(),
-	}}
+	// The same three rows twice: under a caption, and on a card, the raised
+	// grouped form (Penne's settings). The card's controls are their own
+	// (the IDs differ), showing the same state.
+	settingRows := func(prefix string) []layout.Node {
+		return []layout.Node{
+			kit.Setting{ID: prefix + "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: prefix + idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(prefix + idWrap)}}.Layout(),
+			kit.Setting{ID: prefix + "set:tabs", Name: "Indent with", Control: kit.Segmented{ID: prefix + idChoice, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.choice, Focused: f(prefix + idChoice)}.Layout()}.Layout(),
+			kit.Setting{ID: prefix + "set:font", Name: "Font", Control: layout.Input{NodeBase: layout.NodeBase{ID: prefix + idFont, W: layout.Fixed(20)}, Value: "Menlo", Focused: f(prefix + idFont)}}.Layout(),
+		}
+	}
+	settings := kit.Section{Title: "Editor", Children: settingRows("")}
+	card := kit.Section{Title: "Editor, on a card", Card: true, Children: settingRows("card:")}
 	body := layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 		group("Pane header", kit.PaneHeader{Title: "Changes", Meta: "4 files", Actions: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: "refresh"}, Icon: layout.IconRepeat, Label: "↻", Plain: true},
@@ -508,6 +515,7 @@ func componentsPage(s *State) layout.Node {
 		group("Checkboxes, radios, switches, slider", toggles),
 		group("Badges", badges),
 		group("Settings", settings.Layout()),
+		group("Settings on a card", card.Layout()),
 		group("Popover", layout.Row{Children: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: idOpen}, Label: "Open popover"},
 		}}),

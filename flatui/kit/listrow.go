@@ -70,6 +70,9 @@ type ListRow struct {
 	// KeepEnd keeps that many bytes at the end of a cut-off title (a file's
 	// extension, NameEnd): see layout.Label.
 	KeepEnd int
+	// Runs makes the title rich text in Title's place (a quick open's match
+	// highlights): a run with a zero Style takes the title's own.
+	Runs []layout.Run
 }
 
 // Disclosure is a tree row's expand state (ListRow.Disclosure).
@@ -101,7 +104,7 @@ func (r ListRow) Layout() layout.Node {
 		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(disclosurePoints)}, Name: name, Text: g, Style: layout.TextStyle{Color: iconColor(r)}})
 	}
 	if r.Icon != layout.IconNone {
-		kids = append(kids, icon(r.Icon, iconColor(r)))
+		kids = append(kids, Icon(r.Icon, iconColor(r)))
 	}
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
 	if r.Selected && r.Active { // readable on the strong selection, dimmed or not
@@ -113,7 +116,7 @@ func (r ListRow) Layout() layout.Node {
 	if r.Strong {
 		title.Role = layout.TextStrong
 	}
-	kids = append(kids, layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Style: title, Truncate: true, KeepEnd: r.KeepEnd})
+	kids = append(kids, layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: r.Runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd})
 	if r.Meta != "" {
 		kids = append(kids, layout.Label{Text: r.Meta, Style: layout.TextStyle{Role: layout.TextMeta}, Truncate: true})
 	}

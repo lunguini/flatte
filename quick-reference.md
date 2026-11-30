@@ -691,7 +691,10 @@ under the pointer until a `LeaveEvent` for the strip; `KeepEnd: kit.NameEnd(name
 on a tab or list row keeps a cut-off name's extension, "agentl….go", over
 `layout.Label.KeepEnd`), `ListRow` (icon,
 title, meta, trailing nodes; `Selected` + `Active` is the strong
-selection, `Selected` alone the quiet one; `Indent` for trees), `Segmented`
+selection, `Selected` alone the quiet one; `Indent` for trees; `Runs` for
+a rich title in `Title`'s place, a run with a zero `Style` taking the
+title's), `Icon` (a component's icon alone: 16pt in a window, its glyph in
+a terminal), `Segmented`
 (uses `layout.Fit` to show options side by side while they fit, then a button
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
