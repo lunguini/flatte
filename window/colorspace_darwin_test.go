@@ -5,6 +5,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -47,7 +48,7 @@ func TestWindowsDrawInSRGB(t *testing.T) {
 				takeOut(win, view)
 			} else {
 				effect := newEffect(100, 100)
-				putBehind(win, view, effect, true)
+				putBehind(win, view, effect, flatte.AppearanceDark)
 				effect.Send(sel("release"))
 			}
 			check("switched")

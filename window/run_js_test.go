@@ -6,13 +6,16 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"syscall/js"
 	"testing"
 	"time"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/layout"
 	"github.com/lunguini/flatte/internal/hostconformance"
+	ds "github.com/lunguini/flatte/theme"
 )
 
 //go:embed testdata/flat-mono.ttf
@@ -31,6 +34,168 @@ func TestCanvasFontsLoadBeforeCanvasStarts(t *testing.T) {
 	}
 	if got := doc.Get("loadedFonts").Length(); got == 0 {
 		t.Fatal("FontFace was not added to document.fonts")
+	}
+}
+
+type browserAppearanceState struct {
+	mu     sync.Mutex
+	design ds.Theme
+	other  ds.Theme
+	seen   []flatte.Appearance
+	events []flatte.Appearance
+	views  int
+}
+
+func TestCanvasPrefersColorSchemeChangeRepaintsAndKeepsFrameTheme(t *testing.T) {
+	dom := js.Global().Get("__flatteTest")
+	if dom.IsNull() || dom.IsUndefined() || dom.Get("setColorScheme").Type() != js.TypeFunction {
+		t.Fatal("browser DOM shim does not support color-scheme changes")
+	}
+	dom.Call("setColorScheme", false)
+
+	firstAccent := ds.Pair{Light: ds.Hex("#9a3ee5"), Dark: ds.Hex("#e5a03e")}
+	secondAccent := ds.Pair{Light: ds.Hex("#247a48"), Dark: ds.Hex("#ef7597")}
+	state := &browserAppearanceState{
+		design: ds.Default().With(ds.Seeds{Accent: &firstAccent}),
+		other:  ds.Default().With(ds.Seeds{Accent: &secondAccent}),
+	}
+	app := flatte.App[browserAppearanceState]{
+		State: state,
+		Handle: func(s *browserAppearanceState, ev flatte.Event, _ flatte.Effects[browserAppearanceState]) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			switch ev := ev.(type) {
+			case flatte.AppearanceEvent:
+				s.events = append(s.events, ev.Appearance)
+			case flatte.KeyEvent:
+				if ev.Key == flatte.KeyCharacter && ev.Rune == 't' {
+					s.design = s.other
+				}
+			}
+		},
+		View: func(s *browserAppearanceState, ctx flatte.RenderContext) flatte.Frame {
+			s.mu.Lock()
+			s.seen = append(s.seen, ctx.Appearance)
+			s.views++
+			design := s.design
+			s.mu.Unlock()
+			return flatte.Frame{
+				Theme: &design,
+				Root: layout.Row{
+					NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillCanvas}},
+					Children: []layout.Node{
+						layout.Col{NodeBase: layout.NodeBase{ID: "accent", W: layout.Grow(1), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillAccent}}},
+						layout.Text{NodeBase: layout.NodeBase{ID: "ansi", W: layout.Fixed(8), H: layout.Fixed(1)}, String: "\x1b[44m        \x1b[0m"},
+						layout.Label{NodeBase: layout.NodeBase{ID: "label", W: layout.Grow(1)}, Text: "Canvas appearance"},
+					},
+				},
+			}
+		},
+	}
+
+	session := flatte.NewSession(context.Background(), app)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- runCanvas(ctx, session, Options{}) }()
+	defer func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("runCanvas: %v", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("canvas host did not stop after cancellation")
+		}
+		session.Cancel()
+		dom.Call("setColorScheme", false)
+	}()
+
+	seenAppearance := func(want flatte.Appearance) bool {
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		for _, got := range state.seen {
+			if got == want {
+				return true
+			}
+		}
+		return false
+	}
+	fillStyleSeen := func(want string) bool {
+		calls := dom.Get("canvasDrawCalls")
+		for i := 0; i < calls.Length(); i++ {
+			call := calls.Index(i)
+			if call.Index(0).String() == "fillRect" && call.Index(1).String() == want {
+				return true
+			}
+		}
+		return false
+	}
+	firstFillStyle := func() string {
+		calls := dom.Get("canvasDrawCalls")
+		for i := 0; i < calls.Length(); i++ {
+			call := calls.Index(i)
+			if call.Index(0).String() == "fillRect" {
+				return call.Index(1).String()
+			}
+		}
+		return ""
+	}
+	flushUntil := func(ready func() bool) {
+		t.Helper()
+		if err := hostconformance.WaitUntil(5*time.Second, func() bool {
+			dom.Call("flushAnimationFrame")
+			return ready()
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	light := themeFor(nil, false, &state.design)
+	flushUntil(func() bool {
+		return seenAppearance(flatte.AppearanceLight) && firstFillStyle() == canvasColor(light.Background)
+	})
+	state.mu.Lock()
+	initialViews := state.views
+	state.mu.Unlock()
+	dom.Call("clearCanvasCalls")
+	dom.Call("setColorScheme", true)
+	darkFirst := themeFor(nil, true, &state.design)
+	flushUntil(func() bool {
+		return seenAppearance(flatte.AppearanceDark) && firstFillStyle() == canvasColor(darkFirst.Background)
+	})
+	if !fillStyleSeen(canvasColor(darkFirst.Accent)) {
+		t.Fatalf("canvas did not paint the selected frame theme's dark accent %s", canvasColor(darkFirst.Accent))
+	}
+	state.mu.Lock()
+	if len(state.events) == 0 || state.events[len(state.events)-1] != flatte.AppearanceDark {
+		t.Errorf("appearance events = %v, want a final dark event", state.events)
+	}
+	if state.views <= initialViews {
+		t.Errorf("View calls = %d, want a re-view after the system change", state.views)
+	}
+	state.mu.Unlock()
+
+	dom.Call("clearCanvasCalls")
+	dom.Get("input").Set("value", "t")
+	dom.Get("input").Call("__emit", "input", map[string]any{})
+	darkSecond := themeFor(nil, true, &state.other)
+	flushUntil(func() bool { return fillStyleSeen(canvasColor(darkSecond.Accent)) })
+	if fillStyleSeen(canvasColor(darkFirst.Accent)) {
+		t.Error("canvas retained the old frame theme's accent after the live theme change")
+	}
+}
+
+func TestCanvasDoesNotWatchSystemWhenAppearanceIsFixed(t *testing.T) {
+	dom := js.Global().Get("__flatteTest")
+	before := dom.Call("colorSchemeListenerCount").Int()
+	page := &canvasPage{win: js.Global().Get("window"), options: Options{Appearance: flatte.AppearanceLight}}
+	page.watchAppearance()
+	if !page.mediaQuery.IsUndefined() && !page.mediaQuery.IsNull() {
+		t.Fatal("fixed light appearance installed a system color-scheme listener")
+	}
+	if got := dom.Call("colorSchemeListenerCount").Int(); got != before {
+		t.Fatalf("color-scheme listeners = %d, want %d for a fixed appearance", got, before)
 	}
 }
 

@@ -345,7 +345,11 @@ func (p *canvasPage) bind() {
 	})
 	p.listen(p.mount, "focus", func(js.Value) { p.input.Call("focus", map[string]any{"preventScroll": true}) })
 	p.listen(p.win, "resize", func(js.Value) { p.setSize(true) })
-	if p.win.Get("matchMedia").Type() == js.TypeFunction && p.options.Theme == nil {
+	p.watchAppearance()
+}
+
+func (p *canvasPage) watchAppearance() {
+	if p.options.follows() && p.win.Get("matchMedia").Type() == js.TypeFunction {
 		p.mediaQuery = p.win.Call("matchMedia", "(prefers-color-scheme: dark)")
 		p.mediaFn = js.FuncOf(func(js.Value, []js.Value) any {
 			p.refreshTheme()
@@ -468,7 +472,7 @@ func (p *canvasPage) restyle(design *ds.Theme) layout.Metrics {
 }
 
 func (p *canvasPage) refreshTheme() {
-	if p.closed {
+	if p.closed || !p.options.follows() {
 		return
 	}
 	p.host.metrics = p.restyle(p.design)

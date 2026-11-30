@@ -29,7 +29,7 @@ type windowState struct {
 	focused        func()
 	closeRequested func()
 	// follow re-resolves th from the system appearance (dark) as it
-	// changes; set when Options has no Theme.
+	// changes; set when Options does not pin a theme or appearance.
 	follow, dark bool
 	// asked is the appearance the frames fix the window in (unknown: the
 	// system's), applied while follow.
@@ -162,6 +162,29 @@ func isDark(view objc.ID) bool {
 	return strings.Contains(name, "Dark")
 }
 
+// nativeAppearance is the appearance AppKit should apply to the window:
+// frame overrides are honored while following the system, and fixed options
+// keep their theme's own appearance.
+func (st *windowState) nativeAppearance() flatte.Appearance {
+	if st.follow {
+		return st.asked
+	}
+	return st.th.appearance
+}
+
+// effectiveAppearanceChanged adopts an AppKit appearance before the next
+// draw. A fixed option or the last frame's explicit appearance wins over a
+// system change.
+func (st *windowState) effectiveAppearanceChanged(dark bool) bool {
+	if !st.follow || (st.asked != flatte.AppearanceUnknown && st.asked.Dark() != dark) || st.dark == dark {
+		return false
+	}
+	st.dark = dark
+	st.th = newTheme(themeFor(nil, dark, st.design))
+	st.ui.setAppearance(st.th.appearance)
+	return true
+}
+
 // setTranslucent puts the window's view over the blur, or takes it out,
 // as the frames ask.
 func (st *windowState) setTranslucent(on bool) {
@@ -174,7 +197,7 @@ func (st *windowState) setTranslucent(on bool) {
 			b := objc.Send[CGRect](st.view, sel("bounds"))
 			st.effect = newEffect(b.Size.Width, b.Size.Height)
 		}
-		putBehind(st.window, st.view, st.effect, st.dark)
+		putBehind(st.window, st.view, st.effect, st.nativeAppearance())
 	} else {
 		takeOut(st.window, st.view)
 	}
@@ -187,14 +210,7 @@ func (st *windowState) fixAppearance(a flatte.Appearance) {
 	if states[st.view] != st {
 		return // the window closed
 	}
-	var named objc.ID // nil: the system's
-	switch a {
-	case flatte.AppearanceLight:
-		named = class("NSAppearance").Send(sel("appearanceNamed:"), nsString("NSAppearanceNameAqua"))
-	case flatte.AppearanceDark:
-		named = class("NSAppearance").Send(sel("appearanceNamed:"), nsString("NSAppearanceNameDarkAqua"))
-	}
-	st.window.Send(sel("setAppearance:"), named)
+	st.window.Send(sel("setAppearance:"), appearanceObject(a))
 	st.view.Send(sel("setNeedsDisplay:"), true)
 }
 
@@ -299,6 +315,9 @@ func viewMethods() []objc.MethodDef {
 		}},
 		{Cmd: sel("acceptsFirstResponder"), Fn: func(objc.ID, objc.SEL) bool { return true }},
 		{Cmd: sel("viewDidChangeEffectiveAppearance"), Fn: func(self objc.ID, _ objc.SEL) {
+			if st := stateOf(self); st != nil {
+				st.effectiveAppearanceChanged(isDark(self))
+			}
 			self.Send(sel("setNeedsDisplay:"), true)
 		}},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: func(objc.ID, objc.SEL, objc.ID) bool { return true }},
@@ -309,11 +328,7 @@ func viewMethods() []objc.MethodDef {
 			if st == nil {
 				return
 			}
-			if st.follow {
-				if dark := isDark(self); dark != st.dark {
-					st.dark, st.th = dark, newTheme(themeFor(nil, dark, st.design))
-				}
-			}
+			st.effectiveAppearanceChanged(isDark(self))
 			b := objc.Send[CGRect](self, sel("bounds"))
 			st.ui.resize(b.Size.Width, b.Size.Height)
 			st.ui.setAppearance(st.th.appearance)

@@ -9,6 +9,8 @@ let clipboardText = "clipboard seed";
 const notifications = [];
 let nextFrameID = 1;
 const animationFrames = new Map();
+let prefersDark = false;
+const mediaListeners = new Set();
 
 class Node {
   constructor(tag, text = "") {
@@ -128,7 +130,7 @@ class Canvas2D {
   record(name, ...args) { this.calls.push([name, ...args]); }
   setTransform(...args) { this.record("setTransform", ...args); }
   clearRect(...args) { this.record("clearRect", ...args); }
-  fillRect(...args) { this.record("fillRect", ...args); }
+  fillRect(...args) { this.record("fillRect", this.fillStyle, ...args); }
   strokeRect(...args) { this.record("strokeRect", ...args); }
   save(...args) { this.record("save", ...args); }
   restore(...args) { this.record("restore", ...args); }
@@ -141,9 +143,9 @@ class Canvas2D {
   closePath(...args) { this.record("closePath", ...args); }
   arc(...args) { this.record("arc", ...args); }
   ellipse(...args) { this.record("ellipse", ...args); }
-  fill(...args) { this.record("fill", ...args); }
+  fill(...args) { this.record("fill", this.fillStyle, ...args); }
   stroke(...args) { this.record("stroke", ...args); }
-  fillText(...args) { this.record("fillText", ...args); }
+  fillText(...args) { this.record("fillText", this.fillStyle, ...args); }
   drawImage(...args) { this.record("drawImage", ...args); }
   setLineDash(...args) { this.record("setLineDash", ...args); }
   measureText(text) {
@@ -204,7 +206,12 @@ globalThis.history = { replaceState(_state, _title, hash) { globalThis.location.
 globalThis.innerWidth = 800;
 globalThis.innerHeight = 400;
 globalThis.devicePixelRatio = 2;
-globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+globalThis.matchMedia = (media) => ({
+  media,
+  get matches() { return prefersDark; },
+  addEventListener(name, fn) { if (name === "change") mediaListeners.add(fn); },
+  removeEventListener(name, fn) { if (name === "change") mediaListeners.delete(fn); },
+});
 globalThis.alert = (message) => { globalThis.__flatteTest.lastAlert = String(message); };
 globalThis.confirm = (message) => { globalThis.__flatteTest.lastAlert = String(message); return true; };
 globalThis.FontFace = class {
@@ -269,6 +276,13 @@ globalThis.__flatteTest = {
   },
   setNotificationPermission(value) { BrowserNotification.permission = value; },
   clearCanvasCalls() { canvasDrawCalls.length = 0; },
+  setColorScheme(dark) {
+    dark = !!dark;
+    if (prefersDark === dark) return;
+    prefersDark = dark;
+    for (const fn of [...mediaListeners]) fn({ matches: dark, media: "(prefers-color-scheme: dark)" });
+  },
+  colorSchemeListenerCount() { return mediaListeners.size; },
 };
 Object.defineProperties(globalThis.__flatteTest, {
   input: { get: () => input },

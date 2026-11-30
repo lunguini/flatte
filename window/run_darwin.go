@@ -48,9 +48,25 @@ func newEffect(width, height float64) objc.ID {
 	return effect
 }
 
+// appearanceObject is the AppKit appearance named by a Flatte light/dark
+// value; nil follows the system.
+func appearanceObject(a flatte.Appearance) objc.ID {
+	var name string
+	switch a {
+	case flatte.AppearanceLight:
+		name = "NSAppearanceNameAqua"
+	case flatte.AppearanceDark:
+		name = "NSAppearanceNameDarkAqua"
+	}
+	if name == "" {
+		return 0 // nil means inherit the system appearance
+	}
+	return class("NSAppearance").Send(sel("appearanceNamed:"), nsString(name))
+}
+
 // putBehind makes effect the window's content, view drawn over it, and the
 // window see-through.
-func putBehind(win, view, effect objc.ID, dark bool) {
+func putBehind(win, view, effect objc.ID, appearance flatte.Appearance) {
 	view.Send(sel("retain"))
 	view.Send(sel("removeFromSuperview"))
 	effect.Send(sel("setFrame:"), objc.Send[CGRect](win.Send(sel("contentView")), sel("frame")))
@@ -61,11 +77,7 @@ func putBehind(win, view, effect objc.ID, dark bool) {
 	view.Send(sel("release"))
 	win.Send(sel("setOpaque:"), false)
 	win.Send(sel("setBackgroundColor:"), class("NSColor").Send(sel("clearColor")))
-	appearance := "NSAppearanceNameAqua"
-	if dark {
-		appearance = "NSAppearanceNameDarkAqua"
-	}
-	win.Send(sel("setAppearance:"), class("NSAppearance").Send(sel("appearanceNamed:"), nsString(appearance)))
+	win.Send(sel("setAppearance:"), appearanceObject(appearance))
 	win.Send(sel("makeFirstResponder:"), view)
 }
 
@@ -141,10 +153,23 @@ func run(ctx context.Context, session *flatte.Session, opts Options) error {
 }
 
 // chrome is how a window's frame looks: Options.HideTitleBar (with a strip
-// titleH points tall) and Translucent, and dark for the blur's appearance.
+// titleH points tall), Translucent, and the appearance its titlebar and blur
+// should use (Unknown follows the system).
 type chrome struct {
-	hideTitle, translucent, dark bool
-	titleH                       float64
+	hideTitle, translucent bool
+	titleH                 float64
+	appearance             flatte.Appearance
+}
+
+func initialWindowAppearance(opts Options, th theme) flatte.Appearance {
+	return initialNativeAppearance(opts.follows(), th)
+}
+
+func initialNativeAppearance(follows bool, th theme) flatte.Appearance {
+	if follows {
+		return flatte.AppearanceUnknown
+	}
+	return th.appearance
 }
 
 // makeWindow creates a titled, resizable window of cols×lines cells of m,
@@ -173,6 +198,7 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 	// The painter's colors are device RGB: without this they would take the
 	// profile of the screen the window is on, and change as it moves.
 	win.Send(sel("setColorSpace:"), class("NSColorSpace").Send(sel("sRGBColorSpace")))
+	win.Send(sel("setAppearance:"), appearanceObject(ch.appearance))
 	if ch.hideTitle {
 		win.Send(sel("setTitlebarAppearsTransparent:"), true)
 		win.Send(sel("setTitleVisibility:"), int(nsWindowTitleHidden))
@@ -181,7 +207,7 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 	win.Send(sel("setContentView:"), view)
 	if ch.translucent {
 		effect := newEffect(width, height)
-		putBehind(win, view, effect, ch.dark)
+		putBehind(win, view, effect, ch.appearance)
 		effect.Send(sel("release"))
 	}
 	win.Send(sel("setCollectionBehavior:"), uint(nsWindowCollectionBehaviorFullScreenPrimary))
@@ -217,7 +243,7 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 		lines = 20
 	}
 	main := n.main()
-	win, view := makeWindow(n.cls, main.m, w.ID, max(cols, w.MinWidth), max(lines, w.MinHeight), w.MinWidth, w.MinHeight, w.Autosave, chrome{})
+	win, view := makeWindow(n.cls, main.m, w.ID, max(cols, w.MinWidth), max(lines, w.MinHeight), w.MinWidth, w.MinHeight, w.Autosave, chrome{appearance: initialNativeAppearance(n.follow, main.th)})
 	st := &windowState{ui: s, m: main.m, th: main.th, follow: n.follow, dark: isDark(view), window: win, view: view, id: w.ID, title: w.ID, design: main.design}
 	id := w.ID
 	st.focused = func() { n.focused(id) }
@@ -281,7 +307,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		title = "Flatte"
 	}
 	win, view := makeWindow(cls, m, title, max(cols, opts.MinWidth), max(lines, opts.MinHeight), opts.MinWidth, opts.MinHeight, opts.Autosave,
-		chrome{hideTitle: opts.HideTitleBar, titleH: titleBarPoints(opts), translucent: opts.Translucent, dark: dark})
+		chrome{hideTitle: opts.HideTitleBar, titleH: titleBarPoints(opts), translucent: opts.Translucent, appearance: initialWindowAppearance(opts, th)})
 	defer win.Send(sel("release"))
 	defer view.Send(sel("release"))
 	b := objc.Send[CGRect](view, sel("bounds"))
@@ -493,6 +519,27 @@ const (
 )
 
 func snapshot[S any](app flatte.App[S], opts Options, scale float64) (image.Image, error) {
+	renderer, err := newSnapshotRenderer(app, opts, scale)
+	if err != nil {
+		return nil, err
+	}
+	defer renderer.close()
+	return renderer.snapshot()
+}
+
+// snapshotRenderer is the offscreen window host used by Snapshot. Keeping its
+// session alive also lets tests drive the same appearance entry point a live
+// AppKit view uses, then capture the repainted frame without opening a window.
+type snapshotRenderer struct {
+	host   *host
+	state  *windowState
+	width  float64
+	height float64
+	scale  float64
+	opts   Options
+}
+
+func newSnapshotRenderer[S any](app flatte.App[S], opts Options, scale float64) (*snapshotRenderer, error) {
 	if !(scale > 0) || math.IsInf(scale, 0) {
 		return nil, errors.New("window: snapshot scale must be positive")
 	}
@@ -510,41 +557,59 @@ func snapshot[S any](app flatte.App[S], opts Options, scale float64) (image.Imag
 	cols, lines := opts.size()
 	width, height := float64(cols)*m.Column, float64(lines)*m.Line
 	h := newSessionHost(context.Background(), session, m, func(func()) {}, func() {}, func() {})
-	h.restyle = func(d *ds.Theme) layout.Metrics { // the frame's Theme
-		th = newTheme(themeFor(opts.Theme, dark, d))
-		m = th.metrics()
-		return m
+	renderer := &snapshotRenderer{
+		host: h, width: width, height: height, scale: scale, opts: opts,
+		state: &windowState{ui: h.surface, m: m, th: th, follow: opts.follows(), dark: dark, design: session.Theme(true)},
 	}
-	defer h.cancel()
-	defer session.Cancel()
-	h.setAppearance(th.appearance)
+	h.restyle = func(d *ds.Theme) layout.Metrics { // the frame's Theme
+		renderer.state.design = d
+		renderer.state.th = newTheme(themeFor(opts.Theme, renderer.state.dark, d))
+		renderer.state.m = renderer.state.th.metrics()
+		return renderer.state.m
+	}
+	h.setAppearance(renderer.state.th.appearance)
 	h.start(width, height)
+	return renderer, nil
+}
+
+func (r *snapshotRenderer) close() {
+	if r.host != nil {
+		r.host.close()
+		r.host.session.Cancel()
+	}
+}
+
+func (r *snapshotRenderer) render() layout.Scene {
+	h := r.host
 	// render lays out until the cell size stops changing: a real draw
 	// remeasures after restyle and sends the app the new cell size before
 	// laying out the next frame.
-	render := func() layout.Scene {
-		var scene layout.Scene
-		for pass := 0; pass < 3; pass++ {
-			version := h.themeVersion
-			column, line := h.metrics.Column, h.metrics.Line
-			scene = h.render()
-			if h.themeVersion == version || (h.metrics.Column == column && h.metrics.Line == line) {
-				break
-			}
-			h.width = -1
-			h.resize(width, height)
+	var scene layout.Scene
+	for pass := 0; pass < 3; pass++ {
+		version := h.themeVersion
+		column, line := h.metrics.Column, h.metrics.Line
+		scene = h.render()
+		if r.state.follow {
+			r.state.asked = h.frameAppearance()
 		}
-		return scene
+		if h.themeVersion == version || (h.metrics.Column == column && h.metrics.Line == line) {
+			break
+		}
+		h.width = -1
+		h.resize(r.width, r.height)
 	}
-	scene := render()
-	if a := h.frameAppearance(); opts.follows() && a != flatte.AppearanceUnknown && a.Dark() != dark {
+	return scene
+}
+
+func (r *snapshotRenderer) snapshot() (image.Image, error) {
+	scene := r.render()
+	if a := r.host.frameAppearance(); r.state.follow && a != flatte.AppearanceUnknown && a.Dark() != r.state.dark {
 		// The frame fixes the other appearance: drawn again in it.
-		dark = a.Dark()
-		th = newTheme(themeFor(opts.Theme, dark, session.Theme(true)))
-		h.setAppearance(th.appearance)
-		scene = render()
+		r.state.effectiveAppearanceChanged(a.Dark())
+		scene = r.render()
 	}
-	img := renderScene(scene, th, m, width, height, scale, h.frameCursor(), presentation{}, opts.Translucent || h.frameTranslucent(), h.frameCursorStyle())
+	th, m := r.state.th, r.state.m
+	img := renderScene(scene, th, m, r.width, r.height, r.scale, r.host.frameCursor(), presentation{}, r.opts.Translucent || r.host.frameTranslucent(), r.host.frameCursorStyle())
 	return img, nil
 }
 
