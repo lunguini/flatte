@@ -372,6 +372,7 @@ func (th theme) metrics() layout.Metrics {
 			}
 			return w, h
 		},
+		RunRects: th.runRects,
 	}
 }
 
@@ -945,6 +946,47 @@ func (rt richText) layout(op layout.TextOp) []laidLine {
 		y += lines[i].pitch
 	}
 	return lines
+}
+
+func (th theme) runRects(runs []layout.Run, width float64, wrap bool, align layout.Align) map[string][]layout.PointRect {
+	rt := th.richText(runs)
+	maxWidth := 0.0
+	if wrap {
+		maxWidth = width
+	}
+	areas := map[string][]layout.PointRect{}
+	y := 0.0
+	for _, sp := range rt.lines(maxWidth) {
+		pitch := rt.metrics(sp).pitch
+		xOffset := textAlignOffset(align, width, rt.width(sp.start, sp.end))
+		rt.pieces(sp.start, sp.end, func(i, a, b int) {
+			id := rt.runs[i].ID
+			if id == "" {
+				return
+			}
+			x := xOffset + rt.width(sp.start, a)
+			w := rt.width(a, b)
+			if w > 0 && pitch > 0 {
+				areas[id] = append(areas[id], layout.PointRect{X: x, Y: y, W: w, H: pitch})
+			}
+		})
+		y += pitch
+	}
+	return areas
+}
+
+func textAlignOffset(align layout.Align, width, textWidth float64) float64 {
+	if textWidth >= width {
+		return 0
+	}
+	switch align {
+	case layout.AlignCenter:
+		return (width - textWidth) / 2
+	case layout.AlignEnd:
+		return width - textWidth
+	default:
+		return 0
+	}
 }
 
 // nearest is the byte offset in line sp nearest x points from its start.

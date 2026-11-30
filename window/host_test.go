@@ -206,6 +206,32 @@ func TestHostMouseIsExactInsideTarget(t *testing.T) {
 	}
 }
 
+func TestHostMouseAndHoverTargetRichTextRun(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Row{
+			Align: layout.AlignStart,
+			Children: []layout.Node{layout.Label{
+				NodeBase: layout.NodeBase{ID: "label", W: layout.Fixed(5)},
+				Wrap:     true,
+				Runs:     []layout.Run{{Text: "abc "}, {Text: "link", ID: "link"}},
+			}},
+		}
+	}}
+	h, _ := newTestHost(t, s)
+	h.start(160, 80)
+	h.render()
+
+	shape, _ := h.hover(1, 17)
+	if shape != pointerHand || h.pres.hovered != "link" {
+		t.Fatalf("hover = %v on %q, want a hand on link", shape, h.pres.hovered)
+	}
+	h.mouse(1, 17, flatte.MouseLeft, flatte.MousePress, 0)
+	ev := s.events[len(s.events)-1].(flatte.MouseEvent)
+	if ev.Target != "link" || ev.TargetRect != (layout.Rect{Y: 1, W: 4, H: 1}) {
+		t.Fatalf("mouse = %+v, want the link's visible run rectangle", ev)
+	}
+}
+
 func TestPageHostRoutesMenuKeysAsMenuEvents(t *testing.T) {
 	s := &testState{content: "ready"}
 	app := testApp(s)

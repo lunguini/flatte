@@ -41,6 +41,10 @@ type Metrics struct {
 	// Faces are the cells of the faces other than FaceCode, whose cell is
 	// Column by Line; a face missing here is set in that cell (Cell).
 	Faces map[Face]CellSize
+	// RunRects gives exact hit rectangles for ID'd rich-text runs, in
+	// coordinates relative to the text origin. A point host should use its
+	// own text shaper here; nil falls back to cell-sized text geometry.
+	RunRects func(runs []Run, width float64, wrap bool, align Align) map[string][]PointRect
 }
 
 // Sizes are a points backend's design-system lengths (theme.Sizes).
@@ -639,10 +643,11 @@ func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect)
 	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face})
 }
 
-func (p *scenePainter) leaf(n Node, r, clip rect[float64]) {
+func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	if !p.visible(r, clip) {
-		return
+		return nil
 	}
+	var hits []hitOf[float64]
 	p.id = getID(n)
 	p.tooltip(n, r, clip)
 	control := func(op ControlOp, b Box) {
@@ -669,9 +674,11 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) {
 		control(ControlOp{ID: l.ID, Kind: ControlSlider, Value: l.value(), Fill: l.Fill, Disabled: l.Disabled, Focused: l.Focused}, l.box())
 	case Label:
 		p.box(r, clip, l.box())
-		op := TextOp{Rect: p.content(n, r), Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg}
+		content := p.content(n, r)
+		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg}
 		if len(l.Runs) > 0 {
 			op.Text, op.Runs = l.plain(), l.runs()
+			hits = p.runHits(l, content, clip)
 		}
 		p.ops = append(p.ops, op)
 	case Rule:
@@ -740,6 +747,48 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) {
 			}
 		}
 	}
+	return hits
+}
+
+func (p *scenePainter) runHits(l Label, content PointRect, clip rect[float64]) []hitOf[float64] {
+	if l.Truncate && !l.Wrap {
+		textWidth, _ := p.m.label(l, 0)
+		if textWidth > content.W {
+			return nil
+		}
+	}
+	areas := map[string][]PointRect{}
+	if p.m.RunRects != nil {
+		areas = p.m.RunRects(l.runs(), content.W, l.Wrap, AlignStart)
+	} else {
+		column, line := p.m.Column, p.m.Line
+		if column <= 0 || math.IsNaN(column) {
+			column = 1
+		}
+		if line <= 0 || math.IsNaN(line) {
+			line = 1
+		}
+		cols := max(int(math.Floor(content.W/column)), 0)
+		cellLabel := l
+		cellLabel.NodeBase = NodeBase{}
+		for _, h := range cellLabel.runCellHits(Rect{W: cols}, AlignStart) {
+			areas[h.id] = append(areas[h.id], PointRect{X: float64(h.rect.X) * column, Y: float64(h.rect.Y) * line, W: float64(h.rect.W) * column, H: float64(h.rect.H) * line})
+		}
+	}
+	var hits []hitOf[float64]
+	for id, rects := range areas {
+		if id == "" {
+			continue
+		}
+		for _, rr := range rects {
+			full := rect[float64]{X: content.X + rr.X, Y: content.Y + rr.Y, W: rr.W, H: rr.H}
+			area := intersectOf[float64](p.m, intersectOf[float64](p.m, full, rect[float64](content)), clip)
+			if area.W > 0 && area.H > 0 {
+				hits = append(hits, hitOf[float64]{id: id, rect: full, area: area})
+			}
+		}
+	}
+	return hits
 }
 
 func (p *scenePainter) chrome(n Node, r, clip rect[float64]) {

@@ -49,6 +49,36 @@ func TestRichTextMeasure(t *testing.T) {
 	}
 }
 
+func TestRunHitRectsUseTheWindowTextLayout(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	runs := []layout.Run{{Text: "x "}, {Text: "link", ID: "link"}}
+	m := darkTheme.metrics()
+	areas := m.RunRects(runs, 24, true, layout.AlignStart)["link"]
+	if len(areas) != 1 {
+		t.Fatalf("run rects = %+v, want one wrapped fragment", areas)
+	}
+	body := darkTheme.styleFont(layout.TextStyle{})
+	if areas[0].Y <= 0 || math.Abs(areas[0].W-body.width("link")) > 0.01 {
+		t.Fatalf("run rect = %+v, want the shaped second line (%vpt wide)", areas[0], body.width("link"))
+	}
+	root := layout.Row{
+		Align: layout.AlignStart,
+		Children: []layout.Node{layout.Label{
+			NodeBase: layout.NodeBase{ID: "label", W: layout.Points(24)},
+			Wrap:     true,
+			Runs:     runs,
+		}},
+	}
+	scene := layout.LayoutScene(root, 100, 100, m)
+	r := areas[0]
+	id, hit := scene.HitTest(r.X+r.W/2, r.Y+r.H/2)
+	if id != "link" || hit.W != r.W || hit.Y != r.Y {
+		t.Fatalf("scene hit = %q %+v, want the measured run rect %+v; label rect=%+v ids=%v ops=%#v", id, hit, r, scene.Rects["label"], scene.IDsAt(r.X+r.W/2, r.Y+r.H/2), scene.Ops)
+	}
+}
+
 func TestSnapshotRichText(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)

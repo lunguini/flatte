@@ -1671,7 +1671,8 @@ flatui/layout package layout
   field Metrics.Insets Insets [order=8]
   field Metrics.Sizes Sizes [order=9]
   field Metrics.Faces map[Face] CellSize [order=10]
-  struct Metrics fields=11 comparable=false
+  field Metrics.RunRects func(runs[]Run, width float64, wrap bool, align Align) map[string][]PointRect [order=11]
+  struct Metrics fields=12 comparable=false
   type Node interface
   interface Node method Render(r Rect) string
   interface Node method Size()(w Size, h Size)
@@ -1721,7 +1722,8 @@ flatui/layout package layout
   type Run struct
   field Run.Text string [order=0]
   field Run.Style TextStyle [order=1]
-  struct Run fields=2 comparable=true
+  field Run.ID string [order=2]
+  struct Run fields=3 comparable=true
   type Scene struct
   field Scene.Ops []Op [order=0]
   field Scene.Rects map[string] PointRect [order=1]

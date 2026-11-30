@@ -676,7 +676,7 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 		case layout.ResizeRows:
 			shape, id = pointerResizeRows, ""
 		default:
-			if _, ok := s.control(id); ok || s.interactiveBox(id) {
+			if _, ok := s.control(id); ok || s.interactiveBox(id) || s.runTarget(id) {
 				shape = pointerHand
 			} else {
 				id = ""
@@ -719,6 +719,24 @@ func (s *surface) refreshPointer() (pointer, string) {
 		return s.hover(-1, -1)
 	}
 	return s.hover(s.pointerX, s.pointerY)
+}
+
+func (s *surface) runTarget(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, op := range s.scene.Ops {
+		text, ok := op.(layout.TextOp)
+		if !ok {
+			continue
+		}
+		for _, run := range text.Runs {
+			if run.ID == id {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // reportsLeaving is the boxes the pointer was over, and is not now, that

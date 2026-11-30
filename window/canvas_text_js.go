@@ -159,6 +159,7 @@ func (t canvasTextLayout) metrics() layout.Metrics {
 			}
 			return width, height
 		},
+		RunRects: t.runRects,
 	}
 }
 
@@ -275,6 +276,48 @@ func (rt canvasRichText) layout(op layout.TextOp) []canvasLine {
 		y += line.metrics.pitch
 	}
 	return lines
+}
+
+func (t canvasTextLayout) runRects(runs []layout.Run, width float64, wrap bool, align layout.Align) map[string][]layout.PointRect {
+	rt := t.richText(runs, layout.TextStyle{})
+	maxWidth := 0.0
+	if wrap {
+		maxWidth = width
+	}
+	areas := map[string][]layout.PointRect{}
+	y := 0.0
+	for _, line := range rt.lines(maxWidth) {
+		sp := line.span
+		pitch := line.metrics.pitch
+		xOffset := canvasAlignOffset(align, width, rt.width(sp.start, sp.end))
+		rt.pieces(sp.start, sp.end, func(i, a, b int) {
+			id := rt.runs[i].ID
+			if id == "" {
+				return
+			}
+			x := xOffset + rt.width(sp.start, a)
+			w := rt.width(a, b)
+			if w > 0 && pitch > 0 {
+				areas[id] = append(areas[id], layout.PointRect{X: x, Y: y, W: w, H: pitch})
+			}
+		})
+		y += pitch
+	}
+	return areas
+}
+
+func canvasAlignOffset(align layout.Align, width, textWidth float64) float64 {
+	if textWidth >= width {
+		return 0
+	}
+	switch align {
+	case layout.AlignCenter:
+		return (width - textWidth) / 2
+	case layout.AlignEnd:
+		return width - textWidth
+	default:
+		return 0
+	}
 }
 
 func (rt canvasRichText) nearest(line span, x float64) int {

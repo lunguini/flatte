@@ -205,7 +205,7 @@ type orderedRect struct {
 	order int
 }
 
-func (p *cellPainter) leaf(n Node, rr, cc rect[int]) {
+func (p *cellPainter) leaf(n Node, rr, cc rect[int]) []hitOf[int] {
 	r, clip := Rect(rr), Rect(cc)
 	p.order++
 	// A Box's background is behind its content: leaf cells with no
@@ -241,6 +241,17 @@ func (p *cellPainter) leaf(n Node, rr, cc rect[int]) {
 			p.caret = &caretPos{x, y}
 		}
 	}
+	if l, ok := n.(Label); ok {
+		var hits []hitOf[int]
+		for _, h := range l.runCellHits(r, AlignStart) {
+			area := h.rect.Intersect(clip)
+			if h.id != "" && area.W > 0 && area.H > 0 {
+				hits = append(hits, hitOf[int]{id: h.id, rect: rect[int](h.rect), area: rect[int](area)})
+			}
+		}
+		return hits
+	}
+	return nil
 }
 
 // backgrounds returns the background of each cell of r in row order, or nil

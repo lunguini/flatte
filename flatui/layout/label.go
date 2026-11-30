@@ -144,6 +144,108 @@ type Label struct {
 type Run struct {
 	Text  string
 	Style TextStyle
+	// ID makes this run's visible text a pointer target. Its hit rectangles
+	// follow wrapping, clipping, and the host's text layout.
+	ID string
+}
+
+type runCellHit struct {
+	id   string
+	rect Rect
+}
+
+// runCellHits returns the visible cell rectangles of ID'd runs in l. The
+// layout mirrors renderRuns: spaces dropped at a wrap do not take part in a
+// hit, while a run's remaining cells are split at each visual line.
+func (l Label) runCellHits(r Rect, align Align) []runCellHit {
+	if len(l.Runs) == 0 {
+		return nil
+	}
+	content := r.insetBy(l.insetSides())
+	plain := l.plain()
+	if l.Wrap {
+		plain = wrapCells(plain, content.W)
+	} else if l.Truncate && content.W > 0 && ansi.StringWidth(plain) > content.W {
+		// Truncated runs have synthetic ellipses (and possibly a kept tail),
+		// whose source run is ambiguous. They have no reliable run hit map.
+		return nil
+	}
+	runs := l.runs()
+	if len(runs) == 0 {
+		return nil
+	}
+	lines := strings.Split(plain, "\n")
+	lineWidths := make([]int, len(lines))
+	for i, line := range lines {
+		lineWidths[i] = ansi.StringWidth(line)
+	}
+	line, x := 0, alignCellOffset(align, content.W, lineWidths[0])
+	var hits []runCellHit
+	var pos runAt
+	for _, ch := range plain {
+		run, src, ok := nextRunRune(runs, &pos)
+		for ok && src != ch && src == ' ' {
+			pos.i += utf8.RuneLen(src)
+			run, src, ok = nextRunRune(runs, &pos)
+		}
+		width := ansi.StringWidth(string(ch))
+		if ch == '\n' {
+			if ok && src == ch {
+				pos.i++
+			}
+			line++
+			if line < len(lines) {
+				x = alignCellOffset(align, content.W, lineWidths[line])
+			}
+			continue
+		}
+		if ok && src == ch {
+			if id := runs[run].ID; id != "" && width > 0 {
+				hit := runCellHit{id: id, rect: Rect{X: content.X + x, Y: content.Y + line, W: width, H: 1}}
+				if len(hits) > 0 {
+					last := &hits[len(hits)-1]
+					if last.id == hit.id && last.rect.Y == hit.rect.Y && last.rect.X+last.rect.W == hit.rect.X {
+						last.rect.W += hit.rect.W
+					} else {
+						hits = append(hits, hit)
+					}
+				} else {
+					hits = append(hits, hit)
+				}
+			}
+			pos.i += utf8.RuneLen(ch)
+		}
+		x += width
+	}
+	return hits
+}
+
+type runAt struct{ run, i int }
+
+func nextRunRune(runs []Run, pos *runAt) (int, rune, bool) {
+	for pos.run < len(runs) && pos.i >= len(runs[pos.run].Text) {
+		pos.run++
+		pos.i = 0
+	}
+	if pos.run >= len(runs) {
+		return 0, 0, false
+	}
+	r, _ := utf8.DecodeRuneInString(runs[pos.run].Text[pos.i:])
+	return pos.run, r, true
+}
+
+func alignCellOffset(align Align, width, textWidth int) int {
+	if textWidth >= width {
+		return 0
+	}
+	switch align {
+	case AlignCenter:
+		return (width - textWidth) / 2
+	case AlignEnd:
+		return width - textWidth
+	default:
+		return 0
+	}
 }
 
 // runs is the label's text as runs with their styles resolved: Runs, or

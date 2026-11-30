@@ -679,7 +679,7 @@ func scrollContentOf[T unit](h sized[T], viewport T) T {
 // painter receives what the walk decides, in paint order. The cell painter
 // composes a terminal frame; geometry-only solves pass none.
 type painter[T unit] interface {
-	leaf(n Node, r, clip rect[T])
+	leaf(n Node, r, clip rect[T]) []hitOf[T]
 	chrome(n Node, r, clip rect[T])
 	layer(r rect[T])
 }
@@ -827,7 +827,7 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 	container, isContainer := n.(childContainer)
 	if !isContainer {
 		if s.paint != nil {
-			s.paint.leaf(n, r, s.clip)
+			s.hits = append(s.hits, s.paint.leaf(n, r, s.clip)...)
 		}
 		return
 	}
