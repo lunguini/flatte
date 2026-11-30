@@ -1094,7 +1094,8 @@ The GUI draws `Label`s in the theme's font by role, `Box` borders as rounded str
 outlined text fields with input-method support (multi-line ones as text
 areas), and `ScrollBar`s as thin thumbs; ANSI `Text`, `Chrome`, and string frames show as
 a monospace cell grid with line-drawing, block, and Powerline characters
-drawn as shapes, so every app runs. Layout runs in points — `Fixed` sizes
+drawn as shapes (underlines keep their SGR style, curly, double, dotted or
+dashed, and their `58` colour), so every app runs. Layout runs in points — `Fixed` sizes
 are columns and lines (a line is the UI font's height plus line spacing),
 `Pad`/`Gap` are 8pt steps, and a border takes a 12pt band with its stroke
 down the middle, as a terminal border takes a cell — while `ResizeEvent`, `LayoutEvent`, and `MouseEvent` stay in

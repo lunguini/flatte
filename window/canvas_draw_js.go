@@ -943,20 +943,27 @@ func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, fa
 	if hasBG {
 		p.cellFill(bg, x, y, w, line)
 	}
-	if strings.TrimSpace(text) == "" || style.Attrs&uv.AttrConceal != 0 {
+	if style.Attrs&uv.AttrConceal != 0 {
 		return
 	}
 	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
 	f := p.text.faceFont(face, fontStyle)
 	base := y + (line-(f.ascent+f.descent))/2 + f.ascent
-	p.ctx.Set("font", f.css)
-	p.fill(colorFromRGBA(fg))
-	p.ctx.Call("fillText", text, x, base)
-	if style.Underline != uv.UnderlineNone {
-		p.ctx.Call("fillRect", x, base+max(f.descent*0.35, 1), w, 1)
+	if strings.TrimSpace(text) != "" {
+		p.ctx.Set("font", f.css)
+		p.fill(colorFromRGBA(fg))
+		p.ctx.Call("fillText", text, x, base)
+		if style.Attrs&uv.AttrStrikethrough != 0 {
+			p.ctx.Call("fillRect", x, base-f.ascent*0.35, w, 1)
+		}
 	}
-	if style.Attrs&uv.AttrStrikethrough != 0 {
-		p.ctx.Call("fillRect", x, base-f.ascent*0.35, w, 1)
+	if style.Underline != uv.UnderlineNone {
+		// Spaces carry their underline too (a misspelt phrase, a link).
+		under := fg
+		if style.UnderlineColor != nil {
+			under = rgbaOf(p.theme.cellColor(style.UnderlineColor))
+		}
+		p.shape(underlineShape(style.Underline, x, w, base+max(f.descent*0.35, 1), 1, y+line), under)
 	}
 }
 

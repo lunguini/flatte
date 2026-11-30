@@ -1402,12 +1402,25 @@ func (p *painter) cellRun(text string, st uv.Style, x, y, w float64, g grid) {
 	if hasBg {
 		p.cellFill(bg, x, y, w, g.cell.Line)
 	}
-	if strings.TrimSpace(text) == "" || st.Attrs&uv.AttrConceal != 0 {
+	if st.Attrs&uv.AttrConceal != 0 {
 		return
 	}
 	k := g.font
 	k.bold, k.italic = st.Attrs&uv.AttrBold != 0, st.Attrs&uv.AttrItalic != 0
-	p.line(text, p.th.font(k), x, y, g.cell.Line, fg, nil, st.Underline != uv.UnderlineNone, st.Attrs&uv.AttrStrikethrough != 0)
+	f := p.th.font(k)
+	if strings.TrimSpace(text) != "" {
+		p.line(text, f, x, y, g.cell.Line, fg, nil, false, st.Attrs&uv.AttrStrikethrough != 0)
+	}
+	if st.Underline != uv.UnderlineNone {
+		// Spaces carry their underline too (a misspelt phrase, a link).
+		base := y + (g.cell.Line-f.lineHeight())/2 + f.ascent
+		under := fg
+		if st.UnderlineColor != nil {
+			under = rgbaOf(ansiColor(&p.th.ansi, st.UnderlineColor))
+		}
+		th := max(ctFontGetUnderlineThickness(f.ref), 1)
+		p.shape(underlineShape(st.Underline, x, w, base-ctFontGetUnderlinePosition(f.ref), th, y+g.cell.Line), under)
+	}
 }
 
 // gridGlyph is the shape of a grid cell drawn as one (see cellGlyph).
