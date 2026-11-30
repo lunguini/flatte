@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -172,5 +173,85 @@ func TestSelectHasCompactNativeOuterInsetsAndInteractiveOptions(t *testing.T) {
 	}
 	if selectMenu.Selected() != 0 || selectMenu.Highlighted() != 0 {
 		t.Fatal("render changed selection")
+	}
+}
+
+// A searchable select opens with an empty query over every option; typing
+// filters them (case-blind, anywhere in the name), the highlight and Enter
+// work on what is shown, a click on a shown row chooses that option, and
+// the query is cleared each time it opens.
+func TestSelectSearch(t *testing.T) {
+	var s Select
+	s.SetOptions([]string{"Flatte", "Solarized", "Gruvbox", "Catppuccin", "Islands"})
+	s.SetSearchable(true)
+	s.Select(1)
+	s.Open()
+	if s.Highlighted() != 1 || s.Query() != "" || len(s.Shown()) != 5 {
+		t.Fatalf("opened: highlight %d query %q shown %v", s.Highlighted(), s.Query(), s.Shown())
+	}
+	for _, r := range "AN" {
+		if !s.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: r}) {
+			t.Fatal("typing was not taken")
+		}
+	}
+	if got := s.Shown(); len(got) != 1 || got[0] != 4 || s.Highlighted() != 4 {
+		t.Fatalf(`"an": shown %v highlight %d`, got, s.Highlighted())
+	}
+	s.Edit(flatte.KeyEvent{Key: flatte.KeyBackspace})
+	if got := s.Shown(); len(got) != 4 || s.Query() != "A" { // all but Gruvbox
+		t.Fatalf(`"a": shown %v`, got)
+	}
+	s.MoveDown()
+	s.Confirm()
+	if s.Value() != "Catppuccin" || s.IsOpen() {
+		t.Fatalf("confirm chose %q open %v", s.Value(), s.IsOpen())
+	}
+	// No match: nothing to confirm, the list stays open.
+	s.Open()
+	if s.Query() != "" {
+		t.Fatal("the query survived closing")
+	}
+	s.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'z'})
+	s.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'q'})
+	s.Confirm()
+	if s.Value() != "Catppuccin" || !s.IsOpen() || len(s.Shown()) != 0 {
+		t.Fatalf("no match chose %q open %v", s.Value(), s.IsOpen())
+	}
+	// Rows are the shown options; a click maps a row to its option.
+	s.Open()
+	s.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'g'})
+	if !s.Click(optionPrefix("theme")+"0", "theme") || s.Value() != "Gruvbox" {
+		t.Fatalf("click on the first shown row chose %q", s.Value())
+	}
+	// Without search, typing is not the select's.
+	var plain Select
+	plain.SetOptions([]string{"a", "b"})
+	plain.Open()
+	if plain.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'b'}) || len(plain.Shown()) != 2 {
+		t.Fatal("a plain select took typing")
+	}
+}
+
+// Open, a searchable select draws its query field first in the popup
+// (focused, with a placeholder), then the shown options, or a quiet line
+// when none match.
+func TestSelectSearchLayout(t *testing.T) {
+	var s Select
+	s.SetOptions([]string{"Flatte", "Gruvbox"})
+	s.SetSearchable(true)
+	s.Open()
+	menu := s.Layout("theme", true).(layout.Row).Children[1].(layout.Col)
+	in, ok := menu.Children[0].(layout.Input)
+	if !ok || in.ID != "theme:search" || !in.Focused || in.Placeholder == "" {
+		t.Fatalf("first popup child %#v", menu.Children[0])
+	}
+	frame := ansi.Strip(layout.Compose(layout.Col{Children: []layout.Node{s.Layout("theme", true), layout.NewSpacer()}}, 30, 8).Frame)
+	if !strings.Contains(frame, "Gruvbox") {
+		t.Fatalf("options not drawn:\n%s", frame)
+	}
+	s.Edit(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'q'})
+	frame = ansi.Strip(layout.Compose(layout.Col{Children: []layout.Node{s.Layout("theme", true), layout.NewSpacer()}}, 30, 8).Frame)
+	if strings.Contains(frame, "Gruvbox") || !strings.Contains(frame, "No matches") {
+		t.Fatalf("filtered popup:\n%s", frame)
 	}
 }

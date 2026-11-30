@@ -609,8 +609,12 @@ flatte.Run(ctx, app, flatte.WithTheme(t))
 
 Built-in color schemes ship beside the default: `theme.Builtin()` lists
 them in a chooser's order (`Named{Name, Summary, Theme}`, Flatte's own
-first: `flatte`, `solarized`, `gruvbox`, `catppuccin`) and
+first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`) and
 `theme.ByName("gruvbox")` finds one (case-blind; `""` is Flatte's own).
+A long list of choices reads best as a searchable dropdown:
+`flatui.Select.SetSearchable(true)` puts a query field atop its popup
+(`Edit(key)` types into it; the highlight, `Confirm` and clicks work on
+the options shown).
 Seeds apply on top. A scheme of your own is a `theme.Scheme` — the
 surfaces, text shades, accent, statuses and syntax colors you choose per
 appearance — and `Scheme.Theme()` derives the rest (accent family, tints,

@@ -603,11 +603,13 @@ flatui package flatui
   method *Select.Click(target string, id string) bool
   method *Select.Close()
   method *Select.Confirm()
+  method *Select.Edit(key flatte.KeyEvent) bool
   method *Select.MoveDown()
   method *Select.MoveUp()
   method *Select.Open()
   method *Select.Select(i int)
   method *Select.SetOptions(options[]string)
+  method *Select.SetSearchable(on bool)
   method *Select.Toggle()
   method *Spinner.Tick()
   method *Stopwatch.Reset()
@@ -755,7 +757,9 @@ flatui package flatui
   method Select.Layout(id string, focused bool) layout.Node
   method Select.LayoutWithButton(button layout.Button) layout.Node
   method Select.Options()[]string
+  method Select.Query() string
   method Select.Selected() int
+  method Select.Shown()[]int
   method Select.Value() string
   method Spinner.Frame() int
   method Spinner.View() string
@@ -869,7 +873,10 @@ flatui package flatui
   field Select.<unexported> int [order=1]
   field Select.<unexported> bool [order=2]
   field Select.<unexported> List [order=3]
-  struct Select fields=4 comparable=false
+  field Select.<unexported> bool [order=4]
+  field Select.<unexported> TextField [order=5]
+  field Select.<unexported> []int [order=6]
+  struct Select fields=7 comparable=false
   type Spinner struct
   field Spinner.<unexported> []string [order=0]
   field Spinner.<unexported> int [order=1]

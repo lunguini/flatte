@@ -51,6 +51,19 @@ var builtin = []Named{
 		Keyword: Hex("#cba6f7"), Type: Hex("#f9e2af"), Function: Hex("#89b4fa"), String: Hex("#a6e3a1"), Number: Hex("#fab387"), Constant: Hex("#fab387"),
 		Comment: Hex("#6c7086"), Operator: Hex("#89dceb"), Tag: Hex("#eba0ac"), Attribute: Hex("#fab387"),
 	}}.Theme()},
+	{"islands", "IntelliJ's Islands look: rounded panels on a darker ground, its New UI colors", Scheme{Light: SchemeColors{ //nolint:dupl // a color table, not repeated logic
+		Canvas: Hex("#ebecf0"), Chrome: Hex("#ebecf0"), Content: Hex("#ffffff"), Field: Hex("#ffffff"), Raised: Hex("#ffffff"),
+		Text: Hex("#080808"), TextSecondary: Hex("#494b57"), TextMuted: Hex("#6c707e"), Accent: Hex("#3574f0"),
+		Success: Hex("#208a3c"), Warning: Hex("#a46704"), Danger: Hex("#db3b4b"),
+		Keyword: Hex("#0033b3"), Type: Hex("#000000"), Function: Hex("#00627a"), String: Hex("#067d17"), Number: Hex("#1750eb"), Constant: Hex("#871094"),
+		Comment: Hex("#8c8c8c"), Operator: Hex("#080808"), Tag: Hex("#0033b3"), Attribute: Hex("#174ad4"),
+	}, Dark: SchemeColors{
+		Canvas: Hex("#131314"), Chrome: Hex("#131314"), Content: Hex("#1e1f22"), Field: Hex("#2b2d30"), Raised: Hex("#2b2d30"),
+		Text: Hex("#dfe1e5"), TextSecondary: Hex("#b4b8bf"), TextMuted: Hex("#868a91"), Accent: Hex("#548af7"),
+		Success: Hex("#5fb865"), Warning: Hex("#d6ae58"), Danger: Hex("#f75464"),
+		Keyword: Hex("#cf8e6d"), Type: Hex("#bcbec4"), Function: Hex("#56a8f5"), String: Hex("#6aab73"), Number: Hex("#2aacb8"), Constant: Hex("#c77dbb"),
+		Comment: Hex("#7a7e85"), Operator: Hex("#bcbec4"), Tag: Hex("#d5b778"), Attribute: Hex("#bababa"),
+	}}.Theme()},
 }
 
 // Builtin are the themes Flatte ships, Flatte's own first.

@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -11,19 +12,69 @@ import (
 // list opens under it. The app owns it (like List): it holds the options,
 // the selected one, whether the list is open, and the highlighted option
 // while it is; the app decides which keys open, move, choose, and close.
+//
+// A searchable select (SetSearchable) opens with a query field over its
+// options: typing (Edit) filters them, and the highlight, Confirm and
+// clicks work on the options shown.
 type Select struct {
-	options  []string
-	selected int
-	open     bool
-	list     List
+	options    []string
+	selected   int
+	open       bool
+	list       List // over shown
+	searchable bool
+	query      TextField
+	shown      []int // the options the query matches, in order
 }
 
 // SetOptions sets the choices, keeping the selection in range.
 func (s *Select) SetOptions(options []string) {
 	s.options = options
-	s.list.SetCount(len(options))
-	s.list.SetHeight(len(options))
 	s.selected = min(max(s.selected, 0), max(len(options)-1, 0))
+	s.filter()
+}
+
+// SetSearchable turns the query field on or off.
+func (s *Select) SetSearchable(on bool) {
+	s.searchable = on
+	s.query = TextField{}
+	s.filter()
+}
+
+// Query is the search typed so far; Shown the indexes of the options it
+// matches (every option without one).
+func (s Select) Query() string { return s.query.Value }
+func (s Select) Shown() []int  { return s.shown }
+
+// Edit types key into the query while a searchable select is open, and
+// filters the options; it reports whether the key was the select's.
+func (s *Select) Edit(key flatte.KeyEvent) bool {
+	if !s.open || !s.searchable || !s.query.Edit(key) {
+		return false
+	}
+	s.filter()
+	return true
+}
+
+// filter sets shown to the options matching the query (case-blind,
+// anywhere in the name) and keeps the highlight on the selection when it
+// is among them, else on the first.
+func (s *Select) filter() {
+	q := strings.ToLower(strings.TrimSpace(s.query.Value))
+	s.shown = s.shown[:0]
+	for i, o := range s.options {
+		if q == "" || strings.Contains(strings.ToLower(o), q) {
+			s.shown = append(s.shown, i)
+		}
+	}
+	s.list.SetCount(len(s.shown))
+	s.list.SetHeight(len(s.shown))
+	at := 0
+	for k, i := range s.shown {
+		if i == s.selected {
+			at = k
+		}
+	}
+	s.list.Select(at)
 }
 
 // Options are the choices.
@@ -46,15 +97,21 @@ func (s *Select) Select(i int) {
 }
 
 // IsOpen reports whether the list is open; Highlighted is the option
-// highlighted in it.
-func (s Select) IsOpen() bool     { return s.open }
-func (s Select) Highlighted() int { return s.list.Cursor() }
+// highlighted in it (an index into Options; -1 when none is shown).
+func (s Select) IsOpen() bool { return s.open }
+func (s Select) Highlighted() int {
+	if c := s.list.Cursor(); c >= 0 && c < len(s.shown) {
+		return s.shown[c]
+	}
+	return -1
+}
 
 // Open shows the list with the selected option highlighted; Close hides it
 // without choosing; Toggle does whichever applies.
 func (s *Select) Open() {
 	s.open = len(s.options) > 0
-	s.list.Select(s.selected)
+	s.query = TextField{} // a fresh search each time
+	s.filter()
 }
 
 func (s *Select) Close() { s.open = false }
@@ -71,10 +128,11 @@ func (s *Select) Toggle() {
 func (s *Select) MoveUp()   { s.list.MoveUp() }
 func (s *Select) MoveDown() { s.list.MoveDown() }
 
-// Confirm chooses the highlighted option and closes the list.
+// Confirm chooses the highlighted option and closes the list; with no
+// option shown (a search matching none) the list stays open.
 func (s *Select) Confirm() {
-	if s.open {
-		s.Select(s.list.Cursor())
+	if i := s.Highlighted(); s.open && i >= 0 {
+		s.Select(i)
 	}
 }
 
@@ -87,8 +145,8 @@ func (s *Select) Click(target, id string) bool {
 		return true
 	}
 	if n, ok := strings.CutPrefix(target, optionPrefix(id)); ok {
-		if i, err := strconv.Atoi(n); err == nil {
-			s.Select(i)
+		if k, err := strconv.Atoi(n); err == nil && k >= 0 && k < len(s.shown) {
+			s.Select(s.shown[k]) // rows are the shown options
 			return true
 		}
 	}
@@ -101,7 +159,9 @@ func optionPrefix(id string) string { return id + ":option:" }
 // disclosure mark ("[ English ▾ ]" in the terminal), and — while open — its
 // list as a bordered overlay anchored under the button, whose rows have IDs
 // "id:option:i" (the highlighted one marked "> " and Selected, the chosen
-// one bold). Click maps clicks on either.
+// one bold; i counts the rows shown). A searchable select's popup starts
+// with its query, an Input with ID "id:search". Click maps clicks on
+// either.
 func (s Select) Layout(id string, focused bool) layout.Node {
 	return s.LayoutWithButton(layout.Button{NodeBase: layout.NodeBase{ID: id}, Focused: focused})
 }
@@ -123,11 +183,21 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		if highlighted {
 			marker = layout.Icon{Name: layout.IconChevronRight, Text: "> "}
 		}
-		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[i], Style: layout.TextStyle{Bold: i == s.selected}}}}
+		o := s.shown[i]
+		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}}}}
 	})
 	menu := layout.Col{
 		NodeBase: layout.NodeBase{ID: id + ":menu", Overlay: true, Anchor: id, Bordered: true, NoPadding: true},
 		Children: []layout.Node{rows},
+	}
+	if s.searchable {
+		in := s.query.Layout(id+":search", true)
+		in.Placeholder, in.W = "Search", layout.Grow(1)
+		var list layout.Node = rows
+		if len(s.shown) == 0 {
+			list = layout.Label{NodeBase: layout.NodeBase{ItemPadding: true}, Text: "No matches", Style: layout.TextStyle{Role: layout.TextMeta}}
+		}
+		menu.Children = []layout.Node{in, list}
 	}
 	return layout.Row{Children: []layout.Node{button, menu}}
 }
