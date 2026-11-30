@@ -1,11 +1,11 @@
   FLATTE design system    [ Regular ▾ ] [ Subtle ▾ ] [ Blue ▾ ] [ System ▾ ]                                            
   ○  Colors                                                                                                             
-  i  Type                        Focus              #1f5fd1   5.7:1             Focus              #8bb5ff   7.9:1      
-  •  Space & shape               SelectionActive    #d6e3fb   1.3:1             SelectionActive    #24406b   1.6:1      
+  i  Type                        Focus              #245adb   5.8:1             Focus              #58a6ff   6.4:1      
+  •  Space & shape               SelectionActive    #d9e4f9   1.3:1             SelectionActive    #2d3945   1.4:1      
   ⚙  Components                  SelectionInactive  #dcd8d0   1.4:1             SelectionInactive  #34312c   1.3:1      
   •  App shell                   Divider            #e3dfd8   1.3:1             Divider            #322f2a   1.2:1      
                                  ControlBorder      #8a8378   3.7:1             ControlBorder      #7a7469   3.5:1      
-                                 Info               #1f5fd1   5.7:1             Info               #6ea2ff   6.4:1      
+                                 Info               #245adb   5.8:1             Info               #58a6ff   6.4:1      
                                  Success            #17732f   5.9:1             Success            #4cc06a   7.0:1      
                                  Warning            #975e00   5.3:1             Warning            #e3a83b   7.7:1      
                                  Danger             #c4302b   5.4:1             Danger             #ff7b72   6.5:1      
@@ -17,7 +17,7 @@
                                  Keyword            #6f42c1   6.4:1             Keyword            #c792ea   6.8:1      
                                  Control            #a626a4   6.0:1             Control            #ff7ab2   6.7:1      
                                  Type               #005a7a   7.5:1             Type               #6cc5d9   8.2:1      
-                                 Function           #1f5fd1   5.7:1             Function           #82aaff   7.1:1      
+                                 Function           #245adb   5.8:1             Function           #58a6ff   6.4:1      
                                  Method             #006b66   6.3:1             Method             #56b6c2   6.9:1      
                                  Variable           #3e566b   7.5:1             Variable           #b1c7d3   9.3:1      
                                  Parameter          #775a11   6.3:1             Parameter          #e3b341   8.4:1      

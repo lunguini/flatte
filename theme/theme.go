@@ -172,8 +172,10 @@ func (t *Theme) Palette(dark bool) *Palette {
 	return &t.Light
 }
 
-// Default is Flatte's theme: warm stone-grey surfaces, a vivid
-// blue accent, regular density and subtly rounded corners.
+// Default is Flatte's theme: warm stone-grey surfaces, a vivid modern
+// blue accent (#245ADB on light, #58A6FF on dark, its hover, focus,
+// selection and info derived from it as an app's own accent seed would
+// be), regular density and subtly rounded corners.
 func Default() Theme {
 	return Theme{
 		Light: light(),
@@ -236,7 +238,7 @@ type paletteTable struct {
 var defaultPalette = paletteTable{
 	Canvas: paletteHexPair("#ebe9e5", "#141311"), Chrome: paletteHexPair("#f6f5f2", "#1c1b18"), Content: paletteHexPair("#fefdfb", "#21201d"), Field: paletteHexPair("#ffffff", "#2a2825"), Raised: paletteHexPair("#ffffff", "#2f2d29"),
 	Text: paletteHexPair("#1f1d1a", "#ece9e3"), TextSecondary: paletteHexPair("#57534c", "#b1aba1"), TextMuted: paletteHexPair("#6b665e", "#999288"), TextDisabled: paletteHexPair("#aaa49b", "#645f57"), OnAccent: paletteHexPair("#ffffff", "#0b1220"),
-	Accent: paletteHexPair("#1f5fd1", "#6ea2ff"), AccentHover: paletteHexPair("#1a52b5", "#8bb5ff"), Focus: paletteHexPair("#1f5fd1", "#8bb5ff"),
+	Accent: paletteHexPair("#245adb", "#58a6ff"), AccentHover: paletteHexPair("#1a52b5", "#8bb5ff"), Focus: paletteHexPair("#1f5fd1", "#8bb5ff"),
 	Hover: paletteColorPair{light: color.NRGBA{40, 32, 24, 13}, dark: color.NRGBA{255, 246, 232, 15}}, Pressed: paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{255, 246, 232, 26}},
 	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), SelectionInactive: paletteHexPair("#dcd8d0", "#34312c"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
 	Match: paletteHexPair("#f8e39b", "#5a4812"), CurrentLine: paletteHexPair("#f7f4ee", "#292723"),
@@ -273,7 +275,7 @@ var defaultPalette = paletteTable{
 }
 
 func (t paletteTable) build(dark bool) Palette {
-	return Palette{
+	return withAccent(Palette{
 		Canvas: t.Canvas.forAppearance(dark), Chrome: t.Chrome.forAppearance(dark), Content: t.Content.forAppearance(dark), Field: t.Field.forAppearance(dark), Raised: t.Raised.forAppearance(dark),
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
@@ -301,7 +303,7 @@ func (t paletteTable) build(dark bool) Palette {
 			t.ANSI[8].forAppearance(dark), t.ANSI[9].forAppearance(dark), t.ANSI[10].forAppearance(dark), t.ANSI[11].forAppearance(dark),
 			t.ANSI[12].forAppearance(dark), t.ANSI[13].forAppearance(dark), t.ANSI[14].forAppearance(dark), t.ANSI[15].forAppearance(dark),
 		},
-	}
+	}, t.Accent.forAppearance(dark), dark) // the accent family derives from the one pair, as a seed's does
 }
 
 func light() Palette { return defaultPalette.build(false) }

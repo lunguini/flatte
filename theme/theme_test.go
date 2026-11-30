@@ -172,7 +172,8 @@ func TestPaletteForAppearance(t *testing.T) {
 
 func TestShowcaseAccentsAllPass(t *testing.T) {
 	for name, p := range map[string]Pair{
-		"blue":     {Hex("#1f5fd1"), Hex("#6ea2ff")},
+		"blue":     {Hex("#245adb"), Hex("#58a6ff")},
+		"royal":    {Hex("#1f5fd1"), Hex("#6ea2ff")},
 		"teal":     {Hex("#0e7468"), Hex("#4fd1c0")},
 		"violet":   {Hex("#6d3fd8"), Hex("#b69bff")},
 		"graphite": {Hex("#3d4450"), Hex("#c3c9d3")},

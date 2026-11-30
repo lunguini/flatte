@@ -74,6 +74,7 @@ var accents = []struct {
 	pair theme.Pair
 }{
 	{"Blue", theme.Pair{}}, // the theme's own
+	{"Royal", theme.Pair{Light: theme.Hex("#1f5fd1"), Dark: theme.Hex("#6ea2ff")}}, // the accent before 2026-11-30
 	{"Teal", theme.Pair{Light: theme.Hex("#0e7468"), Dark: theme.Hex("#4fd1c0")}},
 	{"Violet", theme.Pair{Light: theme.Hex("#6d3fd8"), Dark: theme.Hex("#b69bff")}},
 	{"Graphite", theme.Pair{Light: theme.Hex("#3d4450"), Dark: theme.Hex("#c3c9d3")}},
