@@ -42,6 +42,8 @@ func glyph(name layout.IconName) string {
 		return "⚙"
 	case layout.IconBranch:
 		return "⎇"
+	case layout.IconReset:
+		return "↺"
 	case layout.IconTerminal:
 		return ">_"
 	case layout.IconChevronRight, layout.IconDisclosureClosed:

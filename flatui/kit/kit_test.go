@@ -839,7 +839,7 @@ func TestSettingStacked(t *testing.T) {
 	ctrl := layout.Button{NodeBase: layout.NodeBase{ID: "ctrl"}, Label: "Pick"}
 	for _, stacked := range []bool{false, true} {
 		n := Setting{ID: "set", Name: "Font", Description: "The family.", Control: ctrl, Stacked: stacked}.Layout()
-		frame, rects := layout.SolveAndCompose(n, 40, 6)
+		frame, rects := layout.SolveAndCompose(n, 80, 6)
 		lines := strings.Split(ansi.Strip(frame), "\n")
 		row, c := rects["set"], rects["ctrl"]
 		nameY := -1
@@ -855,6 +855,49 @@ func TestSettingStacked(t *testing.T) {
 		if stacked && (c.Y <= nameY+1 || c.X != row.X+1) {
 			t.Fatalf("stacked: control at %+v, name on line %d:\n%s", c, nameY, frame)
 		}
+	}
+}
+
+// A row too narrow for its control column and some text stacks by itself.
+func TestSettingStacksWhenNarrow(t *testing.T) {
+	ctrl := layout.Button{NodeBase: layout.NodeBase{ID: "ctrl"}, Label: "Pick"}
+	n := Setting{ID: "set", Name: "Font", Description: "The family.", Control: ctrl}.Layout()
+	_, rects := layout.SolveAndCompose(n, 40, 8)
+	if c := rects["ctrl"]; c.Y == 0 || c.X != rects["set"].X+1 {
+		t.Fatalf("40 columns: control at %+v, want under the text", c)
+	}
+}
+
+// A change to a setting moves nothing: its text wraps as before, its
+// control stays put and only the reset shows in its slot; and every row's
+// control ends at the same edge, whatever its width.
+func TestSettingModifiedMovesNothing(t *testing.T) {
+	long := "A description long enough to wrap onto a second line beside its control, and further."
+	rows := func(modified bool) map[string]layout.Rect {
+		col := layout.Col{Children: []layout.Node{
+			Setting{ID: "a", Name: "Wrap", Description: long, Modified: modified, ResetID: "a.reset",
+				Control: layout.Toggle{NodeBase: layout.NodeBase{ID: "a.ctl"}, Kind: layout.ToggleSwitch}}.Layout(),
+			Setting{ID: "b", Name: "Width", Description: "Columns.", ResetID: "b.reset",
+				Control: layout.Button{NodeBase: layout.NodeBase{ID: "b.ctl"}, Label: "Pick a value"}}.Layout(),
+		}}
+		_, r := layout.SolveAndCompose(col, 100, 20)
+		return r
+	}
+	before, after := rows(false), rows(true)
+	for _, id := range []string{"a", "a.ctl", "b", "b.ctl"} {
+		if before[id] != after[id] {
+			t.Errorf("%s moved: %+v → %+v", id, before[id], after[id])
+		}
+	}
+	if _, ok := before["a.reset"]; ok {
+		t.Error("reset shown for a default value")
+	}
+	if _, ok := after["a.reset"]; !ok {
+		t.Error("no reset for a changed value")
+	}
+	a, b := after["a.ctl"], after["b.ctl"]
+	if a.X+a.W != b.X+b.W {
+		t.Errorf("controls end at %d and %d", a.X+a.W, b.X+b.W)
 	}
 }
 

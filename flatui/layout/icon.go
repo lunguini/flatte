@@ -78,6 +78,9 @@ const (
 	IconSparkle
 	// A line of commits with one branching off (⎇): a repository, a branch.
 	IconBranch
+	// An arrow turning back counter-clockwise (↺): reset to the default,
+	// revert.
+	IconReset
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

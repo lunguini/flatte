@@ -1011,6 +1011,7 @@ flatui/kit package kit
   const DisclosureNone Disclosure = 0
   const DisclosureOpen Disclosure = 3
   const MinTabCols untyped int = 18
+  const SettingControlW untyped int = 240
   const TabGap untyped int = 1
   const ToneAccent Tone = 1
   const ToneDanger Tone = 5
@@ -1126,7 +1127,10 @@ flatui/kit package kit
   field Setting.Description string [order=2]
   field Setting.Control layout.Node [order=3]
   field Setting.Stacked bool [order=4]
-  struct Setting fields=5 comparable=true
+  field Setting.Modified bool [order=5]
+  field Setting.ResetID string [order=6]
+  field Setting.ControlW int [order=7]
+  struct Setting fields=8 comparable=true
   type Tab struct
   field Tab.ID string [order=0]
   field Tab.Label string [order=1]
@@ -1256,6 +1260,7 @@ flatui/layout package layout
   const IconPrevious IconName = 28
   const IconRepeat IconName = 31
   const IconRepeatOne IconName = 39
+  const IconReset IconName = 46
   const IconSearch IconName = 11
   const IconShuffle IconName = 30
   const IconSidebarLeft IconName = 42

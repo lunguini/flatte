@@ -725,7 +725,7 @@ button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control; `Stacked` puts the control under them in a narrow column), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them), `EmptyState` and `Popover`.
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` action in a slot that is always kept, so a change moves nothing), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them), `EmptyState` and `Popover`.
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.
 Stateless: selection and values are app state, clicks are MouseEvents on

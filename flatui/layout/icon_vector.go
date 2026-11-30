@@ -239,6 +239,18 @@ func buildIconGeometry(name IconName) (iconGeometry, bool) {
 			strokes: []iconStroke{line(at(-0.24, -0.2), at(-0.24, 0.2)), line(at(0.26, -0.16), at(0.26, -0.02), at(0.14, 0.1), at(-0.1, 0.1), at(-0.24, 0.2))},
 			circles: []iconCircle{ring(at(-0.24, -0.32), 0.15), ring(at(-0.24, 0.32), 0.15), ring(at(0.26, -0.28), 0.15)},
 		}, true
+	case IconReset:
+		// Three quarters of a circle from the top, the arrowhead at its
+		// start pointing back the way it turns.
+		var arcPts []iconPoint
+		for i := 0; i <= 12; i++ {
+			a := -math.Pi/2 - float64(i)*(1.5*math.Pi/12)
+			arcPts = append(arcPts, at(0.34*math.Cos(a), 0.34*math.Sin(a)))
+		}
+		return iconGeometry{strokes: []iconStroke{
+			line(arcPts...),
+			line(at(-0.14, -0.5), at(0.02, -0.34), at(-0.14, -0.18)),
+		}}, true
 	case IconSparkle:
 		return iconGeometry{strokes: []iconStroke{line(at(0, -0.45), at(0.1, -0.1), at(0.45, 0), at(0.1, 0.1), at(0, 0.45), at(-0.1, 0.1), at(-0.45, 0), at(-0.1, -0.1), at(0, -0.45))}}, true
 	}
