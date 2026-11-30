@@ -723,7 +723,7 @@ the selection — the highlight a selected row has — on a canvas page and on a
 raised card alike, and the control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
-the app's), `Badge` with a `Tone`, `Section`, `Divider` (a titled line between a list's
+the app's), `Badge` with a `Tone`, `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
 `Setting` (name, description, control; `Stacked` puts the control under them in a narrow column), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them), `EmptyState` and `Popover`.
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows

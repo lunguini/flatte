@@ -887,3 +887,26 @@ func TestSectionCard(t *testing.T) {
 		t.Fatalf("window: %d raised boxes, %d hairlines", raised, lines)
 	}
 }
+
+// A Chip is one line tall, a click target, and as tall as a Badge beside
+// it in a window.
+func TestChip(t *testing.T) {
+	row := layout.Row{Children: []layout.Node{
+		Badge{Text: "Working", Tone: ToneInfo}.Layout(),
+		Chip{ID: "files", Text: "3 files"}.Layout(),
+		Chip{ID: "resume", Text: "Resume", Icon: layout.IconPlay, Glyph: "▶"}.Layout(),
+	}}
+	c := layout.Compose(row, 60, 3)
+	for _, id := range []string{"files", "resume"} {
+		if r, ok := c.Rects[id]; !ok || r.H != 1 {
+			t.Errorf("%s: %+v in cells", id, r)
+		}
+	}
+	if got := ansi.Strip(c.Frame); !strings.Contains(got, " 3 files ") || !strings.Contains(got, " ▶ Resume") {
+		t.Errorf("cells: %q", got)
+	}
+	s := layout.LayoutScene(row, 600, 100, points)
+	if s.Rects["files"].H != s.Rects["resume"].H || s.Rects["files"].H == 0 {
+		t.Errorf("points: %+v %+v", s.Rects["files"], s.Rects["resume"])
+	}
+}

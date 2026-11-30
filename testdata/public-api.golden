@@ -1024,6 +1024,7 @@ flatui/kit package kit
   func OptionID(id string, i int) string
   method Action.Layout() layout.Node
   method Badge.Layout() layout.Node
+  method Chip.Layout() layout.Node
   method Divider.Layout() layout.Node
   method EmptyState.Layout() layout.Node
   method ListRow.Layout() layout.Node
@@ -1048,6 +1049,14 @@ flatui/kit package kit
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
   struct Badge fields=2 comparable=true
+  type Chip struct
+  field Chip.ID string [order=0]
+  field Chip.Text string [order=1]
+  field Chip.Icon layout.IconName [order=2]
+  field Chip.Glyph string [order=3]
+  field Chip.Tooltip string [order=4]
+  field Chip.Tone Tone [order=5]
+  struct Chip fields=6 comparable=true
   type Disclosure int
   type Divider struct
   field Divider.ID string [order=0]
