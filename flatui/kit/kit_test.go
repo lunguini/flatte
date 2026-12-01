@@ -1097,3 +1097,50 @@ func TestFileTypeIconsHaveTheirOwnTerminalGlyphs(t *testing.T) {
 		}
 	}
 }
+
+// InsertAt draws the insertion line of a tab being dropped in the strip:
+// an accent bar between the tabs at that slot, or before the first and
+// after the last, in both hosts and both of AutoFill's branches.
+func TestTabsInsertAt(t *testing.T) {
+	strip := func(slot *int, autoFill bool) Tabs {
+		return Tabs{ID: "tabs", AutoFill: autoFill, InsertAt: slot, Tabs: []Tab{{ID: "a", Label: "main.go"}, {ID: "b", Label: "go.mod"}}}
+	}
+	for slot := range 3 {
+		for _, autoFill := range []bool{false, true} {
+			for host, rects := range map[string]map[string]layout.PointRect{
+				"points": layout.LayoutScene(strip(&slot, autoFill).Layout(), 600, 36, points).Rects,
+				"cells":  cellRects(layout.Compose(strip(&slot, autoFill).Layout(), 60, 1).Rects),
+			} {
+				in, a, b := rects["tabs.insert"], rects["a"], rects["b"]
+				var ok bool
+				switch slot {
+				case 0:
+					ok = in.X+in.W <= a.X
+				case 1:
+					ok = a.X+a.W <= in.X && in.X+in.W <= b.X
+				case 2:
+					ok = b.X+b.W <= in.X
+				}
+				if in.W <= 0 || in.H <= 0 || !ok {
+					t.Errorf("%s slot %d autoFill %v: line %+v, tabs %+v %+v", host, slot, autoFill, in, a, b)
+				}
+			}
+		}
+	}
+	one, before, past := 1, -1, 3
+	s := layout.LayoutScene(strip(&one, false).Layout(), 600, 36, points)
+	found := false
+	for _, op := range s.Ops {
+		if box, ok := op.(layout.BoxOp); ok && box.Rect == s.Rects["tabs.insert"] {
+			found = box.Box.Fill == layout.FillAccent && box.Rect.W >= 2
+		}
+	}
+	if !found {
+		t.Error("the line is not a 2pt accent bar")
+	}
+	for _, slot := range []*int{nil, &before, &past} {
+		if _, ok := layout.LayoutScene(strip(slot, false).Layout(), 600, 36, points).Rects["tabs.insert"]; ok {
+			t.Errorf("slot %v drew a line", slot)
+		}
+	}
+}

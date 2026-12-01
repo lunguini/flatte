@@ -405,7 +405,7 @@ shared geometry and add their own fields.
 | `Bordered` | `bool` | Draw a rounded border; adds one inset cell per side. Shorthand for `Box{Border: BorderRounded}`. |
 | `Overlay` | `bool` | Treat this node as a centered overlay layer (see below). An overlay does not size its parent. |
 | `Anchor` | `string` | For an `Overlay`: place it just below the node with this ID, left-aligned, above it when there is no room, inside the frame (dropdowns, context menus). An anchor not laid out centers it. |
-| `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). |
+| `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). Placed on a laid-out `Anchor`, `Grow` and `Auto` share the anchor's size, so `Grow(1)` covers it in the frame being drawn. |
 | `Tooltip` | `string` | Help text a window shows while the pointer rests on the node (the innermost one with a tooltip): a raised bubble the window draws near the pointer after about 0.6s, hidden by a press or moving off; the terminal ignores it. |
 | `ID` | `string` | Record this node's solved rect under `ID` for hit-testing. |
 | `Chrome` | `func(Rect) string` | Custom container decoration (styled border, background, title) painted under the children in place of the default `Pad`/`Box` fill; layout inset still comes from `Pad` and the border. Terminal-only: prefer `Box` when it can say what you need. |
@@ -721,7 +721,7 @@ rect at `Tabs.ID + ".fill"`. `Fill` still forces equal widths. `Scroll` with an
 `Offset` you keep scrolls a strip that does
 not fit instead of squeezing it, `MinTabCols` the narrowest `Fill` tab; `End`
 nodes sit at the far end; `Rest` takes the room the tabs leave before them, decided in the same frame and never scrolled (a `layout.Fit` with a `MinWidth` there drops it when too narrow; a `Fill` strip has none); `kit.HoldTabs` and `Held` keep the next close button
-under the pointer until a `LeaveEvent` for the strip; `KeepEnd: kit.NameEnd(name)`
+under the pointer until a `LeaveEvent` for the strip; `InsertAt: &slot` draws a dropped tab's insertion line (an accent bar at `Tabs.ID + ".insert"`) before tab `slot`, or after the last at `len(Tabs)`; `KeepEnd: kit.NameEnd(name)`
 on a tab or list row keeps a cut-off name's extension, "agentl….go", over
 `layout.Label.KeepEnd`), `ListRow` (icon,
 title, meta, trailing nodes; `Selected` + `Active` is the strong

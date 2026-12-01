@@ -78,6 +78,12 @@ type Tabs struct {
 	// layout.Fit with a MinWidth there to leave it out when that room is too
 	// little. A Fill strip has no room left, and no Rest.
 	Rest layout.Node
+	// InsertAt, when set, draws the insertion line of a tab being dropped
+	// into the strip: an accent bar (InsertWidth points; a column in a
+	// terminal) before tab *InsertAt, or after the last tab when it is
+	// len(Tabs), in place of the hairline there. Its node ID is
+	// ID + ".insert".
+	InsertAt *int
 }
 
 // Tab geometry: the hairline between tabs and the gap between those with a
@@ -87,6 +93,7 @@ const (
 	TabGap         = 1
 	DetachedTabGap = 4
 	MinTabCols     = 18
+	InsertWidth    = 2
 )
 
 // Gap is the room between the strip's tabs, in points.
@@ -167,9 +174,16 @@ func (t Tabs) Layout() layout.Node {
 }
 
 func (t Tabs) layout(measureRest bool) layout.Node {
-	tabs := make([]layout.Node, 0, 2*len(t.Tabs))
+	insert := -1
+	if t.InsertAt != nil && *t.InsertAt >= 0 && *t.InsertAt <= len(t.Tabs) {
+		insert = *t.InsertAt
+	}
+	tabs := make([]layout.Node, 0, 2*len(t.Tabs)+1)
 	for i, tab := range t.Tabs {
-		if i > 0 {
+		switch {
+		case i == insert:
+			tabs = append(tabs, t.insertLine(max(t.Gap(), InsertWidth)))
+		case i > 0:
 			line := layout.Box{Fill: layout.FillSeparator}
 			if t.Ground != layout.FillNone {
 				line = layout.Box{}
@@ -177,6 +191,9 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 			tabs = append(tabs, layout.Col{NodeBase: layout.NodeBase{W: layout.Points(t.Gap()), H: layout.Grow(1), NoPadding: true, Box: line}})
 		}
 		tabs = append(tabs, t.tab(tab, i == t.Active))
+	}
+	if insert == len(t.Tabs) {
+		tabs = append(tabs, t.insertLine(InsertWidth))
 	}
 	trailing := make([]layout.Node, 0, len(t.Trailing))
 	center := func(n layout.Node) layout.Node { // on the strip's height, not stretched
@@ -215,6 +232,15 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 	}
 	box.ReportLeave = t.Held > 0
 	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.BarSize(), Box: box}, Align: layout.AlignStretch, Children: kids}
+}
+
+// insertLine is InsertAt's accent bar, w points wide.
+func (t Tabs) insertLine(w int) layout.Node {
+	id := ""
+	if t.ID != "" {
+		id = t.ID + ".insert"
+	}
+	return layout.Col{NodeBase: layout.NodeBase{ID: id, W: layout.Points(w), H: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillAccent}}}
 }
 
 // rest is the room after an unfilled strip's tabs: Rest, padded as End is,

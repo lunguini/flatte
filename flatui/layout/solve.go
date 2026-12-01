@@ -665,27 +665,34 @@ func crossOf[T unit](s sized[T], avail T) T {
 // layerLength maps an overlay's one-axis size into the viewport: Fixed and
 // Content are exact (clamped), Auto fills, Grow is a fraction of the
 // viewport (Weight >= 1 fills).
-func layerLength[T unit](m metric[T], s sized[T], viewport T) T {
+// layerLength is an overlay's length on one axis: Fixed and Content are
+// exact up to the frame's viewport; Grow (a fraction below 1) and Auto
+// share fill, the frame's or, for an overlay placed At its anchor, the
+// anchor's.
+func layerLength[T unit](m metric[T], s sized[T], fill, viewport T) T {
 	s = s.normalized()
 	viewport = max(viewport, 0)
+	fill = min(max(fill, 0), viewport)
 	switch s.Kind {
 	case SizeFixed, SizeContent:
 		return min(s.Value, viewport)
 	case SizeGrow:
 		if s.Weight >= 1 {
-			return viewport
+			return fill
 		}
-		return m.share(viewport, s.Weight)
+		return m.share(fill, s.Weight)
 	default:
-		return viewport
+		return fill
 	}
 }
 
-func centeredOf[T unit](m metric[T], n Node, vpW, vpH T) rect[T] {
+// centeredOf is an overlay's layer centered on the frame vpW×vpH, its Grow
+// and Auto lengths sharing fillW×fillH (see layerLength).
+func centeredOf[T unit](m metric[T], n Node, fillW, fillH, vpW, vpH T) rect[T] {
 	w, _ := intrinsic(m, n)
-	lw := layerLength(m, w, vpW)
+	lw := layerLength(m, w, fillW, vpW)
 	_, h := measure(m, n, lw)
-	lh := layerLength(m, h, vpH)
+	lh := layerLength(m, h, fillH, vpH)
 	return rect[T]{m.half(vpW - lw), m.half(vpH - lh), lw, lh}
 }
 
@@ -794,13 +801,14 @@ func solveTree[T unit](m metric[T], root Node, w, h T, p painter[T]) *solver[T] 
 
 func (s *solver[T]) walkOverlay(o Node, w, h T) {
 	m := s.m
-	r := centeredOf(m, o, w, h)
+	r := centeredOf(m, o, w, h, w, h)
 	a, anchored := s.rects[getAnchor(o)]
 	switch at := getAt(o); {
 	case at != nil:
-		var origin rect[T]
+		origin := rect[T]{W: w, H: h}
 		if anchored {
 			origin = a
+			r = centeredOf(m, o, a.W, a.H, w, h) // Grow and Auto fill the anchor
 		}
 		r = placedOf(r, m.add(origin.X, m.at(at.X, true)), m.add(origin.Y, m.at(at.Y, false)), w, h)
 	case anchored:

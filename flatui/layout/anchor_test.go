@@ -139,3 +139,44 @@ func TestSeeThroughOverlay(t *testing.T) {
 		t.Errorf("an opaque layer kept the page: %q", got)
 	}
 }
+
+// An overlay placed At a laid-out Anchor sizes Grow and Auto against the
+// anchor, so a preview over a pane takes its size in the frame it is drawn
+// in; Fixed and Content stay exact, up to the frame.
+func TestOverlayAtAnchorGrowsWithIt(t *testing.T) {
+	root := func(w, h Size, anchor string) Node {
+		return Col{Children: []Node{
+			Row{NodeBase: NodeBase{H: Fixed(10)}, Children: []Node{NewSpacer(), Col{NodeBase: NodeBase{ID: "pane", W: Fixed(30), H: Fixed(8)}}}},
+			Row{NodeBase: NodeBase{ID: "layer", Overlay: true, Anchor: anchor, At: &Point{}, W: w, H: h, NoPadding: true}, Children: []Node{
+				Col{NodeBase: NodeBase{ID: "half", W: Grow(1), H: Grow(1), NoPadding: true}},
+				NewSpacer(),
+			}},
+		}}
+	}
+	m := Metrics{Column: 8, Line: 16, Step: 8}
+	s := LayoutScene(root(Grow(1), Grow(1), "pane"), 400, 300, m)
+	if p, l := s.Rects["pane"], s.Rects["layer"]; l != p {
+		t.Errorf("Grow layer %+v, want the pane %+v", l, p)
+	}
+	if p, h := s.Rects["pane"], s.Rects["half"]; h.W != p.W/2 || h.X != p.X {
+		t.Errorf("half %+v of the pane %+v", h, p)
+	}
+	s = LayoutScene(root(Auto(), Grow(0.5), "pane"), 400, 300, m)
+	if p, l := s.Rects["pane"], s.Rects["layer"]; l.W != p.W || l.H != p.H/2 || l.X != p.X || l.Y != p.Y {
+		t.Errorf("Auto × Grow(0.5) layer %+v over the pane %+v", l, p)
+	}
+	c := Compose(root(Grow(1), Grow(1), "pane"), 60, 20)
+	if p, l := c.Rects["pane"], c.Rects["layer"]; l != p {
+		t.Errorf("cells: layer %+v, want the pane %+v", l, p)
+	}
+	// Fixed stays exact, past the anchor, up to the frame.
+	s = LayoutScene(root(Fixed(40), Fixed(2), "pane"), 400, 300, m)
+	if l := s.Rects["layer"]; l.W != 320 || l.H != 32 {
+		t.Errorf("Fixed layer %+v", l)
+	}
+	// Without a laid-out anchor Grow is the frame's.
+	s = LayoutScene(root(Grow(1), Grow(1), "missing"), 400, 300, m)
+	if l := s.Rects["layer"]; l.W != 400 || l.H != 300 {
+		t.Errorf("unanchored Grow layer %+v", l)
+	}
+}

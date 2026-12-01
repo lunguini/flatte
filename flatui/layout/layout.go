@@ -330,7 +330,9 @@ type NodeBase struct {
 	// preview over part of a pane. It is in columns and lines, fractional
 	// where the backend has points (a terminal rounds down), and the layer
 	// is kept inside the frame. A bordered overlay is not pulled toward its
-	// anchor.
+	// anchor. Placed on a laid-out Anchor, its Grow and Auto lengths share
+	// the anchor's size instead of the frame's: Grow(1) covers the anchor,
+	// sized in the frame it is drawn in.
 	At *Point
 }
 

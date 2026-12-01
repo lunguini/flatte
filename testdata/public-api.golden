@@ -1012,6 +1012,7 @@ flatui/kit package kit
   const DisclosureLeaf Disclosure = 1
   const DisclosureNone Disclosure = 0
   const DisclosureOpen Disclosure = 3
+  const InsertWidth untyped int = 2
   const MinTabCols untyped int = 18
   const SettingControlW untyped int = 240
   const TabGap untyped int = 1
@@ -1160,7 +1161,8 @@ flatui/kit package kit
   field Tabs.Plain bool [order=12]
   field Tabs.Unfocused bool [order=13]
   field Tabs.Rest layout.Node [order=14]
-  struct Tabs fields=15 comparable=false
+  field Tabs.InsertAt *int [order=15]
+  struct Tabs fields=16 comparable=false
   type ToggleButton struct
   field ToggleButton.ID string [order=0]
   field ToggleButton.Label string [order=1]
