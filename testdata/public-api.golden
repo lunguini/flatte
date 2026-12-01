@@ -1336,6 +1336,7 @@ flatui/layout package layout
   func Grow(w float64) Size
   func HeaderSize() Size
   func LayoutScene(root Node, width float64, height float64, m Metrics) Scene
+  func NewLineScale(lines[]float64, from int) *LineScale
   func NewSpacer() *Spacer
   func Overlay(base string, layer string) string
   func OverlayAt(base string, layer string, x int, y int) string
@@ -1350,11 +1351,15 @@ flatui/layout package layout
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
   func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)
+  method *LineScale.At(y int) float64
   method *Spacer.Render(r Rect) string
   method *Spacer.WithBackground(c color.Color) *Spacer
   method Button.Render(r Rect) string
   method Button.Size()(Size, Size)
   method CellSize.Cells(r PointRect) Rect
+  method CellsOp.Cell(x int, y int, cell CellSize)(PointRect, float64)
+  method CellsOp.Row(y int, cell CellSize)(top float64, height float64)
+  method CellsOp.ScaleAt(y int) float64
   method Col.GetAlign() Align
   method Col.GetChildren()[]Node
   method Col.GetGap() int
@@ -1538,7 +1543,8 @@ flatui/layout package layout
   field CellsOp.Content string [order=4]
   field CellsOp.Caret *Caret [order=5]
   field CellsOp.Face Face [order=6]
-  struct CellsOp fields=7 comparable=true
+  field CellsOp.Scale *LineScale [order=7]
+  struct CellsOp fields=8 comparable=true
   type Col struct
   field Col.NodeBase NodeBase [order=0]
   field Col.Children []Node [order=1]
@@ -1671,6 +1677,10 @@ flatui/layout package layout
   field LayerOp.Rect PointRect [order=0]
   field LayerOp.SeeThrough bool [order=1]
   struct LayerOp fields=2 comparable=true
+  type LineScale struct
+  field LineScale.<unexported> []float64 [order=0]
+  field LineScale.<unexported> int [order=1]
+  struct LineScale fields=2 comparable=false
   type Meter struct
   field Meter.NodeBase NodeBase [order=0]
   field Meter.Value float64 [order=1]
@@ -1823,7 +1833,9 @@ flatui/layout package layout
   field Text.Carets []Caret [order=3]
   field Text.OffsetY float64 [order=4]
   field Text.Face Face [order=5]
-  struct Text fields=6 comparable=false
+  field Text.Scale []float64 [order=6]
+  field Text.ScaleFrom int [order=7]
+  struct Text fields=8 comparable=false
   type TextColor int
   type TextOp struct
   field TextOp.Rect PointRect [order=0]

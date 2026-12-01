@@ -853,17 +853,24 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 	buf := uv.NewScreenBuffer(op.Cols, op.Lines)
 	uv.NewStyledString(op.Content).Draw(buf, buf.Bounds())
 	for y := range op.Lines {
-		top := op.Rect.Y + float64(y)*cell.Line
+		top, _ := op.Row(y, cell)
+		if top >= op.Rect.Y+op.Rect.H { // a line left no room by a taller one above
+			break
+		}
+		split := op.Cols // a run never crosses into a scaled line's scaled columns
+		if op.ScaleAt(y) != 1 {
+			split = scaleStart(op, y, cell)
+		}
 		for x := 0; x < op.Cols; {
 			c := buf.CellAt(x, y)
 			if c == nil || c.Width == 0 {
 				x++
 				continue
 			}
-			cx := op.Rect.X + float64(x)*cell.Column
-			cw := float64(max(c.Width, 1)) * cell.Column
-			if g, ok := canvasGridGlyph(c, cx, top, cw, cell.Line); ok {
-				p.cellShape(g, c.Style, cx, top, cw, cell.Line)
+			at, s := op.Cell(x, y, cell)
+			cw := float64(max(c.Width, 1)) * at.W
+			if g, ok := canvasGridGlyph(c, at.X, at.Y, cw, at.H); ok {
+				p.cellShape(g, c.Style, at.X, at.Y, cw, at.H)
 				x += max(c.Width, 1)
 				continue
 			}
@@ -871,7 +878,7 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 			var text strings.Builder
 			for x < op.Cols {
 				cc := buf.CellAt(x, y)
-				if cc == nil || !cc.Style.Equal(&style) || cc.Width > 1 && x > start {
+				if cc == nil || !cc.Style.Equal(&style) || cc.Width > 1 && x > start || x == split && x > start {
 					break
 				}
 				if _, ok := canvasGridGlyph(cc, 0, 0, 1, 1); ok {
@@ -887,7 +894,7 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 					break
 				}
 			}
-			p.cellRun(text.String(), style, op.Rect.X+float64(start)*cell.Column, top, float64(x-start)*cell.Column, op.Face, cell.Line)
+			p.cellRun(text.String(), style, at.X, at.Y, float64(x-start)*at.W, op.Face, at.H, s)
 		}
 	}
 }
@@ -938,7 +945,7 @@ func (p *canvasPainter) cellFill(c rgba, x, y, w, h float64) {
 	p.ctx.Call("fillRect", x0, y0, x1-x0, y1-y0)
 }
 
-func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, face layout.Face, line float64) {
+func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, face layout.Face, line, scale float64) {
 	fg, bg, hasBG := p.cellColors(style)
 	if hasBG {
 		p.cellFill(bg, x, y, w, line)
@@ -947,7 +954,7 @@ func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, fa
 		return
 	}
 	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
-	f := p.text.faceFont(face, fontStyle)
+	f := p.text.faceFont(face, fontStyle, scale)
 	base := y + (line-(f.ascent+f.descent))/2 + f.ascent
 	if strings.TrimSpace(text) != "" {
 		p.ctx.Set("font", f.css)
@@ -1108,6 +1115,7 @@ func (p *canvasPainter) cellsCaret(op layout.CellsOp) {
 		return
 	}
 	cell := p.metrics.Cell(op.Face)
+	at, _ := op.Cell(c.X, c.Y, cell)
 	p.fill(p.theme.Accent)
-	p.ctx.Call("fillRect", op.Rect.X+float64(c.X)*cell.Column, op.Rect.Y+float64(c.Y)*cell.Line, 1.5, cell.Line)
+	p.ctx.Call("fillRect", at.X, at.Y, 1.5, at.H)
 }

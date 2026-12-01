@@ -34,13 +34,26 @@ import (
 // columns and lines are that face's cells (Metrics.Cell), so an app sizes
 // the content from the node's point rect over the face's cell
 // (LayoutEvent.Faces). A terminal ignores it.
+//
+// Scale is per-line zoom for a GUI that mixes sizes in one grid (a heading
+// set larger in a Markdown editor): line i is drawn in the face's font
+// scaled by Scale[i], so it is Scale[i] cells tall and its columns Scale[i]
+// cells wide; lines past the slice, and a value that is not positive and
+// finite, are 1. The text still fills its rect, so taller lines leave less
+// room for the ones below (a GUI clips them); Auto sizes and a terminal
+// count every line as one cell and ignore Scale. Carets follow their
+// line's scale. ScaleFrom keeps a line's first columns (a gutter of line
+// numbers beside a scaled heading) at size 1: they are base cells centred
+// in the taller line, and its scaled columns start after them.
 type Text struct {
 	NodeBase
-	String  string
-	Caret   *Caret
-	Carets  []Caret
-	OffsetY float64
-	Face    Face
+	String    string
+	Caret     *Caret
+	Carets    []Caret
+	OffsetY   float64
+	Face      Face
+	Scale     []float64
+	ScaleFrom int
 }
 
 // shift is the fraction of a line a GUI draws t higher.

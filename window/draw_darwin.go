@@ -1295,14 +1295,23 @@ func (p *painter) paintCaret() {
 
 // cells draws terminal content as a monospace grid: runs of same-styled
 // cells as one shaped line each, wide cells on their own so the grid stays
-// aligned whatever the font's advance for them.
+// aligned whatever the font's advance for them. A line the grid scales
+// (CellsOp.Scale) is set in the font at that size, as tall and as wide as
+// its scale; a line left without room below a taller one is not drawn.
 func (p *painter) cells(op layout.CellsOp) {
 	defer p.cellsCaret(op)
 	g := p.gridOf(op.Face)
 	buf := uv.NewScreenBuffer(op.Cols, op.Lines)
 	uv.NewStyledString(op.Content).Draw(buf, buf.Bounds())
 	for y := range op.Lines {
-		top := op.Rect.Y + float64(y)*g.cell.Line
+		top, _ := op.Row(y, g.cell)
+		if top >= op.Rect.Y+op.Rect.H {
+			break
+		}
+		split := op.Cols // a run never crosses into the scaled columns
+		if op.ScaleAt(y) != 1 {
+			split = scaleStart(op, y, g.cell)
+		}
 		x := 0
 		for x < op.Cols {
 			c := buf.CellAt(x, y)
@@ -1310,9 +1319,11 @@ func (p *painter) cells(op layout.CellsOp) {
 				x++
 				continue
 			}
-			cx := op.Rect.X + float64(x)*g.cell.Column
-			if sh, ok := gridGlyph(c, cx, top, float64(max(c.Width, 1))*g.cell.Column, g.cell.Line); ok {
-				p.cellShape(sh, c.Style, cx, top, float64(max(c.Width, 1))*g.cell.Column, g.cell.Line)
+			at, s := op.Cell(x, y, g.cell)
+			row := p.scaledGrid(g, s)
+			cw := float64(max(c.Width, 1)) * at.W
+			if sh, ok := gridGlyph(c, at.X, at.Y, cw, at.H); ok {
+				p.cellShape(sh, c.Style, at.X, at.Y, cw, at.H)
 				x += max(c.Width, 1)
 				continue
 			}
@@ -1320,7 +1331,7 @@ func (p *painter) cells(op layout.CellsOp) {
 			var run strings.Builder
 			for x < op.Cols {
 				cc := buf.CellAt(x, y)
-				if cc == nil || !cc.Style.Equal(&style) || (cc.Width > 1 && x > start) {
+				if cc == nil || !cc.Style.Equal(&style) || (cc.Width > 1 && x > start) || x == split && x > start {
 					break
 				}
 				if _, ok := gridGlyph(cc, 0, 0, 1, 1); ok {
@@ -1336,8 +1347,24 @@ func (p *painter) cells(op layout.CellsOp) {
 					break
 				}
 			}
-			p.cellRun(run.String(), style, op.Rect.X+float64(start)*g.cell.Column, top, float64(x-start)*g.cell.Column, g)
+			p.cellRun(run.String(), style, at.X, at.Y, float64(x-start)*at.W, row)
 		}
+	}
+}
+
+// scaledGrid is g's line at zoom s: its font at s times the size (a face
+// without one of its own: the code size), and its cell grown to match.
+func (p *painter) scaledGrid(g grid, s float64) grid {
+	if s == 1 {
+		return g
+	}
+	size := g.font.size
+	if size <= 0 {
+		size = p.th.monoSize
+	}
+	return grid{
+		cell: layout.CellSize{Column: g.cell.Column * s, Line: g.cell.Line * s},
+		font: fontKey{role: g.font.role, bold: g.font.bold, italic: g.font.italic, mono: g.font.mono, size: size * s, leading: g.font.leading, family: g.font.family},
 	}
 }
 
@@ -1576,6 +1603,8 @@ func (p *painter) cellsCaret(op layout.CellsOp) {
 	}
 	p.clip = intersect(op.Rect, op.Clip)
 	g := p.gridOf(op.Face)
-	p.caret, p.caretAlpha = p.cellCaretRect(op.Rect.X+float64(c.X)*g.cell.Column, op.Rect.Y+float64(c.Y)*g.cell.Line, g.cell.Column, g.cell.Line, p.th.font(g.font))
+	at, s := op.Cell(c.X, c.Y, g.cell)
+	g = p.scaledGrid(g, s)
+	p.caret, p.caretAlpha = p.cellCaretRect(at.X, at.Y, at.W, at.H, p.th.font(g.font))
 	p.caretOK, p.caretClip, p.caretCell = true, p.clip, true
 }

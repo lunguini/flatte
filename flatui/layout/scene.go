@@ -248,6 +248,84 @@ type CellsOp struct {
 	// Face is the type the grid is set in (a Text's Face): its cells are
 	// that face's (Metrics.Cell).
 	Face Face
+	// Scale is the grid's per-line zoom (a Text's Scale; nil: every line
+	// one cell). Row and ScaleAt read it.
+	Scale *LineScale
+}
+
+// ScaleAt is line y's zoom (1 without a Scale).
+func (op CellsOp) ScaleAt(y int) float64 { return op.Scale.At(y) }
+
+// Row is line y's top in the grid and its height for cells of cell: each
+// line is as tall as its scale, one below another from the grid's top.
+func (op CellsOp) Row(y int, cell CellSize) (top, height float64) {
+	return op.Scale.row(y, op.Rect.Y, cell)
+}
+
+// Cell is cell (x, y)'s rect for cells of cell, and the zoom it is drawn
+// at: on a scaled line, a column from the scale's first (ScaleFrom) is the
+// line's scale wide and the line tall; one before it is a base cell
+// centred in the line.
+func (op CellsOp) Cell(x, y int, cell CellSize) (PointRect, float64) {
+	top, h := op.Row(y, cell)
+	s := op.ScaleAt(y)
+	from := op.Scale.first()
+	if s == 1 || x < from {
+		return PointRect{X: op.Rect.X + float64(x)*cell.Column, Y: top + (h-cell.Line)/2, W: cell.Column, H: cell.Line}, 1
+	}
+	col := cell.Column * s
+	return PointRect{X: op.Rect.X + float64(from)*cell.Column + float64(x-from)*col, Y: top, W: col, H: h}, s
+}
+
+// LineScale is a cell grid's per-line zoom, from a Text's Scale and
+// ScaleFrom: line y is At(y) cells tall and its columns from the first
+// scaled one At(y) cells wide, so a grid can mix sizes (a heading set
+// larger in a Markdown editor, beside line numbers at size 1). A pointer,
+// so CellsOp stays comparable; nil is every line at 1. Lines past the
+// slice, and a value that is not positive and finite, are 1.
+type LineScale struct {
+	lines []float64
+	from  int
+}
+
+// NewLineScale is lines as a grid's zoom, from column from on; none when
+// empty or all 1.
+func NewLineScale(lines []float64, from int) *LineScale {
+	for _, s := range lines {
+		if s != 1 {
+			return &LineScale{lines: lines, from: max(from, 0)}
+		}
+	}
+	return nil
+}
+
+// At is line y's zoom.
+func (s *LineScale) At(y int) float64 {
+	if s == nil || y < 0 || y >= len(s.lines) {
+		return 1
+	}
+	v := s.lines[y]
+	if !(v > 0) || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 1
+	}
+	return v
+}
+
+// first is the first scaled column.
+func (s *LineScale) first() int {
+	if s == nil {
+		return 0
+	}
+	return s.from
+}
+
+// row is line y's top in a grid at top y0 and its height for cells of cell.
+func (s *LineScale) row(y int, y0 float64, cell CellSize) (top, height float64) {
+	h := 0.0
+	for i := 0; i < y; i++ {
+		h += cell.Line * s.At(i)
+	}
+	return y0 + h, cell.Line * s.At(y)
 }
 
 // ImageOp draws an Image's Source in Rect (its content box) as Fit says.
@@ -628,10 +706,12 @@ func (p pointMetric) text(text string, style TextStyle, maxWidth float64) (float
 // scenePainter records a Scene's ops. Nodes wholly outside the visible
 // region produce none.
 type scenePainter struct {
-	m    pointMetric
-	ops  []Op
-	tips []tip
-	id   string // the node being painted's ID, for its BoxOp
+	m         pointMetric
+	ops       []Op
+	tips      []tip
+	id        string    // the node being painted's ID, for its BoxOp
+	scale     []float64 // the Text being painted's per-line zoom (its CellsOp's)
+	scaleFrom int       // and its first scaled column
 }
 
 // tooltip records n's tooltip over its visible area.
@@ -665,7 +745,7 @@ func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect)
 	if c.W <= 0 || c.H <= 0 {
 		return
 	}
-	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face})
+	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: NewLineScale(p.scale, p.scaleFrom)})
 }
 
 func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
@@ -756,7 +836,9 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 			r.Y -= t.shift() * cell.Line
 			r.H += cell.Line
 		}
+		p.scale, p.scaleFrom = t.Scale, t.ScaleFrom
 		p.cells(r, clip, t.Face, n.Render)
+		p.scale, p.scaleFrom = nil, 0
 		if isText && (t.Caret != nil || len(t.Carets) > 0) && len(p.ops) > before {
 			op := p.ops[len(p.ops)-1].(CellsOp)
 			grid := Rect{W: op.Cols, H: op.Lines}
@@ -766,7 +848,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 			p.ops[len(p.ops)-1] = op
 			for _, c := range t.Carets {
 				if x, y, ok := t.place(c, grid); ok {
-					at := PointRect{X: op.Rect.X + float64(x)*cell.Column, Y: op.Rect.Y + float64(y)*cell.Line, W: cell.Column, H: cell.Line}
+					at, _ := op.Cell(x, y, cell)
 					p.ops = append(p.ops, CaretOp{Cell: at, Clip: PointRect(intersectOf[float64](p.m, r, clip))})
 				}
 			}

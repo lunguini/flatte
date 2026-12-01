@@ -94,12 +94,12 @@ func canvasCSSFamily(family string) string {
 }
 
 func (t canvasTextLayout) monoFont() canvasFont {
-	return t.faceFont(layout.FaceCode, layout.TextStyle{Role: layout.TextBody})
+	return t.faceFont(layout.FaceCode, layout.TextStyle{Role: layout.TextBody}, 1)
 }
 
 // faceFont is a grid face's font in style's emphasis: code's, or the
-// terminal's family at its size.
-func (t canvasTextLayout) faceFont(f layout.Face, style layout.TextStyle) canvasFont {
+// terminal's family at its size, times scale (a line's zoom).
+func (t canvasTextLayout) faceFont(f layout.Face, style layout.TextStyle, scale float64) canvasFont {
 	family, size := t.theme.MonoFont, t.theme.monoSize()
 	if f == layout.FaceTerminal {
 		size = t.theme.terminalSize()
@@ -107,6 +107,7 @@ func (t canvasTextLayout) faceFont(f layout.Face, style layout.TextStyle) canvas
 			family = t.theme.TerminalFont
 		}
 	}
+	size *= scale
 	if family == "" {
 		family = "ui-monospace, SFMono-Regular, Menlo, monospace"
 	}
@@ -185,7 +186,7 @@ type canvasLine struct {
 // size, as code's).
 func (t canvasTextLayout) terminalCell() layout.CellSize {
 	size := t.theme.terminalSize()
-	column := t.width(t.faceFont(layout.FaceTerminal, layout.TextStyle{Role: layout.TextBody}), "0")
+	column := t.width(t.faceFont(layout.FaceTerminal, layout.TextStyle{Role: layout.TextBody}, 1), "0")
 	if column <= 0 {
 		column = size * 0.6
 	}

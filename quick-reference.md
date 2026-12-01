@@ -465,7 +465,7 @@ whole viewport.
 | `layout.Input{Value: ..., Caret: ..., Focused: ...}` | One-line field: shows a value and caret (usually from `TextField.Layout`); fills the width, one line tall. The focused Input places the cursor. `Multiline: true` makes it a text area (usually from `Textarea.Layout`): `Wrap` soft-wraps, `SelStart`/`SelEnd` select bytes (shown in `SelectionStyle`, reverse video when zero), `OffsetX`/`OffsetY` are the widget's scroll, and its Auto height grows. |
 | `layout.Rule{}` | A horizontal line: `─` in the terminal; in a window it paints a hairline through its one-line height. `Hairline: true` makes the window height 1pt (about a pixel) and still takes one terminal row. |
 | `layout.ScrollBar{Offset: ..., Visible: ..., Total: ..., Color: ...}` | Where a scrolled window is: `█` thumb on `░` track in the terminal (blank when everything fits), a thin native thumb in a window. One column wide, fills the height. |
-| `layout.Text{String: ...}` | Leaf carrying a pre-rendered (ANSI) string; auto-sizes to it. The escape hatch for anything the primitives don't cover. `Caret: &layout.Caret{X, Y}` puts a text caret at a content cell (code editors, terminal emulators): a blinking bar in a window, the hardware cursor in a terminal; the last visible caret in paint order wins. `Carets: []layout.Caret{...}` adds further carets for multi-cursor editing: a window draws each as the same blinking bar (`layout.CaretOp` in the scene); a terminal has one cursor and ignores them, so style those cells yourself. `OffsetY` (0–1) draws the text that fraction of a line higher in a window, clipped, with one more line of `String` showing below: smooth scrolling (terminals ignore it). `Face: layout.FaceTerminal` sets the grid in the theme's terminal type instead of code's (see [Grid faces](#grid-faces)). |
+| `layout.Text{String: ...}` | Leaf carrying a pre-rendered (ANSI) string; auto-sizes to it. The escape hatch for anything the primitives don't cover. `Caret: &layout.Caret{X, Y}` puts a text caret at a content cell (code editors, terminal emulators): a blinking bar in a window, the hardware cursor in a terminal; the last visible caret in paint order wins. `Carets: []layout.Caret{...}` adds further carets for multi-cursor editing: a window draws each as the same blinking bar (`layout.CaretOp` in the scene); a terminal has one cursor and ignores them, so style those cells yourself. `OffsetY` (0–1) draws the text that fraction of a line higher in a window, clipped, with one more line of `String` showing below: smooth scrolling (terminals ignore it). `Face: layout.FaceTerminal` sets the grid in the theme's terminal type instead of code's (see [Grid faces](#grid-faces)). `Scale: []float64{...}` zooms lines of the grid in a GUI, so one grid mixes sizes, `ScaleFrom` keeping a gutter at size 1 (see [Mixed line sizes](#mixed-line-sizes)). |
 | `layout.NewSpacer()` | Leaf that grows on both axes; `.WithBackground(c)` fills it. |
 | `layout.Scroll{OffsetY: n, Child: ...}` | Shows `Child`, laid out at its natural height, through a window starting at row `OffsetY`, plus `OffsetPoints` in a window (with `ScrollX: true`, its natural width too, from column `OffsetX`). See [Scrolling](#scrolling). |
 
@@ -674,6 +674,32 @@ dark appearance; a terminal draws its cells in true color from the dark
 palette only with `WithTheme` (without it, cells keep the terminal's own
 colors). `RenderContext.Theme` and `RenderContext.Palette` carry the theme
 to View for colors no role covers (a syntax or diff palette).
+
+#### Mixed line sizes
+
+`layout.Text.Scale` zooms lines of a cell grid in a GUI, so one grid can
+mix sizes — a Markdown editor setting headings larger than the text, in the
+same editable grid with the same caret:
+
+```go
+layout.Text{String: lines, Scale: scales, Caret: &layout.Caret{X: x, Y: y}}
+```
+
+Line `i` is drawn in the face's font at `Scale[i]` times the size, and is
+that many cells tall with columns that wide; lines past the slice, and a
+value that is not positive and finite, are 1. Carets (`Caret`, `Carets`)
+follow their line's scale: a caret two columns into a line at 1.5 sits
+three base columns in. The grid still fills its node's rect, so a taller
+line leaves less room below it — a GUI stops at the rect, and an app that
+pages or keeps the caret in view by line counts counts a scaled line as its
+scale. `ScaleFrom: n` keeps each line's first `n` columns (a gutter of
+line numbers) at size 1, centred in a taller line; its scaled columns start
+after them. Auto sizes and terminals ignore `Scale` (every line one cell); a
+terminal shows the difference another way, such as bold. In the scene the
+zoom is `CellsOp.Scale` (a `*layout.LineScale`): `CellsOp.Cell(x, y, cell)`
+gives a cell's rect and zoom and `CellsOp.Row(y, cell)` a line's top and
+height, so a custom points backend draws scaled lines as the window and the
+canvas do, and an app maps a click in points to a cell the same way.
 `flatest.Options.Theme` gives a test driver the same theme.
 
 `Palette.Syntax` colors keywords, control flow, types, type parameters,
