@@ -25,8 +25,10 @@ type Tab struct {
 
 // Tabs is a tab strip at the bar height on the chrome surface: the active
 // tab sits on the content surface (or Surface, the panel's below) in strong text under an accent edge
-// (Box.Edge, in a window), the others in secondary text, with a hairline
-// between tabs (TabGap) so each reads as its own.
+// (Box.Edge, in a window), the others in secondary text and set back by
+// the Inactive wash (Box.Wash: layout.FillInactive), so the shown tab is
+// told by its surface as well as its edge, with a hairline between tabs
+// (TabGap) so each reads as its own.
 // In a window the strip and each tab round their top corners (Box.Flat),
 // standing on the panel below. Each tab's node ID is Tab.ID.
 //
@@ -294,8 +296,11 @@ func fitGrowMinimum(n layout.Node) (layout.Size, bool) {
 
 func (t Tabs) tab(tab Tab, active bool) layout.Node {
 	style := layout.TextStyle{Color: layout.ColorSecondary}
-	box := layout.Box{Fill: t.Ground, Interactive: !active, Round: true, Flat: layout.SideBottom}
+	// A background tab is set back by the Inactive wash, over its Ground or
+	// the strip, so the shown tab alone keeps its surface.
+	box := layout.Box{Fill: t.Ground, Wash: layout.FillInactive, Interactive: !active, Round: true, Flat: layout.SideBottom}
 	if active {
+		box.Wash = layout.FillNone
 		style = layout.TextStyle{Role: layout.TextStrong}
 		if t.Plain {
 			style = layout.TextStyle{Color: layout.ColorPrimary}

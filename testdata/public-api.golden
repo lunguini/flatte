@@ -1213,6 +1213,7 @@ flatui/layout package layout
   const FillDiffFold Fill = 22
   const FillField Fill = 2
   const FillGlass Fill = 24
+  const FillInactive Fill = 27
   const FillInfoTint Fill = 12
   const FillMatch Fill = 17
   const FillNone Fill = 0
@@ -1506,7 +1507,8 @@ flatui/layout package layout
   field Box.EdgeFill Fill [order=15]
   field Box.Flat Side [order=16]
   field Box.Tight bool [order=17]
-  struct Box fields=18 comparable=true
+  field Box.Wash Fill [order=18]
+  struct Box fields=19 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
@@ -1948,7 +1950,8 @@ theme package theme
   field Palette.Syntax SyntaxColors [order=31]
   field Palette.Shadow color.NRGBA [order=32]
   field Palette.ANSI [16] color.NRGBA [order=33]
-  struct Palette fields=34 comparable=true
+  field Palette.Inactive color.NRGBA [order=34]
+  struct Palette fields=35 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]

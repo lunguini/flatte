@@ -73,6 +73,10 @@ const (
 	// header on it stand out from the window ground: it darkens what is
 	// under it, a translucent window's blur too, by ShadeLight or ShadeDark.
 	FillShade
+	// FillInactive is a wash that sets back what is not current, over any
+	// surface: a tab strip's background tabs, so the shown tab alone keeps
+	// its surface (gray on a light palette, a lighter gray on a dark one).
+	FillInactive
 )
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
@@ -111,6 +115,8 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.SelectionInactive, true
 	case FillPressed:
 		return p.Pressed, true
+	case FillInactive:
+		return p.Inactive, true
 	case FillInfoTint:
 		return p.InfoTint, true
 	case FillSuccessTint:
@@ -245,14 +251,21 @@ func cellBox(b Box) Box {
 	if f == FillNone && b.Selected {
 		f = FillSelection
 	}
-	if c, ok := FillColor(p, f); ok {
-		if c.A < 0xff {
-			under := p.Content
-			if f == FillShade { // it lies on the window's ground
-				under = p.Chrome
-			}
-			c = theme.Over(c, under)
+	c, ok := FillColor(p, f)
+	if ok && c.A < 0xff {
+		under := p.Content
+		if f == FillShade { // it lies on the window's ground
+			under = p.Chrome
 		}
+		c = theme.Over(c, under)
+	}
+	if w, washed := FillColor(p, b.Wash); washed {
+		if !ok {
+			c, ok = p.Content, true
+		}
+		c = theme.Over(w, c)
+	}
+	if ok {
 		b.Background = c
 	}
 	return b

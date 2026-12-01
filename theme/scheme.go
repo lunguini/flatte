@@ -77,7 +77,7 @@ func (c SchemeColors) derive(dark bool) Palette {
 		Canvas: c.Canvas, Chrome: c.Chrome, Content: c.Content, Field: c.Field, Raised: c.Raised,
 		Text: c.Text, TextSecondary: c.TextSecondary, TextMuted: c.TextMuted,
 		TextDisabled: Mix(c.Text, content, 0.62),
-		Hover:        wash(c.Text, 0x0d), Pressed: wash(c.Text, 0x1a),
+		Hover:        wash(c.Text, 0x0d), Pressed: wash(c.Text, 0x1a), Inactive: wash(c.Text, 0x1e),
 		SelectionInactive: Mix(content, c.Text, 0.12),
 		Match:             tint(shift(c.Warning, 0.25), 0.55, 0.3),
 		CurrentLine:       Mix(content, c.Text, 0.035),

@@ -36,7 +36,7 @@ type Theme struct {
 }
 
 // Palette is one appearance's colors. Surfaces hold content; Text* read on
-// every surface unless noted; washes (Hover, Pressed) are translucent and
+// every surface unless noted; washes (Hover, Pressed, Inactive) are translucent and
 // go over whatever surface is below.
 type Palette struct {
 	// Canvas is the window ground behind the panes; it holds no text.
@@ -88,6 +88,11 @@ type Palette struct {
 	// ANSI is the 16-color palette embedded terminals draw program output
 	// in (0–7 normal, 8–15 bright).
 	ANSI [16]color.NRGBA
+
+	// Inactive is a translucent wash that sets back what is not current,
+	// over any surface: a tab strip's background tabs. (Last, so the
+	// fields before it keep their order.)
+	Inactive color.NRGBA
 }
 
 // DiffColors are a diff's line and word backgrounds.
@@ -106,7 +111,7 @@ type SyntaxColors struct {
 	Type          color.NRGBA // types and constructors
 	Func          color.NRGBA // function declarations
 	Control       color.NRGBA // control-flow keywords
-	Method        color.NRGBA // methods and calls
+	Method        color.NRGBA // calls (a method or function name where it is called)
 	Variable      color.NRGBA // local and global variables
 	Parameter     color.NRGBA // function parameters
 	Property      color.NRGBA // fields and properties
@@ -221,7 +226,7 @@ type paletteTable struct {
 	Canvas, Chrome, Content, Field, Raised                                         paletteColorPair
 	Text, TextSecondary, TextMuted, TextDisabled, OnAccent                         paletteColorPair
 	Accent, AccentHover, Focus                                                     paletteColorPair
-	Hover, Pressed                                                                 paletteColorPair
+	Hover, Pressed, Inactive                                                       paletteColorPair
 	SelectionActive, SelectionInactive, TextSelection                              paletteColorPair
 	Match, CurrentLine                                                             paletteColorPair
 	Divider, ControlBorder                                                         paletteColorPair
@@ -246,6 +251,7 @@ var defaultPalette = paletteTable{
 	Text: paletteHexPair("#1f1d1a", "#ece9e3"), TextSecondary: paletteHexPair("#57534c", "#b1aba1"), TextMuted: paletteHexPair("#6b665e", "#999288"), TextDisabled: paletteHexPair("#aaa49b", "#645f57"), OnAccent: paletteHexPair("#ffffff", "#0b1220"),
 	Accent: paletteHexPair("#245adb", "#58a6ff"), AccentHover: paletteHexPair("#1a52b5", "#8bb5ff"), Focus: paletteHexPair("#1f5fd1", "#8bb5ff"),
 	Hover: paletteColorPair{light: color.NRGBA{40, 32, 24, 13}, dark: color.NRGBA{255, 246, 232, 15}}, Pressed: paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{255, 246, 232, 26}},
+	Inactive:        paletteColorPair{light: color.NRGBA{40, 32, 24, 30}, dark: color.NRGBA{255, 246, 232, 28}},
 	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), SelectionInactive: paletteHexPair("#dcd8d0", "#34312c"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
 	Match: paletteHexPair("#f8e39b", "#5a4812"), CurrentLine: paletteHexPair("#f7f4ee", "#292723"),
 	Divider: paletteHexPair("#e3dfd8", "#322f2a"), ControlBorder: paletteHexPair("#8a8378", "#7a7469"),
@@ -285,7 +291,7 @@ func (t paletteTable) build(dark bool) Palette {
 		Canvas: t.Canvas.forAppearance(dark), Chrome: t.Chrome.forAppearance(dark), Content: t.Content.forAppearance(dark), Field: t.Field.forAppearance(dark), Raised: t.Raised.forAppearance(dark),
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
-		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark),
+		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark),
 		SelectionActive: t.SelectionActive.forAppearance(dark), SelectionInactive: t.SelectionInactive.forAppearance(dark), TextSelection: t.TextSelection.forAppearance(dark),
 		Match: t.Match.forAppearance(dark), CurrentLine: t.CurrentLine.forAppearance(dark),
 		Divider: t.Divider.forAppearance(dark), ControlBorder: t.ControlBorder.forAppearance(dark),

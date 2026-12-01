@@ -1153,3 +1153,20 @@ func TestOutlineIconHasItsOwnGlyph(t *testing.T) {
 		}
 	}
 }
+
+// Background tabs are set back by the Inactive wash, on a Ground or not;
+// the shown tab keeps its surface.
+func TestBackgroundTabsAreWashed(t *testing.T) {
+	for _, ground := range []layout.Fill{layout.FillNone, layout.FillShade} {
+		row := Tabs{ID: "s", Active: 1, Ground: ground, Tabs: []Tab{{ID: "a", Label: "a"}, {ID: "b", Label: "b"}}}.Layout().(layout.Row)
+		var boxes []layout.Box
+		for _, c := range row.Children {
+			if r, ok := c.(layout.Row); ok {
+				boxes = append(boxes, r.Box)
+			}
+		}
+		if len(boxes) != 2 || boxes[0].Wash != layout.FillInactive || boxes[1].Wash != layout.FillNone || boxes[0].Fill != ground {
+			t.Errorf("ground %v: boxes %+v", ground, boxes)
+		}
+	}
+}

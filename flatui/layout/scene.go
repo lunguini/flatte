@@ -738,6 +738,9 @@ func (p *scenePainter) box(r, clip rect[float64], b Box) {
 	if b.hasBorder() || b.hasBackground() || b.Fill != FillNone || b.Selected || b.Hover != nil || b.Interactive || b.Backdrop != nil || b.Resize != ResizeNone || b.ReportLeave || b.Edge != SideNone {
 		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: b, ID: p.id})
 	}
+	if b.Wash != FillNone { // a second box of the same shape, drawn over the first
+		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: Box{Fill: b.Wash, Round: b.Round, Flat: b.Flat, Tight: b.Tight}, ID: p.id})
+	}
 }
 
 func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect) string) {

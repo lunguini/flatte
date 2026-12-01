@@ -596,6 +596,17 @@ wash on a dark one (`GlassDark`). `FillBorder` is the control border, a
 neutral mark that does not read as focus. `FillShade` is a wash of black for
 a pane's body (5% on a light palette, `ShadeLight`; 50% on a dark one,
 `ShadeDark`), so the pane and its header stand out from the window ground.
+`FillInactive` (the palette's `Inactive`) is a wash that sets back what is
+not current, over any surface: gray on a light palette, a lighter gray on a
+dark one. Lay a wash over a box's own fill with `Box.Wash`: a second box of
+the same shape in a window, composed into the cell background in a
+terminal.
+
+**Rule: background tabs are set back.** In every tab strip the shown tab
+keeps its surface and the others carry `Box.Wash: FillInactive`, so which
+tab is shown reads from the background as well as the accent edge and the
+text weight. `kit.Tabs` does this for you, on a `Ground` or not; a strip
+built by hand follows it too.
 
 ### Themes
 
@@ -1316,7 +1327,8 @@ band of the theme's accent along one side in a window — an active tab's
 top, a current row's marker; `Box.EdgeFill` draws it in another role
 instead (`FillBorder` for the active tab of a pane without focus;
 `kit.Tabs.Unfocused` does this). `kit.Tabs.Ground` gives each tab its own
-fill on an unfilled strip, a plain gap between them (`Tabs.Gap`); `Tabs.Plain` leaves the active tab's
+fill on an unfilled strip, a plain gap between them (`Tabs.Gap`); the
+background tabs get the `FillInactive` wash over it; `Tabs.Plain` leaves the active tab's
 name unbolded. `kit.ListRow.Plain` does so for a selected row, `Strong` makes any row bold.
 `kit.PaneHeader.Bare` leaves a header on its pane's own surface,
 and `Box.Tight` gives a `Round` box the control radius tabs have. Terminals draw nothing for it, so mark the

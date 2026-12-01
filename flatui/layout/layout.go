@@ -432,6 +432,10 @@ type Box struct {
 	// Flat one has, instead of the larger a plain box takes: a pane among
 	// tabs. Terminals draw every box square.
 	Tight bool
+	// Wash is a translucent color role laid over the box's Fill (and its
+	// Edge), in the same shape: FillInactive sets back a background tab on
+	// whatever ground it has. A terminal composes it into the background.
+	Wash Fill
 }
 
 // Side is one side of a box (Box.Edge).
