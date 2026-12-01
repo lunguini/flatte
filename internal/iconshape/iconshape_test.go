@@ -65,10 +65,10 @@ func TestArcEndsAtItsAngles(t *testing.T) {
 }
 
 func TestSharedShapesAreTheFileTypesThenTheOutline(t *testing.T) {
-	if len(Shared) != len(FileTypes)+1 {
+	if len(Shared) != len(FileTypes)+2 {
 		t.Fatalf("%d shared shapes for %d file types", len(Shared), len(FileTypes))
 	}
-	o := Shared[len(Shared)-1]
+	o := Shared[len(FileTypes)]
 	if len(o.Circles) != 3 || len(o.Strokes) != 3 {
 		t.Fatalf("outline: %d bullets, %d lines; want three of each", len(o.Circles), len(o.Strokes))
 	}

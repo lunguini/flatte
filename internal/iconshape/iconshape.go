@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconOutline: the file-type marks, then the IDE
+// IconMarkdown through IconAsterisk: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -243,6 +243,17 @@ func outline() Shape {
 		c, st := row(r[0], r[1], r[2])
 		sh.Circles = append(sh.Circles, c)
 		sh.Strokes = append(sh.Strokes, st)
+	}
+	return sh
+}
+
+// asterisk is eight rays from the center (✻), four strokes through it.
+func asterisk() Shape {
+	var sh Shape
+	for i := range 4 {
+		a := float64(i) * math.Pi / 4
+		dx, dy := 0.42*math.Cos(a), 0.42*math.Sin(a)
+		sh.Strokes = append(sh.Strokes, line(Point{-dx, -dy}, Point{dx, dy}))
 	}
 	return sh
 }

@@ -1235,6 +1235,7 @@ flatui/layout package layout
   const IconArrowLeft IconName = 18
   const IconArrowRight IconName = 19
   const IconArrowUp IconName = 16
+  const IconAsterisk IconName = 63
   const IconBlank IconName = 6
   const IconBook IconName = 59
   const IconBraces IconName = 53

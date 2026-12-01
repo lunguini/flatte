@@ -103,6 +103,9 @@ const (
 	// IconOutline is a short indented list: a document's outline, or a
 	// file's definitions.
 	IconOutline
+	// IconAsterisk is an eight-pointed asterisk (✻): an assistant or agent,
+	// beside IconSparkle's four points.
+	IconAsterisk
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text
