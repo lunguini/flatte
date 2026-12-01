@@ -851,7 +851,7 @@ func (p *scenePainter) bands(t Text, r, clip rect[float64]) {
 		if b.To <= b.From || b.Fill == nil || b.To <= 0 || b.From >= lines {
 			continue
 		}
-		top, bottom := edge(b.From), edge(b.To)
+		top, bottom := edge(b.From)-max(b.Rise, 0), edge(b.To)
 		if b.To-1 >= 0 && b.To-1 < lines { // the last line's own height, not the room under it
 			t, h := ls.row(b.To-1, r.Y, cell)
 			bottom = t + h

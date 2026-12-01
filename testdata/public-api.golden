@@ -1497,7 +1497,8 @@ flatui/layout package layout
   field Band.Col int [order=2]
   field Band.Pad float64 [order=3]
   field Band.Fill color.Color [order=4]
-  struct Band fields=5 comparable=true
+  field Band.Rise float64 [order=5]
+  struct Band fields=6 comparable=true
   type BorderKind int
   type Box struct
   field Box.Border BorderKind [order=0]

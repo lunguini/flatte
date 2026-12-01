@@ -51,3 +51,21 @@ func TestTextBandsDrawUnderTheGrid(t *testing.T) {
 		t.Fatalf("Bands changed a terminal frame:\n%q\n%q", banded, plain)
 	}
 }
+
+// TestTextBandRisesIntoTheRoomAbove starts a band Rise points above its
+// first line, in the room under the line before it.
+func TestTextBandRisesIntoTheRoomAbove(t *testing.T) {
+	fill := color.NRGBA{R: 40, G: 40, B: 40, A: 255}
+	root := Text{String: "a\nb\nc", Below: map[int]Node{0: &Spacer{NodeBase: NodeBase{H: Points(6)}}}, Bands: []Band{{From: 1, To: 3, Fill: fill, Rise: 6}}}
+	scene := LayoutScene(root, 200, 100, Metrics{Column: 10, Line: 20})
+	for _, op := range scene.Ops {
+		if o, ok := op.(BoxOp); ok && o.Box.Background == fill {
+			// Line 1 starts at 20 + 6 (the room under line 0); the band 6 above.
+			if o.Rect.Y != 20 || o.Rect.Y+o.Rect.H != 66 {
+				t.Fatalf("band = %+v, want 20..66", o.Rect)
+			}
+			return
+		}
+	}
+	t.Fatal("no band drawn")
+}

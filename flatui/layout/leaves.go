@@ -75,12 +75,15 @@ type Text struct {
 // inset. From and To may lie past the grid's lines (a block scrolled part
 // way out of view): the box runs on out of the grid and is clipped to it.
 // Lines take their real heights (Scale); the room under the last line
-// (Below) is not part of it.
+// (Below) is not part of it. Rise reaches the box that many points above
+// its first line, into room left under the line before (Below), so text
+// at the top of the box has space above it as well.
 type Band struct {
 	From, To int
 	Col      int
 	Pad      float64
 	Fill     color.Color
+	Rise     float64
 }
 
 // shift is the fraction of a line a GUI draws t higher.
