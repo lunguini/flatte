@@ -54,8 +54,8 @@ func symbol(name layout.IconName, cx, cy, s float64) (cellShape, bool) {
 	arrow := []point{at(-0.4, 0), at(0.4, 0)}
 	head := []point{at(0.08, -0.32), at(0.4, 0), at(0.08, 0.32)}
 	turns := map[layout.IconName]int{layout.IconArrowDown: 1, layout.IconArrowLeft: 2, layout.IconArrowUp: 3}
-	if name >= layout.IconMarkdown && name <= layout.IconText {
-		return sharedShape(iconshape.FileTypes[name-layout.IconMarkdown], at, sw, s), true
+	if name >= layout.IconMarkdown && name <= layout.IconOutline {
+		return sharedShape(iconshape.Shared[name-layout.IconMarkdown], at, sw, s), true
 	}
 	switch name {
 	case layout.IconCheck:

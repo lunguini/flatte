@@ -38,6 +38,11 @@ var FileTypes = []Shape{
 	containers(), hammer(), certificate(), book(), git(), text(),
 }
 
+// Shared are the shapes both hosts draw, in the order of layout's
+// IconMarkdown through IconOutline: the file-type marks, then the IDE
+// shapes defined here.
+var Shared = append(append([]Shape(nil), FileTypes...), outline())
+
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
 func ring(c Point, r float64) Circle { return Circle{C: c, R: r} }
@@ -225,4 +230,19 @@ func text() Shape {
 		line(Point{-0.14, 0.08}, Point{0.14, 0.08}),
 		line(Point{-0.14, 0.26}, Point{0.04, 0.26}),
 	}}
+}
+
+// outline is a short indented list: a bullet and a line, then two more a
+// step in, as a document's outline or a file's definitions.
+func outline() Shape {
+	row := func(x, y, end float64) (Circle, Stroke) {
+		return dot(Point{x, y}, 0.07), line(Point{x + 0.17, y}, Point{end, y})
+	}
+	var sh Shape
+	for _, r := range [][3]float64{{-0.38, -0.3, 0.4}, {-0.18, 0, 0.4}, {-0.18, 0.3, 0.26}} {
+		c, st := row(r[0], r[1], r[2])
+		sh.Circles = append(sh.Circles, c)
+		sh.Strokes = append(sh.Strokes, st)
+	}
+	return sh
 }

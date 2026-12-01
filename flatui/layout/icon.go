@@ -100,6 +100,9 @@ const (
 	IconBook        // an open book: a README
 	IconGit         // a branch in a diamond: git's own files
 	IconText        // a page of lines
+	// IconOutline is a short indented list: a document's outline, or a
+	// file's definitions.
+	IconOutline
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

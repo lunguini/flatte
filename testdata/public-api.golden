@@ -1268,6 +1268,7 @@ flatui/layout package layout
   const IconMinus IconName = 10
   const IconNext IconName = 29
   const IconNone IconName = 0
+  const IconOutline IconName = 62
   const IconPanelBottom IconName = 41
   const IconPause IconName = 27
   const IconPlay IconName = 26

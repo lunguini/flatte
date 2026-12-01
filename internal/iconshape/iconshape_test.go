@@ -63,3 +63,22 @@ func TestArcEndsAtItsAngles(t *testing.T) {
 		t.Fatalf("arc ends %+v %+v, want (1,0) and (0,2)", a, b)
 	}
 }
+
+func TestSharedShapesAreTheFileTypesThenTheOutline(t *testing.T) {
+	if len(Shared) != len(FileTypes)+1 {
+		t.Fatalf("%d shared shapes for %d file types", len(Shared), len(FileTypes))
+	}
+	o := Shared[len(Shared)-1]
+	if len(o.Circles) != 3 || len(o.Strokes) != 3 {
+		t.Fatalf("outline: %d bullets, %d lines; want three of each", len(o.Circles), len(o.Strokes))
+	}
+	// The second and third rows sit a step in from the first.
+	if !(o.Circles[1].C.X > o.Circles[0].C.X && o.Circles[2].C.X == o.Circles[1].C.X) {
+		t.Fatalf("outline rows are not indented: %+v", o.Circles)
+	}
+	for _, c := range o.Circles {
+		if math.Abs(c.C.X)+c.R > 0.5 || math.Abs(c.C.Y)+c.R > 0.5 {
+			t.Fatalf("outline bullet %+v leaves the box", c)
+		}
+	}
+}

@@ -61,8 +61,8 @@ func vectorIconGeometry(name IconName) (iconGeometry, bool) {
 }
 
 func buildIconGeometry(name IconName) (iconGeometry, bool) {
-	if name >= IconMarkdown && name <= IconText {
-		return sharedIconGeometry(iconshape.FileTypes[name-IconMarkdown]), true
+	if name >= IconMarkdown && name <= IconOutline {
+		return sharedIconGeometry(iconshape.Shared[name-IconMarkdown]), true
 	}
 	at := func(a, b float64) iconPoint { return iconPoint{a, b} }
 	sw := iconStrokeWidth

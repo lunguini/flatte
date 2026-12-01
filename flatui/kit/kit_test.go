@@ -1144,3 +1144,12 @@ func TestTabsInsertAt(t *testing.T) {
 		}
 	}
 }
+
+func TestOutlineIconHasItsOwnGlyph(t *testing.T) {
+	g := glyph(layout.IconOutline)
+	for name := layout.IconNone; name < layout.IconOutline; name++ {
+		if glyph(name) == g {
+			t.Fatalf("IconOutline's glyph %q is icon %d's too", g, name)
+		}
+	}
+}
