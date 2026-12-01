@@ -104,3 +104,52 @@ func TestCellsOpScaleFromKeepsAGutter(t *testing.T) {
 		}
 	}
 }
+
+// Below puts a node under a line of the grid in a GUI: the line is followed
+// by room as tall as the node, laid out across the grid from ScaleFrom;
+// the lines after it move down, carets with them; it is clipped to the
+// Text; a terminal ignores it.
+func TestTextBelowLeavesRoomForANode(t *testing.T) {
+	m := Metrics{Column: 10, Line: 20}
+	pic := Col{NodeBase: NodeBase{ID: "pic", W: Grow(1), H: Points(30)}}
+	root := Text{String: "ab\ncd\nef", Below: map[int]Node{0: pic}, ScaleFrom: 2, Carets: []Caret{{X: 1, Y: 2}}}
+	scene := LayoutScene(Col{Children: []Node{root}}, 200, 200, m)
+	if got, want := scene.Rects["pic"], (PointRect{X: 20, Y: 20, W: 180, H: 30}); got != want {
+		t.Errorf("node below line 0 = %+v, want %+v", got, want)
+	}
+	var cells CellsOp
+	var carets []PointRect
+	for _, op := range scene.Ops {
+		switch o := op.(type) {
+		case CellsOp:
+			cells = o
+		case CaretOp:
+			carets = append(carets, o.Cell)
+		}
+	}
+	if top, h := cells.Row(1, CellSize{Column: 10, Line: 20}); top != 50 || h != 20 {
+		t.Errorf("line 1 at %v, %v; want 50, 20 (after the node)", top, h)
+	}
+	if len(carets) != 1 || carets[0] != (PointRect{X: 10, Y: 70, W: 10, H: 20}) {
+		t.Errorf("caret on line 2 = %v, want at y 70", carets)
+	}
+	// A scaled line's room starts under its taller row.
+	scaled := LayoutScene(Text{String: "ab\ncd", Scale: []float64{2}, Below: map[int]Node{0: pic}}, 200, 200, m)
+	if got := scaled.Rects["pic"]; got.Y != 40 || got.X != 0 {
+		t.Errorf("node below a scaled line = %+v, want at y 40", got)
+	}
+	// Clipped to the Text: a grid 40 points tall shows 20 of the node, and
+	// only that part is hit.
+	short := LayoutScene(Col{Children: []Node{Text{NodeBase: NodeBase{H: Points(40)}, String: "ab\ncd", Below: map[int]Node{0: pic}}}}, 200, 200, m)
+	if id, _ := short.HitTest(50, 35); id != "pic" {
+		t.Errorf("hit inside the visible node = %q", id)
+	}
+	if id, _ := short.HitTest(50, 45); id == "pic" {
+		t.Error("the node is hit past the Text's bottom")
+	}
+	// A terminal draws the grid as if there were nothing below.
+	plain := Compose(Text{String: "ab\ncd"}, 10, 3)
+	if got := Compose(Text{String: "ab\ncd", Below: map[int]Node{0: pic}}, 10, 3); got.Frame != plain.Frame || len(got.Rects) != len(plain.Rects) {
+		t.Errorf("Below changed a terminal frame: %q %v", got.Frame, got.Rects)
+	}
+}

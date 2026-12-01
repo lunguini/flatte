@@ -286,6 +286,7 @@ func (op CellsOp) Cell(x, y int, cell CellSize) (PointRect, float64) {
 type LineScale struct {
 	lines []float64
 	from  int
+	below []float64 // the room under each line, in points (Text.Below)
 }
 
 // NewLineScale is lines as a grid's zoom, from column from on; none when
@@ -323,9 +324,82 @@ func (s *LineScale) first() int {
 func (s *LineScale) row(y int, y0 float64, cell CellSize) (top, height float64) {
 	h := 0.0
 	for i := 0; i < y; i++ {
-		h += cell.Line * s.At(i)
+		h += cell.Line*s.At(i) + s.room(i)
 	}
 	return y0 + h, cell.Line * s.At(y)
+}
+
+// room is the room under line y, in points.
+func (s *LineScale) room(y int) float64 {
+	if s == nil || y < 0 || y >= len(s.below) {
+		return 0
+	}
+	return s.below[y]
+}
+
+// lineScaleOf is a grid's zoom and room under its lines; nil when every
+// line is one cell with nothing under it.
+func lineScaleOf(lines []float64, from int, below []float64) *LineScale {
+	ls := NewLineScale(lines, from)
+	if len(below) == 0 {
+		return ls
+	}
+	if ls == nil {
+		ls = &LineScale{lines: lines, from: max(from, 0)}
+	}
+	ls.below = below
+	return ls
+}
+
+// textBelow is the room under each line of t's grid (Text.Below), in
+// points, for nodes laid out width wide; nil without any.
+func textBelow(m pointMetric, t Text, width float64) []float64 {
+	if len(t.Below) == 0 {
+		return nil
+	}
+	var room []float64
+	for line, n := range t.Below {
+		if line < 0 || n == nil {
+			continue
+		}
+		_, h := measure[float64](m, n, width)
+		if h.Value <= 0 {
+			continue
+		}
+		for len(room) <= line {
+			room = append(room, 0)
+		}
+		room[line] = h.Value
+	}
+	return room
+}
+
+// textBelowRects lays t's Below nodes out under their lines of the grid
+// drawn in r (the text's grid rect, after any OffsetY shift).
+func textBelowRects(m pointMetric, t Text, r rect[float64]) map[int]rect[float64] {
+	cell := m.Cell(t.Face)
+	x := cell.Column * float64(max(t.ScaleFrom, 0))
+	width := max(r.W-x, 0)
+	ls := lineScaleOf(t.Scale, t.ScaleFrom, textBelow(m, t, width))
+	out := map[int]rect[float64]{}
+	for line := range t.Below {
+		if room := ls.room(line); room > 0 {
+			top, h := ls.row(line, r.Y, cell)
+			out[line] = rect[float64]{X: r.X + x, Y: top + h, W: width, H: room}
+		}
+	}
+	return out
+}
+
+// textGridRect is where t's grid is drawn for its node rect r: a fraction
+// of a line higher when it is shifted (OffsetY), with a line more below.
+func textGridRect(m pointMetric, t Text, r rect[float64]) rect[float64] {
+	if t.shift() > 0 {
+		cell := m.Cell(t.Face)
+		r.Y -= t.shift() * cell.Line
+		r.H += cell.Line
+	}
+	return r
 }
 
 // ImageOp draws an Image's Source in Rect (its content box) as Fit says.
@@ -712,6 +786,7 @@ type scenePainter struct {
 	id        string    // the node being painted's ID, for its BoxOp
 	scale     []float64 // the Text being painted's per-line zoom (its CellsOp's)
 	scaleFrom int       // and its first scaled column
+	below     []float64 // and the room under its lines (Text.Below)
 }
 
 // tooltip records n's tooltip over its visible area.
@@ -748,7 +823,7 @@ func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect)
 	if c.W <= 0 || c.H <= 0 {
 		return
 	}
-	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: NewLineScale(p.scale, p.scaleFrom)})
+	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: lineScaleOf(p.scale, p.scaleFrom, p.below)})
 }
 
 func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
@@ -836,12 +911,14 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 			// A fraction of a line higher, with a line more below, clipped
 			// to the node.
 			clip = intersectOf[float64](p.m, r, clip)
-			r.Y -= t.shift() * cell.Line
-			r.H += cell.Line
+			r = textGridRect(p.m, t, r)
 		}
 		p.scale, p.scaleFrom = t.Scale, t.ScaleFrom
+		if isText {
+			p.below = textBelow(p.m, t, max(r.W-cell.Column*float64(max(t.ScaleFrom, 0)), 0))
+		}
 		p.cells(r, clip, t.Face, n.Render)
-		p.scale, p.scaleFrom = nil, 0
+		p.scale, p.scaleFrom, p.below = nil, 0, nil
 		if isText && (t.Caret != nil || len(t.Carets) > 0) && len(p.ops) > before {
 			op := p.ops[len(p.ops)-1].(CellsOp)
 			grid := Rect{W: op.Cols, H: op.Lines}

@@ -1682,7 +1682,8 @@ flatui/layout package layout
   type LineScale struct
   field LineScale.<unexported> []float64 [order=0]
   field LineScale.<unexported> int [order=1]
-  struct LineScale fields=2 comparable=false
+  field LineScale.<unexported> []float64 [order=2]
+  struct LineScale fields=3 comparable=false
   type Meter struct
   field Meter.NodeBase NodeBase [order=0]
   field Meter.Value float64 [order=1]
@@ -1837,7 +1838,8 @@ flatui/layout package layout
   field Text.Face Face [order=5]
   field Text.Scale []float64 [order=6]
   field Text.ScaleFrom int [order=7]
-  struct Text fields=8 comparable=false
+  field Text.Below map[int] Node [order=8]
+  struct Text fields=9 comparable=false
   type TextColor int
   type TextOp struct
   field TextOp.Rect PointRect [order=0]

@@ -45,6 +45,13 @@ import (
 // line's scale. ScaleFrom keeps a line's first columns (a gutter of line
 // numbers beside a scaled heading) at size 1: they are base cells centred
 // in the taller line, and its scaled columns start after them.
+//
+// Below puts a node under line i of the grid in a GUI (a picture under the
+// line that names it in a Markdown editor): the line is followed by room as
+// tall as the node measures across the grid's width from ScaleFrom, the
+// node is laid out there (its IDs recorded and hit like any node's), the
+// lines after it move down, and it is clipped to the Text. Terminals, Auto
+// sizes and line counts ignore it, as they do Scale.
 type Text struct {
 	NodeBase
 	String    string
@@ -54,6 +61,7 @@ type Text struct {
 	Face      Face
 	Scale     []float64
 	ScaleFrom int
+	Below     map[int]Node
 }
 
 // shift is the fraction of a line a GUI draws t higher.

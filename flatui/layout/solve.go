@@ -2,7 +2,9 @@ package layout
 
 import (
 	"image/color"
+	"maps"
 	"math"
+	"slices"
 )
 
 // The solver is generic over its length unit so the terminal (int cells) and
@@ -833,6 +835,27 @@ func (s *solver[T]) walkOverlay(o Node, w, h T) {
 	}
 }
 
+// walkBelow lays a Text's Below nodes out under their lines, clipped to
+// the Text, in a GUI (points); a terminal's grid has no room for them.
+func (s *solver[T]) walkBelow(n Node, r rect[T]) {
+	t, ok := n.(Text)
+	if !ok || len(t.Below) == 0 {
+		return
+	}
+	pm, ok := any(s.m).(pointMetric)
+	if !ok {
+		return
+	}
+	pr := any(r).(rect[float64])
+	clip := s.clip
+	s.clip = intersectOf(s.m, r, clip)
+	rects := textBelowRects(pm, t, textGridRect(pm, t, pr))
+	for _, line := range slices.Sorted(maps.Keys(rects)) { // in line order, as painted
+		s.walk(t.Below[line], any(rects[line]).(rect[T]))
+	}
+	s.clip = clip
+}
+
 func (s *solver[T]) flushGrips() {
 	s.hits = append(s.hits, s.grips...)
 	s.grips = s.grips[:0]
@@ -904,6 +927,7 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 		if s.paint != nil {
 			s.hits = append(s.hits, s.paint.leaf(n, r, s.clip)...)
 		}
+		s.walkBelow(n, r)
 		return
 	}
 	if s.paint != nil {
