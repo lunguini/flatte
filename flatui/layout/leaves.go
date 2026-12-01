@@ -52,6 +52,10 @@ import (
 // node is laid out there (its IDs recorded and hit like any node's), the
 // lines after it move down, and it is clipped to the Text. Terminals, Auto
 // sizes and line counts ignore it, as they do Scale.
+//
+// Bands are rounded boxes a GUI draws behind ranges of the grid's lines
+// (a code block in a Markdown editor), under the cells: see Band.
+// Terminals ignore them; style those cells yourself.
 type Text struct {
 	NodeBase
 	String    string
@@ -62,6 +66,21 @@ type Text struct {
 	Scale     []float64
 	ScaleFrom int
 	Below     map[int]Node
+	Bands     []Band
+}
+
+// Band is a rounded box behind lines [From, To) of a Text's grid in a
+// GUI, filled with Fill: from column Col (past a gutter) to the grid's
+// right edge, reaching Pad points further left so the text inside is
+// inset. From and To may lie past the grid's lines (a block scrolled part
+// way out of view): the box runs on out of the grid and is clipped to it.
+// Lines take their real heights (Scale); the room under the last line
+// (Below) is not part of it.
+type Band struct {
+	From, To int
+	Col      int
+	Pad      float64
+	Fill     color.Color
 }
 
 // shift is the fraction of a line a GUI draws t higher.

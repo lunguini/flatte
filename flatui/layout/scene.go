@@ -826,6 +826,45 @@ func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect)
 	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: lineScaleOf(p.scale, p.scaleFrom, p.below)})
 }
 
+// bands draws t's Bands behind its grid, drawn in r: each line range at
+// the lines' real heights, clipped to the grid.
+func (p *scenePainter) bands(t Text, r, clip rect[float64]) {
+	if len(t.Bands) == 0 {
+		return
+	}
+	cell := p.m.Cell(t.Face)
+	lines := cell.Cells(PointRect(r)).H
+	ls := lineScaleOf(p.scale, p.scaleFrom, p.below)
+	edge := func(y int) float64 { // line y's top; past the grid, whole lines on
+		switch {
+		case y <= 0:
+			return r.Y + float64(y)*cell.Line
+		case y >= lines:
+			top, h := ls.row(lines-1, r.Y, cell)
+			return top + h + ls.room(lines-1) + float64(y-lines)*cell.Line
+		}
+		top, _ := ls.row(y, r.Y, cell)
+		return top
+	}
+	in := intersectOf[float64](p.m, r, clip)
+	for _, b := range t.Bands {
+		if b.To <= b.From || b.Fill == nil || b.To <= 0 || b.From >= lines {
+			continue
+		}
+		top, bottom := edge(b.From), edge(b.To)
+		if b.To-1 >= 0 && b.To-1 < lines { // the last line's own height, not the room under it
+			t, h := ls.row(b.To-1, r.Y, cell)
+			bottom = t + h
+		}
+		x := r.X + float64(max(b.Col, 0))*cell.Column - max(b.Pad, 0)
+		box := rect[float64]{X: x, Y: top, W: r.X + r.W - x, H: bottom - top}
+		if box.W <= 0 || box.H <= 0 || !p.visible(box, in) {
+			continue
+		}
+		p.ops = append(p.ops, BoxOp{Rect: PointRect(box), Clip: PointRect(in), Box: Box{Background: b.Fill, Round: true}, ID: p.id})
+	}
+}
+
 func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	if !p.visible(r, clip) {
 		return nil
@@ -916,6 +955,9 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 		p.scale, p.scaleFrom = t.Scale, t.ScaleFrom
 		if isText {
 			p.below = textBelow(p.m, t, max(r.W-cell.Column*float64(max(t.ScaleFrom, 0)), 0))
+		}
+		if isText {
+			p.bands(t, r, clip)
 		}
 		p.cells(r, clip, t.Face, n.Render)
 		p.scale, p.scaleFrom, p.below = nil, 0, nil

@@ -1487,6 +1487,13 @@ flatui/layout package layout
   field Backdrop.Blur float64 [order=1]
   field Backdrop.Opacity float64 [order=2]
   struct Backdrop fields=3 comparable=true
+  type Band struct
+  field Band.From int [order=0]
+  field Band.To int [order=1]
+  field Band.Col int [order=2]
+  field Band.Pad float64 [order=3]
+  field Band.Fill color.Color [order=4]
+  struct Band fields=5 comparable=true
   type BorderKind int
   type Box struct
   field Box.Border BorderKind [order=0]
@@ -1839,7 +1846,8 @@ flatui/layout package layout
   field Text.Scale []float64 [order=6]
   field Text.ScaleFrom int [order=7]
   field Text.Below map[int] Node [order=8]
-  struct Text fields=9 comparable=false
+  field Text.Bands []Band [order=9]
+  struct Text fields=10 comparable=false
   type TextColor int
   type TextOp struct
   field TextOp.Rect PointRect [order=0]
