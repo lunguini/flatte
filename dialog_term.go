@@ -28,8 +28,10 @@ type termDialog struct {
 	d    Dialog
 	done func(DialogResult)
 
-	// An alert: the focused button.
-	focus int
+	// An alert: the focused button (its Check box after the buttons) and
+	// whether the box is ticked.
+	focus   int
+	checked bool
 
 	// A file prompt: the typed path, the listing for it, the highlighted
 	// entry (-1: none), and the first listed row shown.
@@ -104,15 +106,21 @@ func (t *termDialogs) route(ev Event) (Event, bool) {
 func (t *termDialogs) routeAlert(ev Event) {
 	td := t.cur
 	buttons := td.d.Alert.buttons()
+	stops := len(buttons)
+	if td.d.Alert.Check != "" {
+		stops++ // the box, after the buttons
+	}
 	switch e := ev.(type) {
 	case KeyEvent:
 		switch {
 		case e.Key == KeyLeft || e.Key == KeyTab && e.Mod.Contains(ModShift):
-			td.focus = (td.focus + len(buttons) - 1) % len(buttons)
+			td.focus = (td.focus + stops - 1) % stops
 		case e.Key == KeyRight || e.Key == KeyTab:
-			td.focus = (td.focus + 1) % len(buttons)
+			td.focus = (td.focus + 1) % stops
+		case td.focus == len(buttons) && (e.Key == KeyEnter || e.Key == KeyCharacter && e.Rune == ' ' && e.Mod == 0):
+			td.checked = !td.checked
 		case e.Key == KeyEnter || e.Key == KeyCharacter && e.Rune == ' ' && e.Mod == 0:
-			t.finish(DialogResult{Button: td.focus})
+			t.finish(DialogResult{Button: td.focus, Checked: td.checked})
 		case e.Key == KeyEscape || e.Key == KeyCtrlC:
 			cancel := slices.IndexFunc(buttons, func(b string) bool { return strings.EqualFold(b, "Cancel") })
 			t.finish(DialogResult{Button: cancel})
@@ -122,9 +130,12 @@ func (t *termDialogs) routeAlert(ev Event) {
 			return
 		}
 		id, _ := td.comp.HitTest(e.X-td.x, e.Y-td.y)
+		if id == "dialog:check" {
+			td.checked = !td.checked
+		}
 		if n, ok := strings.CutPrefix(id, "dialog:button:"); ok {
 			if i, err := strconv.Atoi(n); err == nil {
-				t.finish(DialogResult{Button: i})
+				t.finish(DialogResult{Button: i, Checked: td.checked})
 			}
 		}
 	}
@@ -400,11 +411,16 @@ func (td *termDialog) alertNode(width int) (layout.Node, int, int) {
 	if a.Message != "" {
 		children = append(children, layout.Label{}, layout.Label{Text: a.Message, Wrap: true})
 	}
+	h := msg + 5
+	if a.Check != "" {
+		children = append(children, layout.Label{}, layout.Toggle{NodeBase: layout.NodeBase{ID: "dialog:check"}, Label: a.Check, Checked: td.checked, Focused: td.focus == len(buttons)})
+		h += 2
+	}
 	children = append(children, layout.Label{}, row)
 	return layout.Col{
 		NodeBase: layout.NodeBase{Box: layout.Box{Border: layout.BorderRounded}, PadLeft: 1, PadRight: 1},
 		Children: children,
-	}, w, msg + 5
+	}, w, h
 }
 
 func (td *termDialog) fileNode(width, height int) (layout.Node, int, int) {

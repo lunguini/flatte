@@ -66,6 +66,7 @@ flatte package flatte
   const WindowCloseRequest WindowEventKind = 1
   const WindowFocused WindowEventKind = 0
   func Alert[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, err error))
+  func AlertChecked[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, checked bool, err error))
   func ApplyUpdate[S any](s*S, tracer Tracer, update StateUpdate[S])
   func Cancel[S any](fx Effects[S], name string)
   func ComposeFrame(frame Frame, width int, height int)(Frame, layout.Composition)
@@ -141,7 +142,8 @@ flatte package flatte
   field AlertDialog.Title string [order=0]
   field AlertDialog.Message string [order=1]
   field AlertDialog.Buttons []string [order=2]
-  struct AlertDialog fields=3 comparable=false
+  field AlertDialog.Check string [order=3]
+  struct AlertDialog fields=4 comparable=false
   type App[S any] struct
   field App.State *S [order=0]
   field App.Init func(*S, Effects[S]) [order=1]
@@ -210,8 +212,9 @@ flatte package flatte
   type DialogResult struct
   field DialogResult.Paths []string [order=0]
   field DialogResult.Button int [order=1]
-  field DialogResult.Err error [order=2]
-  struct DialogResult fields=3 comparable=false
+  field DialogResult.Checked bool [order=2]
+  field DialogResult.Err error [order=3]
+  struct DialogResult fields=4 comparable=false
   type DropEvent struct
   field DropEvent.X int [order=0]
   field DropEvent.Y int [order=1]

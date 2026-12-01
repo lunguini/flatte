@@ -1038,11 +1038,14 @@ case cmdOpen:
 `SaveFile(fx, name, SaveDialog{Name: "untitled.txt"}, fold(s, path, err))`
 answers "" when cancelled. `Alert(fx, name, AlertDialog{Title, Message,
 Buttons}, fold(s, button))` answers the button index (the first is the
-default; Esc picks a button labelled "Cancel"; -1 when dismissed). A window
+default; Esc picks a button labelled "Cancel"; -1 when dismissed).
+`AlertDialog{Check: "Don't ask again"}` adds a checkbox under the message
+(a window's is the system's suppression checkbox); `AlertChecked(fx, name,
+d, fold(s, button, checked, err))` also answers whether it was ticked. A window
 shows the system panels and alerts; a terminal draws them over the frame (a
 path prompt with a directory listing and Tab completion; an alert with
 buttons). In tests, `flatest.Driver.Dialog()` shows what the app asked for
-and `d.Answer(flatte.DialogResult{Paths: ...})` / `{Button: i}` answers it.
+and `d.Answer(flatte.DialogResult{Paths: ...})` / `{Button: i, Checked: true}` answers it.
 
 A window delivers files or text dropped on it as `DropEvent{Paths, Text}`,
 located (`X`, `Y`, `Target`, `TargetRect`) like a mouse event. A terminal

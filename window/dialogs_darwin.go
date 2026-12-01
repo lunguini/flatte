@@ -11,6 +11,7 @@ import (
 const (
 	nsModalResponseOK     = 1
 	nsAlertFirstButtonRet = 1000
+	nsControlStateOn      = 1
 	nsDragOperationCopy   = 1
 	nsPasteboardTypeURL   = "public.file-url"
 )
@@ -111,11 +112,16 @@ func runAlert(d flatte.AlertDialog) flatte.DialogResult {
 	for _, b := range buttons {
 		alert.Send(sel("addButtonWithTitle:"), nsString(b))
 	}
+	if d.Check != "" { // the system's suppression checkbox, titled
+		alert.Send(sel("setShowsSuppressionButton:"), true)
+		alert.Send(sel("suppressionButton")).Send(sel("setTitle:"), nsString(d.Check))
+	}
 	i := objc.Send[int](alert, sel("runModal")) - nsAlertFirstButtonRet
 	if i < 0 || i >= len(buttons) {
 		i = -1
 	}
-	return flatte.DialogResult{Button: i}
+	checked := d.Check != "" && objc.Send[int](alert.Send(sel("suppressionButton")), sel("state")) == nsControlStateOn
+	return flatte.DialogResult{Button: i, Checked: checked}
 }
 
 // urlPaths is the file paths of an NSArray of NSURLs.

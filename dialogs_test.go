@@ -125,6 +125,71 @@ func TestTermAlert(t *testing.T) {
 	}
 }
 
+// An alert's Check box: AlertChecked folds whether it was ticked (never
+// when dismissed, nor without a host); a terminal draws it after the
+// message, ticks it with Space when focused (Tab past the buttons) or a
+// click, and answers with it.
+func TestAlertCheck(t *testing.T) {
+	type checkState struct {
+		button  int
+		checked bool
+		err     error
+	}
+	var queued []StateUpdate[checkState]
+	fx := newHarnessEffectsQueueForTest(context.Background(), func(u StateUpdate[checkState]) bool { queued = append(queued, u); return true }, nil, nil, nil)
+	s := &checkState{}
+	fold := func(s *checkState, b int, c bool, err error) { s.button, s.checked, s.err = b, c, err }
+	AlertChecked(fx, "nohost", AlertDialog{Check: "Don't ask again"}, fold)
+	for _, u := range queued {
+		u.Apply(s)
+	}
+	if s.checked || !errors.Is(s.err, ErrNoDialogs) {
+		t.Fatalf("without a host: %+v", s)
+	}
+	var answer func(DialogResult)
+	fx = withHostDialogs(fx, func(d Dialog, done func(DialogResult)) { answer = done })
+	for _, tc := range []struct {
+		r    DialogResult
+		want bool
+	}{{DialogResult{Button: 0, Checked: true}, true}, {DialogResult{Button: -1, Checked: true}, false}, {DialogResult{Button: 1}, false}} {
+		queued = nil
+		AlertChecked(fx, "check", AlertDialog{Check: "Don't ask again"}, fold)
+		answer(tc.r)
+		for _, u := range queued {
+			u.Apply(s)
+		}
+		if s.button != tc.r.Button || s.checked != tc.want {
+			t.Errorf("answer %+v: %+v, want checked %v", tc.r, s, tc.want)
+		}
+	}
+
+	var d termDialogs
+	var got []DialogResult
+	d.show(Dialog{Alert: &AlertDialog{Title: "Close shell?", Buttons: []string{"Close", "Cancel"}, Check: "Don't ask again"}},
+		func(r DialogResult) { got = append(got, r) })
+	plain := ansi.Strip(d.paint(Frame{Content: strings.Repeat(" \n", 23)}, 80, 24).Content)
+	if !strings.Contains(plain, "[ ] Don't ask again") {
+		t.Fatalf("no check box:\n%s", plain)
+	}
+	d.route(KeyEvent{Key: KeyTab})
+	d.route(KeyEvent{Key: KeyTab}) // past both buttons, onto the box
+	d.route(KeyEvent{Key: KeyCharacter, Rune: ' '})
+	if !d.isOpen() || !d.cur.checked {
+		t.Fatal("space on the box did not tick it")
+	}
+	if plain := ansi.Strip(d.paint(Frame{Content: strings.Repeat(" \n", 23)}, 80, 24).Content); !strings.Contains(plain, "[x] Don't ask again") {
+		t.Fatalf("ticked box not drawn:\n%s", plain)
+	}
+	r := d.cur.comp.Rects["dialog:check"]
+	d.route(MouseEvent{X: d.cur.x + r.X + 1, Y: d.cur.y + r.Y, Button: MouseLeft, Action: MousePress})
+	d.route(MouseEvent{X: d.cur.x + r.X + 1, Y: d.cur.y + r.Y, Button: MouseLeft, Action: MousePress})
+	d.route(KeyEvent{Key: KeyTab}) // wraps to Close
+	d.route(KeyEvent{Key: KeyEnter})
+	if len(got) != 1 || got[0].Button != 0 || !got[0].Checked {
+		t.Fatalf("answers %+v, want Close with the box ticked", got)
+	}
+}
+
 // tree makes a directory: names ending in "/" are directories.
 func tree(t *testing.T, names ...string) string {
 	root := t.TempDir()

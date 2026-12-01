@@ -32,11 +32,15 @@ type SaveDialog struct {
 }
 
 // AlertDialog is a message with buttons (nil: one "OK"). The first button
-// is the default (Enter); Esc chooses a button labelled "Cancel".
+// is the default (Enter); Esc chooses a button labelled "Cancel". Check,
+// when set, is the label of a checkbox under the message ("Don't ask
+// again": a window shows the system's suppression checkbox); AlertChecked
+// reports whether the user ticked it.
 type AlertDialog struct {
 	Title   string
 	Message string
 	Buttons []string
+	Check   string
 }
 
 // buttons is the alert's buttons, "OK" when it has none.
@@ -57,11 +61,13 @@ type Dialog struct {
 
 // DialogResult is a host's answer to a Dialog: the chosen paths (none when
 // cancelled) for Open and Save, the chosen button for Alert (-1 when
-// dismissed). Host plumbing, not application API.
+// dismissed) and whether its Check box was ticked. Host plumbing, not
+// application API.
 type DialogResult struct {
-	Paths  []string
-	Button int
-	Err    error
+	Paths   []string
+	Button  int
+	Checked bool
+	Err     error
 }
 
 // withHostDialogs returns fx with dialogs shown by show: a host calls done
@@ -101,6 +107,15 @@ func SaveFile[S any](fx Effects[S], name string, d SaveDialog, fold func(s *S, p
 func Alert[S any](fx Effects[S], name string, d AlertDialog, fold func(s *S, button int, err error)) {
 	showDialog(fx, name, Dialog{Alert: &d}, func(s *S, r DialogResult, err error) {
 		fold(s, r.Button, err)
+	})
+}
+
+// AlertChecked is Alert for an alert with a Check box: the fold also gets
+// whether the user ticked it (false when dismissed, and on a host without
+// dialogs).
+func AlertChecked[S any](fx Effects[S], name string, d AlertDialog, fold func(s *S, button int, checked bool, err error)) {
+	showDialog(fx, name, Dialog{Alert: &d}, func(s *S, r DialogResult, err error) {
+		fold(s, r.Button, r.Checked && r.Button >= 0, err)
 	})
 }
 
