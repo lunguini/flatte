@@ -181,9 +181,10 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 	width, height := float64(cols)*m.Column, float64(lines)*m.Line
 	view = objc.ID(cls).Send(sel("alloc")).Send(sel("initWithFrame:"), cgRect(0, 0, width, height))
 	// Pointer motion without a button, for hover, pointer shapes, and
-	// tooltips: entered/exited and moved, while key, over the visible rect.
+	// tooltips: entered/exited and moved, while key, over the visible rect;
+	// and cursor updates, so the view, not AppKit, picks the cursor there.
 	tracking := alloc("NSTrackingArea").Send(sel("initWithRect:options:owner:userInfo:"),
-		cgRect(0, 0, 0, 0), uint(nsTrackingMouseEnteredAndExited|nsTrackingMouseMoved|nsTrackingActiveInKeyWindow|nsTrackingInVisibleRect), view, objc.ID(0))
+		cgRect(0, 0, 0, 0), uint(nsTrackingMouseEnteredAndExited|nsTrackingMouseMoved|nsTrackingCursorUpdate|nsTrackingActiveInKeyWindow|nsTrackingInVisibleRect), view, objc.ID(0))
 	view.Send(sel("addTrackingArea:"), tracking)
 	tracking.Send(sel("release"))
 	view.Send(sel("registerForDraggedTypes:"), dragTypes())
@@ -503,6 +504,13 @@ func newDelegate(stop func()) (objc.ID, error) {
 						st.focused()
 					}
 				}},
+				// A window not key gets no exit from its tracking area: the
+				// pointer may be over another app's window by now.
+				{Cmd: sel("windowDidResignKey:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
+					if st := byWindow[note.Send(sel("object"))]; st != nil {
+						st.inside = false
+					}
+				}},
 			})
 	})
 	if delegateClassErr != nil {
@@ -685,6 +693,7 @@ func (b pasteboard) set(text string) {
 const (
 	nsTrackingMouseEnteredAndExited = 0x01
 	nsTrackingMouseMoved            = 0x02
+	nsTrackingCursorUpdate          = 0x04
 	nsTrackingActiveInKeyWindow     = 0x20
 	nsTrackingInVisibleRect         = 0x200
 )

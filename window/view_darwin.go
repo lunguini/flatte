@@ -62,28 +62,60 @@ type windowState struct {
 	blink      *time.Timer
 	// frame redraws the next frame of a fade or an animated icon.
 	frame *time.Timer
+	// cursor is the pointer shape the view shows (see showPointer);
+	// inside, that the pointer is over the view.
+	cursor pointer
+	inside bool
 }
 
-// showPointer sets the pointer shape. Tooltips are drawn by the view
-// (withTip): AppKit's view tooltip shows only on entering the view, and
-// the whole frame is one view.
+// The view owns the window's cursor. AppKit puts the cursor back to the
+// arrow on its own: when it rebuilds a window's cursor rects (after a
+// layout or a view moving in or out of the blur view), and when a cursor
+// update reaches a view that answers none. So the shape the pointer last
+// asked for (cursor) is kept, and put back from every place AppKit asks:
+// cursorUpdate: (the tracking area asks for cursor updates),
+// resetCursorRects (the whole view is a rect of that cursor), and after
+// every redraw while the pointer is over the view.
+
+// showPointer shows shape, and keeps it as the view's cursor. Tooltips are
+// drawn by the view (withTip): AppKit's view tooltip shows only on entering
+// the view, and the whole frame is one view.
 func (st *windowState) showPointer(shape pointer) {
-	name := "arrowCursor"
+	if shape != st.cursor && st.window != 0 {
+		st.window.Send(sel("invalidateCursorRectsForView:"), st.view) // its rect's cursor changed
+	}
+	st.cursor = shape
+	nsCursor(shape).Send(sel("set"))
+}
+
+// reapplyPointer shows the view's cursor again while the pointer is over
+// the view, after anything that may have reset it.
+func (st *windowState) reapplyPointer() {
+	if st.inside {
+		nsCursor(st.cursor).Send(sel("set"))
+	}
+}
+
+// nsCursor is shape's system cursor.
+func nsCursor(shape pointer) objc.ID { return class("NSCursor").Send(sel(cursorName(shape))) }
+
+// cursorName is the NSCursor class method for shape.
+func cursorName(shape pointer) string {
 	switch shape {
 	case pointerHand:
-		name = "pointingHandCursor"
+		return "pointingHandCursor"
 	case pointerText:
-		name = "IBeamCursor"
+		return "IBeamCursor"
 	case pointerResizeColumns:
-		name = "resizeLeftRightCursor"
+		return "resizeLeftRightCursor"
 	case pointerResizeRows:
-		name = "resizeUpDownCursor"
+		return "resizeUpDownCursor"
 	case pointerGrab:
-		name = "openHandCursor"
+		return "openHandCursor"
 	case pointerGrabbing:
-		name = "closedHandCursor"
+		return "closedHandCursor"
 	}
-	class("NSCursor").Send(sel(name)).Send(sel("set"))
+	return "arrowCursor"
 }
 
 // caretBlink is a caret blink phase, as macOS fields blink.
@@ -257,6 +289,18 @@ func eventMods(event objc.ID) flatte.Mod {
 	return macMods(objc.Send[uint](event, sel("modifierFlags")))
 }
 
+// pointerMoved delivers a move without a button (or the pointer entering
+// the view) and shows the pointer shape there.
+func pointerMoved(self objc.ID, _ objc.SEL, event objc.ID) {
+	if st := stateOf(self); st != nil {
+		st.inside = true
+		p := location(self, event)
+		st.ui.mouse(p.X, p.Y, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
+		shape, _ := st.ui.hover(p.X, p.Y)
+		st.showPointer(shape)
+	}
+}
+
 func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(objc.ID, objc.SEL, objc.ID) {
 	return func(self objc.ID, _ objc.SEL, event objc.ID) {
 		if st := stateOf(self); st != nil {
@@ -376,6 +420,7 @@ func viewMethods() []objc.MethodDef {
 			}
 			st.caret, st.caretOK, st.extra = p.caret, p.caretOK, p.extra
 			st.setTitle(st.ui.frameTitle())
+			st.reapplyPointer() // whatever reset it since
 			if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
 				post(func() { st.setTranslucent(on) }) // not while drawing
 			}
@@ -407,16 +452,22 @@ func viewMethods() []objc.MethodDef {
 			// Text, through the input context so input methods see it.
 			self.Send(sel("interpretKeyEvents:"), class("NSArray").Send(sel("arrayWithObject:"), event))
 		}},
-		{Cmd: sel("mouseMoved:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+		{Cmd: sel("mouseMoved:"), Fn: pointerMoved},
+		{Cmd: sel("mouseEntered:"), Fn: pointerMoved},
+		{Cmd: sel("cursorUpdate:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if st := stateOf(self); st != nil {
-				p := location(self, event)
-				st.ui.mouse(p.X, p.Y, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
-				shape, _ := st.ui.hover(p.X, p.Y)
-				st.showPointer(shape)
+				st.inside = true // AppKit asks only while the pointer is over the view
+				st.reapplyPointer()
+			}
+		}},
+		{Cmd: sel("resetCursorRects"), Fn: func(self objc.ID, _ objc.SEL) {
+			if st := stateOf(self); st != nil {
+				self.Send(sel("addCursorRect:cursor:"), objc.Send[CGRect](self, sel("bounds")), nsCursor(st.cursor))
 			}
 		}},
 		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			if st := stateOf(self); st != nil {
+				st.inside = false
 				st.ui.mouse(-1, -1, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
 				shape, _ := st.ui.hover(-1, -1)
 				st.showPointer(shape)
