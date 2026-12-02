@@ -430,3 +430,48 @@ func TestScrollOffsetPoints(t *testing.T) {
 		t.Errorf("cells: first row at %d, want OffsetY's line only (-1)", y)
 	}
 }
+
+// An Auto-height Scroll with MaxH is as tall as its child, measured at its
+// width (wrapped text included), up to MaxH; past it, it scrolls.
+func TestScrollMaxHFollowsContent(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		text  string
+		wantH int
+	}{
+		{"short", "one", 1},
+		{"wrapped", "aaaa bbbb cccc", 3}, // three lines at 6 columns
+		{"capped", "aaaa bbbb cccc dddd eeee ffff", 4},
+	} {
+		root := Col{NodeBase: NodeBase{W: Fixed(6)}, Children: []Node{
+			Scroll{NodeBase: NodeBase{ID: "s"}, MaxH: Fixed(4), Child: Label{Text: tc.text, Wrap: true}},
+			Text{NodeBase: NodeBase{ID: "under", H: Fixed(1)}, String: "x"},
+		}}
+		rects := Solve(Row{Children: []Node{root}}, 20, 10)
+		if got := rects["s"].H; got != tc.wantH {
+			t.Errorf("%s: scroll H = %d, want %d", tc.name, got, tc.wantH)
+		}
+		if got := rects["under"].Y; got != tc.wantH {
+			t.Errorf("%s: under.Y = %d, want %d", tc.name, got, tc.wantH)
+		}
+	}
+}
+
+// In points, MaxH's rows are the metric's lines, and the content its
+// measured height.
+func TestPointsScrollMaxH(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		wantH float64
+	}{
+		{"one two", 17},
+		{strings.Repeat("word ", 40), 4 * 17},
+	} {
+		root := Col{NodeBase: NodeBase{W: Fixed(10)}, Children: []Node{
+			Scroll{NodeBase: NodeBase{ID: "s"}, MaxH: Fixed(4), Child: Label{Text: tc.text, Wrap: true}},
+		}}
+		if got := solvePoints(Row{Children: []Node{root}}, 400, 400)["s"].H; got != tc.wantH {
+			t.Errorf("%q: scroll H = %v, want %v", tc.text, got, tc.wantH)
+		}
+	}
+}

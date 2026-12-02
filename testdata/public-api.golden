@@ -1819,8 +1819,9 @@ flatui/layout package layout
   field Scroll.OffsetPoints float64 [order=2]
   field Scroll.ScrollX bool [order=3]
   field Scroll.OffsetX int [order=4]
-  field Scroll.Child Node [order=5]
-  struct Scroll fields=6 comparable=false
+  field Scroll.MaxH Size [order=5]
+  field Scroll.Child Node [order=6]
+  struct Scroll fields=7 comparable=false
   type ScrollBar struct
   field ScrollBar.NodeBase NodeBase [order=0]
   field ScrollBar.Offset int [order=1]

@@ -35,12 +35,18 @@ type Scroll struct {
 	// it the child gets the window's width and OffsetX is ignored.
 	ScrollX bool
 	OffsetX int
-	Child   Node
+	// MaxH, with an Auto H, makes the Scroll as tall as its child (measured
+	// at its width, wrapped text included, plus its own insets) up to MaxH,
+	// any exact length (Fixed rows, Points); past it the child scrolls. A
+	// popover's content, so it neither scrolls short nor leaves blank rows
+	// when a window's font wraps less than the terminal would.
+	MaxH  Size
+	Child Node
 }
 
 // Size measures the child's width on an Auto width. An Auto height reports
-// Grow(1): a Scroll exists to be smaller than its content, so measuring the
-// content would defeat it.
+// Grow(1) (a Scroll exists to be smaller than its content, so measuring the
+// content would defeat it), or the content's up to MaxH when that is set.
 func (s Scroll) Size() (Size, Size) {
 	w, h := intrinsic[int](cells{}, s)
 	return fromSized(w), fromSized(h)

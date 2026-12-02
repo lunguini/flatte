@@ -383,10 +383,10 @@ func measure[T unit](m metric[T], n Node, width T) (w, h sized[T]) {
 			return measureContainer(m, c.NodeBase, c.Children, false, width)
 		}
 	case Scroll:
-		return measureScroll(m, c)
+		return measureScroll(m, c, width)
 	case *Scroll:
 		if c != nil {
-			return measureScroll(m, *c)
+			return measureScroll(m, *c, width)
 		}
 	}
 	return m.leaf(n, width)
@@ -476,7 +476,7 @@ func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, ga
 
 // measureScroll: an Auto width measures the child's; an Auto height grows
 // (a Scroll exists to be smaller than its content).
-func measureScroll[T unit](m metric[T], s Scroll) (w, h sized[T]) {
+func measureScroll[T unit](m metric[T], s Scroll, width T) (w, h sized[T]) {
 	w, h = toSized(m, s.W, true), toSized(m, s.H, false)
 	if w.Kind == SizeAuto && s.Child != nil && !isOverlay(s.Child) {
 		cw, _ := intrinsic(m, s.Child)
@@ -489,6 +489,18 @@ func measureScroll[T unit](m metric[T], s Scroll) (w, h sized[T]) {
 	}
 	if h.Kind == SizeAuto {
 		h = growSized[T]()
+		if limit := toSized(m, s.MaxH, false); s.Child != nil && !isOverlay(s.Child) && (limit.Kind == SizeFixed || limit.Kind == SizeContent) {
+			inset := insetsBase(m, s.NodeBase)
+			if w.Kind == SizeFixed {
+				width = w.Value
+			}
+			if width >= 0 {
+				width = max(m.sub(width, horizOf(m, inset)), 0)
+			}
+			if _, ch := measure(m, s.Child, width); ch.Kind == SizeFixed || ch.Kind == SizeContent {
+				h = sized[T]{Kind: SizeContent, Value: min(m.add(ch.Value, vertOf(m, inset)), limit.Value)}
+			}
+		}
 	}
 	return w, h
 }
