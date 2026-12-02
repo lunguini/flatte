@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
@@ -106,9 +107,65 @@ func TestMainMenuFrame(t *testing.T) {
 		if title(1) != "File" || title(2) != "View" || title(3) != "Window" {
 			t.Errorf("menus %q %q %q", title(1), title(2), title(3))
 		}
-		quit := bar.Send(sel("itemAtIndex:"), 0).Send(sel("submenu")).Send(sel("itemAtIndex:"), 0)
-		if plainString(quit.Send(sel("title"))) != "Quit Demo" {
-			t.Error("no Quit item")
+		app := bar.Send(sel("itemAtIndex:"), 0).Send(sel("submenu"))
+		var titles []string
+		for i := range objc.Send[int](app, sel("numberOfItems")) {
+			it := app.Send(sel("itemAtIndex:"), i)
+			if objc.Send[bool](it, sel("isSeparatorItem")) {
+				titles = append(titles, "-")
+				continue
+			}
+			titles = append(titles, plainString(it.Send(sel("title"))))
+		}
+		want := []string{"About Demo", "-", "Services", "-", "Hide Demo", "Hide Others", "Show All", "-", "Quit Demo"}
+		if !slices.Equal(titles, want) {
+			t.Errorf("app menu %q, want %q (no Settings… when the app has none)", titles, want)
+		}
+		quit := app.Send(sel("itemAtIndex:"), 8)
+		if plainString(quit.Send(sel("keyEquivalent"))) != "q" || objc.Send[objc.SEL](quit, sel("action")) != sel("terminate:") {
+			t.Error("Quit is not ⌘Q terminate:")
+		}
+		others := app.Send(sel("itemAtIndex:"), 5)
+		if objc.Send[uint](others, sel("keyEquivalentModifierMask")) != macCommand|macOption || objc.Send[objc.SEL](others, sel("action")) != sel("hideOtherApplications:") {
+			t.Error("Hide Others is not ⌥⌘H")
+		}
+		if app.Send(sel("itemAtIndex:"), 2).Send(sel("submenu")) != class("NSApplication").Send(sel("sharedApplication")).Send(sel("servicesMenu")) {
+			t.Error("Services is not the system services menu")
 		}
 	})
+}
+
+func TestMainMenuSettings(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	var chosen []string
+	barChosen = func(id string) { chosen = append(chosen, id) }
+	defer func() { barChosen = nil }()
+	withPool(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		bar := mainMenu("Demo", []flatte.Menu{{Title: "File", Items: []flatte.MenuItem{
+			{ID: "open", Label: "Open"},
+			{Separator: true},
+			{ID: "prefs", Label: "Settings…", Role: flatte.MenuRoleSettings, Keys: []flatte.KeyEvent{key(',', flatte.ModCtrl)}},
+		}}})
+		defer bar.Send(sel("release"))
+		file := bar.Send(sel("itemAtIndex:"), 1).Send(sel("submenu"))
+		if n := objc.Send[int](file, sel("numberOfItems")); n != 1 {
+			t.Errorf("File has %d items, want Open alone (Settings moved, its separator dropped)", n)
+		}
+		app := bar.Send(sel("itemAtIndex:"), 0).Send(sel("submenu"))
+		settings := app.Send(sel("itemAtIndex:"), 2)
+		if plainString(settings.Send(sel("title"))) != "Settings…" || plainString(settings.Send(sel("keyEquivalent"))) != "," ||
+			objc.Send[uint](settings, sel("keyEquivalentModifierMask")) != macCommand {
+			t.Errorf("settings item %q %q", plainString(settings.Send(sel("title"))), plainString(settings.Send(sel("keyEquivalent"))))
+		}
+		if !objc.Send[bool](app.Send(sel("itemAtIndex:"), 3), sel("isSeparatorItem")) {
+			t.Error("no separator after Settings…")
+		}
+		app.Send(sel("performActionForItemAtIndex:"), 2)
+	})
+	if !slices.Equal(chosen, []string{"prefs"}) {
+		t.Errorf("chosen %q, want the app's MenuEvent ID", chosen)
+	}
 }

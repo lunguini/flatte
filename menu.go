@@ -27,7 +27,9 @@ type Menu struct {
 // Option chord of a character, which would otherwise type one. A Disabled
 // item is shown dimmed and cannot be chosen; its shortcuts do nothing.
 // Checked shows a check mark. Separator makes the item a divider (its other
-// fields are ignored); Items makes it a submenu.
+// fields are ignored); Items makes it a submenu. Role marks a standard
+// command a host may move to its platform's place for it; a host with no
+// such place shows the item where the app put it.
 type MenuItem struct {
 	ID                string
 	Label             string
@@ -35,7 +37,22 @@ type MenuItem struct {
 	Checked, Disabled bool
 	Separator         bool
 	Items             []MenuItem
+	Role              MenuRole
 }
+
+// MenuRole is the standard command a MenuItem is (MenuItem.Role). Choosing
+// the item still delivers its MenuEvent wherever the host shows it.
+type MenuRole uint8
+
+const (
+	// MenuRoleNone is an ordinary item, shown where the app puts it.
+	MenuRoleNone MenuRole = iota
+	// MenuRoleSettings is the app's settings command. A macOS window moves
+	// it to the application menu, after About (labelled Settings… when it
+	// has no Label, on ⌘, when its Keys give no ⌘ chord); a terminal shows
+	// it in place. Only the first such item counts.
+	MenuRoleSettings
+)
 
 // MenuEvent reports a chosen menu item: from the menu bar, a shortcut, or a
 // context menu. Target is the ID of the node whose context menu it came

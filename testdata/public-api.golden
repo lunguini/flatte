@@ -39,6 +39,8 @@ flatte package flatte
   const MediaPlay MediaCommand = 1
   const MediaPrevious MediaCommand = 5
   const MediaTogglePlayPause MediaCommand = 3
+  const MenuRoleNone MenuRole = 0
+  const MenuRoleSettings MenuRole = 1
   const ModAlt Mod = 2
   const ModCtrl Mod = 4
   const ModShift Mod = 1
@@ -322,7 +324,9 @@ flatte package flatte
   field MenuItem.Disabled bool [order=4]
   field MenuItem.Separator bool [order=5]
   field MenuItem.Items []MenuItem [order=6]
-  struct MenuItem fields=7 comparable=false
+  field MenuItem.Role MenuRole [order=7]
+  struct MenuItem fields=8 comparable=false
+  type MenuRole uint8
   type Mod int
   type ModifiersEvent struct
   field ModifiersEvent.Mod Mod [order=0]

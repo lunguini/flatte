@@ -1017,6 +1017,13 @@ func ContextMenu(s *State, target string) []flatte.MenuItem {
   (right-click or Control-click). A terminal shows no bar; it draws the
   context menu over the frame at the pointer (↑/↓, Enter, →/← for submenus,
   Esc, mouse). An item with `Items` is a submenu; `Checked` shows a check.
+- A Mac window's application menu is the standard one: About (name,
+  version and icon from the bundle's Info.plist; outside a bundle the
+  window title), Services, Hide, Hide Others, Show All and Quit. Put the
+  app's settings command in any menu with `Role: flatte.MenuRoleSettings`:
+  a Mac moves it to the application menu as Settings… (⌘, unless its
+  `Keys` give a ⌘ chord), delivering its `MenuEvent` as usual; a terminal
+  shows it where the app put it.
 - `flatest.Driver` routes menus as `Run` does, so tests can send keys and
   right-clicks and assert the `MenuEvent`, and goldens show the popup.
   `cmd/flat-editor` has Edit and View menus and an edit context menu.

@@ -24,6 +24,9 @@ var (
 	// popupIDs and popupChosen are the open context menu's.
 	popupIDs    []string
 	popupChosen string
+	// aboutName names the app in the About panel when it runs outside a
+	// bundle (whose Info.plist names it otherwise).
+	aboutName string
 )
 
 func newMenuTarget() (objc.ID, error) {
@@ -34,6 +37,7 @@ func newMenuTarget() (objc.ID, error) {
 					barChosen(barIDs[tag])
 				}
 			}},
+			{Cmd: sel("about:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID) { showAbout() }},
 			{Cmd: sel("choosePopup:"), Fn: func(_ objc.ID, _ objc.SEL, item objc.ID) {
 				if tag := objc.Send[int](item, sel("tag")); tag >= 0 && tag < len(popupIDs) {
 					popupChosen = popupIDs[tag]
@@ -83,10 +87,16 @@ func (n nativeMenus) popUp(id string, items []flatte.MenuItem, x, y float64) str
 	return chosen
 }
 
-// mainMenu is the menu bar: the application menu (Quit), the app's menus,
-// and the Window menu (Close). The caller releases it.
+// mainMenu is the menu bar: the application menu, the app's menus, and
+// the Window menu. The application menu is the standard one — About,
+// Settings… (the app's MenuRoleSettings item, moved there from its menu;
+// left out when it has none), Services, Hide, Hide Others, Show All and
+// Quit — titled with the app's name. The caller releases it.
 func mainMenu(title string, menus []flatte.Menu) objc.ID {
 	barIDs = nil
+	aboutName = title
+	target, _ := newMenuTarget()
+	settings, hasSettings, menus := appMenuItems(menus)
 	bar := alloc("NSMenu").Send(sel("init"))
 	add := func(m objc.ID) {
 		item := alloc("NSMenuItem").Send(sel("init"))
@@ -95,10 +105,46 @@ func mainMenu(title string, menus []flatte.Menu) objc.ID {
 		item.Send(sel("release"))
 		m.Send(sel("release"))
 	}
-	appMenu := alloc("NSMenu").Send(sel("init"))
-	quit := alloc("NSMenuItem").Send(sel("initWithTitle:action:keyEquivalent:"), nsString("Quit "+title), sel("terminate:"), nsString("q"))
-	appMenu.Send(sel("addItem:"), quit)
-	quit.Send(sel("release"))
+	appMenu := alloc("NSMenu").Send(sel("initWithTitle:"), nsString(title))
+	sep := func() { appMenu.Send(sel("addItem:"), class("NSMenuItem").Send(sel("separatorItem"))) }
+	addItem := func(label string, action objc.SEL, key string, mask uint) objc.ID {
+		item := alloc("NSMenuItem").Send(sel("initWithTitle:action:keyEquivalent:"), nsString(label), action, nsString(key))
+		if key != "" {
+			item.Send(sel("setKeyEquivalentModifierMask:"), mask)
+		}
+		appMenu.Send(sel("addItem:"), item)
+		item.Send(sel("release"))
+		return item
+	}
+	addItem("About "+title, sel("about:"), "", 0).Send(sel("setTarget:"), target)
+	sep()
+	if hasSettings {
+		label := settings.Label
+		if label == "" {
+			label = "Settings…"
+		}
+		key, mask := keyEquivalent(settings.Keys)
+		if key == "" || mask&macCommand == 0 {
+			key, mask = ",", macCommand
+		}
+		item := addItem(label, sel("chooseBar:"), key, mask)
+		item.Send(sel("setTarget:"), target)
+		item.Send(sel("setTag:"), len(barIDs))
+		barIDs = append(barIDs, settings.ID)
+		appMenu.Send(sel("setAutoenablesItems:"), false)
+		item.Send(sel("setEnabled:"), !settings.Disabled)
+		sep()
+	}
+	services := alloc("NSMenu").Send(sel("initWithTitle:"), nsString("Services"))
+	addItem("Services", 0, "", 0).Send(sel("setSubmenu:"), services)
+	class("NSApplication").Send(sel("sharedApplication")).Send(sel("setServicesMenu:"), services)
+	services.Send(sel("release"))
+	sep()
+	addItem("Hide "+title, sel("hide:"), "h", macCommand)
+	addItem("Hide Others", sel("hideOtherApplications:"), "h", macCommand|macOption)
+	addItem("Show All", sel("unhideAllApplications:"), "", 0)
+	sep()
+	addItem("Quit "+title, sel("terminate:"), "q", macCommand)
 	add(appMenu)
 	for _, m := range menus {
 		add(buildMenu(m.Title, m.Items, sel("chooseBar:"), &barIDs))
@@ -130,6 +176,33 @@ func mainMenu(title string, menus []flatte.Menu) objc.ID {
 	class("NSApplication").Send(sel("sharedApplication")).Send(sel("setWindowsMenu:"), winMenu)
 	add(winMenu)
 	return bar
+}
+
+// showAbout shows the standard About panel. It reads the name, version and
+// icon from the bundle's Info.plist; outside a bundle it names the app
+// with the window's title and shows the application icon.
+func showAbout() {
+	nsApp := class("NSApplication").Send(sel("sharedApplication"))
+	if bundleName() != "" {
+		nsApp.Send(sel("orderFrontStandardAboutPanel:"), objc.ID(0))
+		return
+	}
+	withPool(func() {
+		opts := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"), nsString(aboutName), nsString("ApplicationName"))
+		nsApp.Send(sel("orderFrontStandardAboutPanelWithOptions:"), opts)
+	})
+}
+
+// bundleName is the main bundle's CFBundleName ("" outside a bundle).
+func bundleName() string {
+	var name string
+	withPool(func() {
+		bundle := class("NSBundle").Send(sel("mainBundle"))
+		if v := bundle.Send(sel("objectForInfoDictionaryKey:"), nsString("CFBundleName")); v != 0 {
+			name = plainString(v)
+		}
+	})
+	return name
 }
 
 // buildMenu makes an NSMenu of items whose commands send action to the
