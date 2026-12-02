@@ -44,10 +44,11 @@ func menuHost(t *testing.T) (*host, *testState, *fakeMenus) {
 			{ID: "copy", Label: "Copy", Keys: []flatte.KeyEvent{key('c', flatte.ModSuper)}},
 		}}}
 	}
-	app.ContextMenu = func(_ *testState, target string) []flatte.MenuItem {
+	app.ContextMenuAt = func(_ *testState, target string, press flatte.MouseEvent) []flatte.MenuItem {
 		if target != "doc" {
 			return nil
 		}
+		s.menuPress = press
 		return []flatte.MenuItem{{ID: "cut", Label: "Cut"}}
 	}
 	b := &fakeBackend{}
@@ -102,6 +103,9 @@ func TestHostContextMenu(t *testing.T) {
 	}
 	if len(s.events) != 1 {
 		t.Fatalf("delivered %#v", s.events)
+	}
+	if p := s.menuPress; p.Target != "doc" || p.Button != flatte.MouseRight || !p.HasPrecise {
+		t.Fatalf("builder press %+v", p)
 	}
 	if e, _ := s.events[0].(flatte.MenuEvent); e.ID != "cut" || e.Target != "doc" || e.Press.Target != "doc" || e.Press.Button != flatte.MouseRight || !e.Press.HasPrecise {
 		t.Fatalf("delivered %#v", s.events[0])

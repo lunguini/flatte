@@ -120,14 +120,26 @@ type menuLevel struct {
 	x, y, w, h, hi int
 }
 
+// contextMenuFor is the app's context menu for target opened by press,
+// preferring ContextMenuAt.
+func contextMenuFor[S any](app App[S], target string, press MouseEvent) []MenuItem {
+	switch {
+	case app.ContextMenuAt != nil:
+		return app.ContextMenuAt(app.State, target, press)
+	case app.ContextMenu != nil:
+		return app.ContextMenu(app.State, target)
+	}
+	return nil
+}
+
 func routeMenus[S any](m *menuHost, app App[S], ev Event, width, height int) (Event, bool) {
 	var menus []Menu
 	if app.Menus != nil {
 		menus = app.Menus(app.State)
 	}
-	var context func(string) []MenuItem
-	if app.ContextMenu != nil {
-		context = func(target string) []MenuItem { return app.ContextMenu(app.State, target) }
+	var context func(string, MouseEvent) []MenuItem
+	if app.ContextMenu != nil || app.ContextMenuAt != nil {
+		context = func(target string, press MouseEvent) []MenuItem { return contextMenuFor(app, target, press) }
 	}
 	return m.route(ev, menus, context, width, height)
 }
@@ -150,7 +162,7 @@ func (m *menuHost) close() { m.levels, m.target, m.press = nil, "", MouseEvent{}
 // resize closes it; other events pass. When none is open, a right press
 // opens contextMenu(target) at the pointer (if it has items), and a key
 // matching a menus shortcut becomes its MenuEvent.
-func (m *menuHost) route(ev Event, menus []Menu, contextMenu func(target string) []MenuItem, width, height int) (Event, bool) {
+func (m *menuHost) route(ev Event, menus []Menu, contextMenu func(target string, press MouseEvent) []MenuItem, width, height int) (Event, bool) {
 	if m.isOpen() {
 		return m.routeOpen(ev, width, height)
 	}
@@ -164,7 +176,7 @@ func (m *menuHost) route(ev Event, menus []Menu, contextMenu func(target string)
 		}
 	case MouseEvent:
 		if e.Button == MouseRight && e.Action == MousePress && contextMenu != nil {
-			if items := contextMenu(e.Target); len(items) > 0 {
+			if items := contextMenu(e.Target, e); len(items) > 0 {
 				m.target, m.press = e.Target, e
 				m.open(items, e.X, e.Y, width, height, nil)
 				return nil, false

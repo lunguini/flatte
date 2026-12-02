@@ -226,10 +226,16 @@ func (s *Session) UsesNowPlaying() bool { return s.hasNowPlaying }
 
 // ContextMenu returns the current menu items for a target ID.
 func (s *Session) ContextMenu(target string) []MenuItem {
+	return s.ContextMenuAt(target, MouseEvent{Target: target})
+}
+
+// ContextMenuAt returns the current menu items for a target ID opened by
+// press (the right press, as delivered to a MenuEvent's Press).
+func (s *Session) ContextMenuAt(target string, press MouseEvent) []MenuItem {
 	if s.contextMenu == nil {
 		return nil
 	}
-	return cloneMenuItems(s.contextMenu(target))
+	return cloneMenuItems(s.contextMenu(target, press))
 }
 
 // WindowFrame returns the latest cell-host frame for a secondary window.

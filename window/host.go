@@ -1123,7 +1123,7 @@ func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action fl
 	// MenuEvent.
 	secondary := button == flatte.MouseRight || button == flatte.MouseLeft && mod.Contains(flatte.ModCtrl)
 	if secondary && action == flatte.MousePress && h.menus != nil {
-		items := h.session.ContextMenu(id)
+		items := h.session.ContextMenuAt(id, ev)
 		if len(items) > 0 {
 			if chosen := h.menus.popUp(s.id, items, x, y); chosen != "" {
 				h.handle(flatte.MenuEvent{ID: chosen, Target: id, Press: ev})

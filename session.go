@@ -61,7 +61,7 @@ type Session struct {
 	caps          func() Capabilities
 	onExit        func()
 	menus         func() []Menu
-	contextMenu   func(string) []MenuItem
+	contextMenu   func(string, MouseEvent) []MenuItem
 	windows       func() []Window
 	nowPlaying    func() *NowPlaying
 	hasNowPlaying bool
@@ -274,11 +274,8 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		}
 		return app.Menus(app.State)
 	}
-	s.contextMenu = func(target string) []MenuItem {
-		if app.ContextMenu == nil {
-			return nil
-		}
-		return app.ContextMenu(app.State, target)
+	s.contextMenu = func(target string, press MouseEvent) []MenuItem {
+		return contextMenuFor(app, target, press)
 	}
 	s.windows = func() []Window {
 		if app.Windows == nil {

@@ -100,7 +100,7 @@ callback. The driver owns waiting and passes the resulting events, updates,
 resize, frame deadline, or quit request to non-blocking `Session.Step`.
 
 `Session` exposes `Step`, `State`, `Updates`, `UseHostServices`,
-`Cancel`, `ContextMenu(target)`, `UsesNowPlaying()`, and
+`Cancel`, `ContextMenu(target)`, `ContextMenuAt(target, press)`, `UsesNowPlaying()`, and
 `WindowFrame(id)`. `State` returns copied values for capabilities, menus,
 windows, and Now Playing; target-specific queries stay on the session.
 `HostServices` installs capabilities and optional clipboard, dialog,
@@ -1035,6 +1035,10 @@ func ContextMenu(s *State, target string) []flatte.MenuItem {
   (⌥Z), which would otherwise type one: it is taken from every field and
   terminal in the window. `MenuShortcut` finds
   an item by key.
+- `App.ContextMenuAt(s, target, press)` is `ContextMenu` with the right
+  press that opens the menu (`MouseEvent`: position, modifiers, `Caret` in an
+  input), for menus that depend on where in the node the click landed; it
+  wins when both are set. Every host passes it.
 - A window shows `Menus` as its menu bar and `ContextMenu` as a native popup
   (right-click or Control-click). A terminal shows no bar; it draws the
   context menu over the frame at the pointer (↑/↓, Enter, →/← for submenus,

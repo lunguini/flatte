@@ -70,6 +70,7 @@ func TestPublicAPISnapshotIncludesContracts(t *testing.T) {
 		"method *Session.Updates() <-chan struct{}",
 		"method *Session.UseHostServices(services HostServices)",
 		"method *Session.ContextMenu(target string)[]MenuItem",
+		"method *Session.ContextMenuAt(target string, press MouseEvent)[]MenuItem",
 		"method *Session.UsesNowPlaying() bool",
 		"method *Session.WindowFrame(id string)(Frame, bool)",
 		"struct HostServices fields=9 comparable=false",

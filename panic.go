@@ -181,6 +181,13 @@ func guardApp[S any](app App[S], c *catcher) App[S] {
 			return m
 		}
 	}
+	if context := app.ContextMenuAt; context != nil {
+		app.ContextMenuAt = func(s *S, target string, press MouseEvent) []MenuItem {
+			var m []MenuItem
+			c.read("ContextMenuAt", func() { m = context(s, target, press) })
+			return m
+		}
+	}
 	if windows := app.Windows; windows != nil {
 		var last []Window
 		app.Windows = func(s *S) []Window {

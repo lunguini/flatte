@@ -61,7 +61,7 @@ var ctxItems = []MenuItem{
 	{Label: "More", Items: []MenuItem{{ID: "a", Label: "Alpha"}, {ID: "b", Label: "Beta"}}},
 }
 
-func ctxFor(target string) []MenuItem {
+func ctxFor(target string, _ MouseEvent) []MenuItem {
 	if target == "none" {
 		return nil
 	}
@@ -228,5 +228,38 @@ func TestKeyLabel(t *testing.T) {
 		if got := keyLabel(c.keys); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.keys, got, c.want)
 		}
+	}
+}
+
+func TestMenuHostContextMenuReceivesPress(t *testing.T) {
+	var m menuHost
+	var got MouseEvent
+	ctx := func(target string, press MouseEvent) []MenuItem {
+		got = press
+		return ctxItems
+	}
+	press := rightClick(7, 3, "doc")
+	press.Caret, press.HasCaret = 12, true
+	m.route(press, nil, ctx, 40, 12)
+	if got != press {
+		t.Fatalf("builder got press %+v, want %+v", got, press)
+	}
+}
+
+func TestContextMenuAtPrecedence(t *testing.T) {
+	var pressed MouseEvent
+	app := App[int]{State: new(int),
+		ContextMenu: func(*int, string) []MenuItem { return []MenuItem{{ID: "plain"}} },
+	}
+	press := MouseEvent{X: 4, Y: 2, Target: "doc"}
+	if items := contextMenuFor(app, "doc", press); len(items) != 1 || items[0].ID != "plain" {
+		t.Fatalf("ContextMenu fallback: %+v", items)
+	}
+	app.ContextMenuAt = func(_ *int, _ string, p MouseEvent) []MenuItem {
+		pressed = p
+		return []MenuItem{{ID: "at"}}
+	}
+	if items := contextMenuFor(app, "doc", press); len(items) != 1 || items[0].ID != "at" || pressed != press {
+		t.Fatalf("ContextMenuAt: %+v press %+v", items, pressed)
 	}
 }

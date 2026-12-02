@@ -36,6 +36,11 @@ type App[S any] struct {
 	// is then delivered as usual); a shown menu consumes the click, and the
 	// choice arrives as a MenuEvent with Target set.
 	ContextMenu func(s *S, target string) []MenuItem
+	// ContextMenuAt is ContextMenu with the press that opens the menu
+	// (position, modifiers, and for an input the caret under it), for a
+	// menu that depends on where inside the node the click landed. It takes
+	// precedence over ContextMenu when both are set.
+	ContextMenuAt func(s *S, target string, press MouseEvent) []MenuItem
 	// Windows, when set, declares the app's secondary windows for the
 	// state, read like View after every change: a window appears when
 	// declared and closes when no longer declared. View draws each (see

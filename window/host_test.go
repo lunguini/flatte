@@ -55,14 +55,15 @@ func (b *fakeBackend) drain(t *testing.T, want int) {
 }
 
 type testState struct {
-	events  []flatte.Event
-	layouts int
-	count   int
-	quitOn  rune
-	pointer flatte.PointerShape
-	root    func(*testState) layout.Node
-	content string
-	exited  bool
+	events    []flatte.Event
+	menuPress flatte.MouseEvent
+	layouts   int
+	count     int
+	quitOn    rune
+	pointer   flatte.PointerShape
+	root      func(*testState) layout.Node
+	content   string
+	exited    bool
 }
 
 func testApp(s *testState) flatte.App[testState] {
