@@ -1275,6 +1275,7 @@ flatui/layout package layout
   const IconInfo IconName = 13
   const IconJavaScript IconName = 49
   const IconLibrary IconName = 38
+  const IconLightBulb IconName = 64
   const IconMarkdown IconName = 47
   const IconMinus IconName = 10
   const IconNext IconName = 29

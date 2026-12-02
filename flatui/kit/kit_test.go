@@ -167,6 +167,18 @@ func TestActionTextGlyphUsesWindowTextWidthAndTwoTerminalCells(t *testing.T) {
 	}
 }
 
+func TestActionTextGlyphTakesItsFullTerminalWidth(t *testing.T) {
+	for glyph, want := range map[string]string{"Replace": "Replace|", "表": "表|", "M": "M |"} {
+		root := layout.Row{Align: layout.AlignStart, Children: []layout.Node{
+			Action{Icon: layout.IconNone, Glyph: glyph}.Layout(), layout.Label{Text: "|"},
+		}}
+		got := strings.TrimRight(stripANSI(layout.Compose(root, 12, 1).Frame), " \n")
+		if got != want {
+			t.Errorf("glyph %q renders %q, want %q", glyph, got, want)
+		}
+	}
+}
+
 // A card's rows sit a step in from its sides, as far as from its top and
 // bottom (one step above the first and below the last), so the text is
 // never closer to the card's edge than to the row above it.

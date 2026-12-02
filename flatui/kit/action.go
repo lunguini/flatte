@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -28,7 +30,7 @@ func (a Action) Layout() layout.Node {
 	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Interactive: a.ID != ""}}
 	var children []layout.Node
 	if a.Icon == layout.IconNone {
-		nb.W = (layout.Size{Kind: layout.SizeAuto}).Cells(2)
+		nb.W = (layout.Size{Kind: layout.SizeAuto}).Cells(max(2, ansi.StringWidth(g)))
 		inset := layout.Points(actionTextInsetPoints).Cells(0)
 		children = []layout.Node{
 			&layout.Spacer{NodeBase: layout.NodeBase{W: inset}},
@@ -46,7 +48,7 @@ func (a Action) Layout() layout.Node {
 }
 
 // An Action's box and icon widths in a window (two cells each in a
-// terminal: the glyph and a space).
+// terminal: the glyph and a space; a longer text glyph takes its full width).
 const (
 	actionPoints          = 16
 	actionIconPoints      = 10

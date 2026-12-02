@@ -106,6 +106,8 @@ const (
 	// IconAsterisk is an eight-pointed asterisk (✻): an assistant or agent,
 	// beside IconSparkle's four points.
 	IconAsterisk
+	// IconLightBulb is a light bulb: a hint, a suggestion, a quick fix.
+	IconLightBulb
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

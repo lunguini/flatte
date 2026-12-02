@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconAsterisk: the file-type marks, then the IDE
+// IconMarkdown through IconLightBulb: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -248,6 +248,18 @@ func outline() Shape {
 }
 
 // asterisk is eight rays from the center (✻), four strokes through it.
+// lightBulb is a round bulb on a short neck and base.
+func lightBulb() Shape {
+	bulb := arc(Point{0, -0.14}, 0.26, 0.26, 140, 400)
+	bulb = append(bulb, Point{0.12, 0.18}, Point{-0.12, 0.18})
+	bulb = append([]Point{{-0.12, 0.18}}, bulb...)
+	return Shape{Strokes: []Stroke{
+		line(bulb...),
+		line(Point{-0.11, 0.3}, Point{0.11, 0.3}),
+		line(Point{-0.06, 0.42}, Point{0.06, 0.42}),
+	}}
+}
+
 func asterisk() Shape {
 	var sh Shape
 	for i := range 4 {

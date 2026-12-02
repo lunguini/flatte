@@ -83,7 +83,7 @@ func TestIconShapes(t *testing.T) {
 
 func TestFileTypeIconsStayInTheirBox(t *testing.T) {
 	const cx, cy, s = 50.0, 40.0, 14.0
-	for name := layout.IconMarkdown; name <= layout.IconAsterisk; name++ {
+	for name := layout.IconMarkdown; name <= layout.IconLightBulb; name++ {
 		g, ok := symbol(name, cx, cy, s)
 		if !ok || len(g.polys)+len(g.circles) == 0 {
 			t.Fatalf("icon %d has no shape", name)
