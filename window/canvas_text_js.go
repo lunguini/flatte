@@ -26,8 +26,13 @@ type canvasFont struct {
 func (t canvasTextLayout) font(style layout.TextStyle) canvasFont {
 	th := t.theme
 	style = resolveStyle(style, th.palette(), th.typeScale())
-	size := th.FontSize
-	family := th.Font
+	size, family := th.FontSize, th.Font
+	if style.Role == layout.TextCode { // the code font at the code size
+		size, family = th.monoSize(), th.MonoFont
+		if family == "" {
+			family = canvasMonoFamily
+		}
+	}
 	if style.Role == layout.TextTitle {
 		size, style.Bold = th.TitleSize, true
 	}
@@ -93,6 +98,9 @@ func canvasCSSFamily(family string) string {
 	return `"` + strings.ReplaceAll(family, `"`, `\"`) + `"`
 }
 
+// canvasMonoFamily is the code font where a theme names none.
+const canvasMonoFamily = "ui-monospace, SFMono-Regular, Menlo, monospace"
+
 func (t canvasTextLayout) monoFont() canvasFont {
 	return t.faceFont(layout.FaceCode, layout.TextStyle{Role: layout.TextBody}, 1)
 }
@@ -109,7 +117,7 @@ func (t canvasTextLayout) faceFont(f layout.Face, style layout.TextStyle, scale 
 	}
 	size *= scale
 	if family == "" {
-		family = "ui-monospace, SFMono-Regular, Menlo, monospace"
+		family = canvasMonoFamily
 	}
 	return t.fontFamily(style, size, family)
 }

@@ -30,6 +30,10 @@ const (
 	TextStrong
 	// TextPageTitle is a page's one heading (PageTitle).
 	TextPageTitle
+	// TextCode is code outside an editor: a completion's names and
+	// signatures, a symbol. A GUI sets it in the theme's code font at the
+	// code size (theme.TypeScale.Code); a terminal draws it as body text.
+	TextCode
 )
 
 // TextStyle is a role plus optional overrides applied on top of it. Nil
@@ -144,6 +148,11 @@ type Label struct {
 	// zero value are left aligned; AlignCenter and AlignEnd center or right
 	// align every line, including wrapped lines.
 	Align Align
+	// Reserve makes an Auto-width label at least as wide as each of these
+	// texts would be (a run with a zero Style in the label's), while it
+	// shows its own: give every row's name the others' and the columns
+	// after the names line up. One line; not with Wrap.
+	Reserve []Run
 }
 
 // Run is a span of a Label's text in a style of its own.
@@ -358,7 +367,30 @@ func (l Label) Size() (Size, Size) {
 	if l.Wrap && l.W.Kind == SizeAuto {
 		w = Grow(1)
 	}
+	if w.Kind == SizeContent {
+		inset := l.insetSides().horiz()
+		for _, r := range l.reserved() {
+			w.Value = max(w.Value, satAdd(ansi.StringWidth(r.Text), inset))
+		}
+	}
 	return w, h
+}
+
+// reserved is Reserve with each run's text cased and style resolved as
+// its runs are; nil for a label that does not reserve (Wrap, a set width).
+func (l Label) reserved() []Run {
+	if len(l.Reserve) == 0 || l.Wrap || l.W.Kind != SizeAuto {
+		return nil
+	}
+	out := make([]Run, len(l.Reserve))
+	for i, r := range l.Reserve {
+		if r.Style.zero() {
+			r.Style = l.Style
+		}
+		r.Text = cased(r.Text, r.Style)
+		out[i] = r
+	}
+	return out
 }
 
 func (l Label) Render(r Rect) string {

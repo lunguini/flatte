@@ -75,3 +75,29 @@ func TestTextStyleFontSetsTheFamily(t *testing.T) {
 		t.Error("Fl Mono and the theme's font are one font")
 	}
 }
+
+// Code text is set in the theme's code font at the code size, as the
+// editor's cells are, and keeps its emphasis.
+func TestTextCodeIsTheCodeFont(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	mono, err := os.ReadFile("testdata/flat-mono.ttf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registerFonts([][]byte{mono}); err != nil {
+		t.Fatal(err)
+	}
+	th := newTheme(Theme{Font: "Helvetica", MonoFont: "Fl Mono", MonoSize: 15})
+	code := th.styleFont(layout.TextStyle{Role: layout.TextCode})
+	if code.ref != th.font(fontKey{mono: true}).ref {
+		t.Fatal("code text is not the theme's code font")
+	}
+	if bold := th.styleFont(layout.TextStyle{Role: layout.TextCode, Bold: true}); bold.ref == code.ref || bold.width("iiii") != bold.width("MMMM") {
+		t.Error("bold code text is not a bold code font")
+	}
+	if c := th.styleFont(layout.TextStyle{Role: layout.TextCode, Color: layout.ColorSecondary}); c.ref != code.ref {
+		t.Error("a color changed the code font")
+	}
+}

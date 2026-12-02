@@ -683,6 +683,10 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 			return w, h
 		}
 		tw, th := p.label(l, 0)
+		for _, r := range l.reserved() {
+			rw, _ := p.text(r.Text, r.Style, 0)
+			tw = max(tw, rw)
+		}
 		return p.content(l.NodeBase, tw, th)
 	case Text:
 		cw, ch := measureString(l.String)

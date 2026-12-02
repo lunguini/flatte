@@ -1,24 +1,146 @@
 package kit
 
 import (
+	"slices"
+
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
 // Popover is a raised panel over the frame: a quick-open list, a menu of
-// choices. Anchor places it under the node with that ID (empty: centered);
-// Width is its width (zero: its content's).
+// choices, a completion list. Anchor places it under the node with that
+// ID (empty: centered); Width is its width (zero: its content's).
+//
+// From the top: Field (a search field), Children (anything, edge to
+// edge), then a list of Rows and a Footer. The list stands a step in
+// from the panel's edges in a window, so a selected row's rounded fill
+// floats inside it as a macOS menu's does; a terminal keeps the rows
+// against its border.
 type Popover struct {
 	ID       string
 	Anchor   string
 	Width    layout.Size
 	Children []layout.Node
+	// Field heads the popover: the query a quick open filters by (an
+	// Input with a Grow width). It spans the panel in a window, a cell in
+	// from the border in a terminal.
+	Field layout.Node
+	// Rows is the list: their details line up in one column (ListRow.Detail),
+	// and each Group's caption stands over its first row.
+	Rows []ListRow
+	// Empty is what the list says while Rows is empty ("": nothing).
+	Empty string
+	// Footer is text under the list past a hairline, wrapped and inset as
+	// the rows' text is: the selected item's documentation, a hint.
+	Footer string
 }
 
 func (p Popover) Layout() layout.Node {
+	var kids []layout.Node
+	if p.Field != nil {
+		edge := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(0).Cells(1), NoPadding: true}}
+		kids = append(kids,
+			layout.Row{NodeBase: layout.NodeBase{H: layout.ControlSize(), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{edge, p.Field, edge}},
+			layout.Col{NodeBase: layout.NodeBase{H: layout.Points(0).Cells(1), NoPadding: true}}) // the list's inset in a window
+	}
+	kids = append(kids, p.Children...)
+	if list := p.list(); list != nil {
+		kids = append(kids, list)
+	}
 	return layout.Col{
 		// The border band is the inset: no padding on top of it.
 		NodeBase: layout.NodeBase{ID: p.ID, Overlay: true, Anchor: p.Anchor, W: p.Width, NoPadding: true,
 			Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
-		Children: p.Children,
+		Children: kids,
 	}
 }
+
+// list is the rows, the empty text and the footer, inset by menuInset in
+// a window; nil when there is none of them.
+func (p Popover) list() layout.Node {
+	items := listRows(p.Rows)
+	if len(p.Rows) == 0 && p.Empty != "" {
+		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: layout.RowSize(), PadLeft: 1, PadRight: 1}, Text: p.Empty,
+			Style: layout.TextStyle{Color: layout.ColorSecondary}, Truncate: true})
+	}
+	if p.Footer != "" {
+		gap := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(menuInset).Cells(0), NoPadding: true}}
+		items = append(items, gap, layout.Rule{Hairline: true}, gap,
+			layout.Label{NodeBase: layout.NodeBase{PadLeft: 1, PadRight: 1}, Text: p.Footer, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	// A list in a popover of its content's width is as wide as its rows;
+	// in a set width it fills it.
+	w := layout.Grow(1)
+	if p.Width.Kind == layout.SizeAuto {
+		w = layout.Auto()
+	}
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
+	edge := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(menuInset).Cells(0), NoPadding: true}}
+	return layout.Col{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
+		edge,
+		layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
+			side, layout.Col{NodeBase: layout.NodeBase{W: w, NoPadding: true}, Children: items}, side,
+		}},
+		edge,
+	}}
+}
+
+// menuInset is how far a popover's list stands in from its edges in a
+// window, in points: a selection floats inside the panel.
+const menuInset = 4
+
+// listRows lays rows out as a list: each Group's caption over its first
+// row, and the details in one column, past the widest titles.
+func listRows(rows []ListRow) []layout.Node {
+	lineup := widestTitles(rows)
+	out := make([]layout.Node, 0, len(rows))
+	group := ""
+	for i, r := range rows {
+		if r.Group != "" && (i == 0 || r.Group != group) {
+			// A later group's caption stands off the rows above it, low in
+			// the bar height, nearer its own rows (as a Section's).
+			h := layout.BarSize()
+			if len(out) == 0 {
+				h = layout.RowSize()
+			}
+			out = append(out, layout.Row{NodeBase: layout.NodeBase{H: h, PadLeft: 1, PadRight: 1}, Align: layout.AlignEnd, Children: []layout.Node{
+				layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.RowSize()}, Text: r.Group, Style: layout.TextStyle{Role: layout.TextCaption}, Truncate: true},
+			}})
+		}
+		group = r.Group
+		if r.Detail != "" {
+			r.lineup = lineup
+		}
+		out = append(out, r.Layout())
+	}
+	return out
+}
+
+// widestTitles is the few longest titles of the rows with a detail: the
+// widest of them in a window's font is among them.
+func widestTitles(rows []ListRow) []string {
+	var titles []string
+	for _, r := range rows {
+		if r.Detail == "" {
+			continue
+		}
+		t := r.Title
+		if len(r.Runs) > 0 {
+			t = ""
+			for _, run := range r.Runs {
+				t += run.Text
+			}
+		}
+		titles = append(titles, t)
+	}
+	slices.SortStableFunc(titles, func(a, b string) int { return ansi.StringWidth(b) - ansi.StringWidth(a) })
+	return slices.Compact(titles[:min(len(titles), lineupTitles)])
+}
+
+// lineupTitles is how many of the longest titles a row measures itself
+// against.
+const lineupTitles = 3

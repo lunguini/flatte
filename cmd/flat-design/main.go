@@ -564,11 +564,11 @@ func componentsPage(s *State) layout.Node {
 	}}
 	kids := []layout.Node{body}
 	if s.popover {
-		kids = append(kids, kit.Popover{ID: idPopover, Anchor: idOpen, Width: layout.Fixed(36), Children: []layout.Node{
-			kit.ListRow{Icon: layout.IconFile, Title: "main.go", Meta: "cmd/flat-design", Selected: true, Active: true}.Layout(),
-			kit.ListRow{Icon: layout.IconFile, Title: "theme.go", Meta: "theme"}.Layout(),
-			kit.ListRow{Icon: layout.IconFile, Title: "kit.go", Meta: "flatui/kit"}.Layout(),
-		}}.Layout())
+		kids = append(kids, kit.Popover{ID: idPopover, Anchor: idOpen, Width: layout.Fixed(36), Rows: []kit.ListRow{
+			{Icon: layout.IconFile, Title: "main.go", Meta: "cmd/flat-design", Selected: true, Active: true},
+			{Icon: layout.IconFile, Title: "theme.go", Meta: "theme"},
+			{Icon: layout.IconFile, Title: "kit.go", Meta: "flatui/kit"},
+		}, Footer: "Return opens the file."}.Layout())
 	}
 	return page("Components", "flatui/kit and the controls: built from the theme's roles, sizes and radii — turn the dials above; Tab moves focus.",
 		layout.Col{Children: kids})

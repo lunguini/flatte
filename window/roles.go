@@ -8,8 +8,9 @@ import (
 // resolveStyle turns the design roles a renderer has no font or color of
 // its own for into what it draws: captions, meta and page titles a size
 // and weight from the type scale, strong text bold, and color roles (and
-// the text roles' colors) an explicit Fg from the palette. Body, title and
-// subtle text keep their role, so the renderers' own fonts apply.
+// the text roles' colors) an explicit Fg from the palette. Body, title,
+// subtle and code text keep their role, so the renderers' own fonts apply
+// (code's is the theme's code font).
 func resolveStyle(s layout.TextStyle, p *ds.Palette, ts ds.TypeScale) layout.TextStyle {
 	size := func(spec ds.TextSpec) {
 		if s.Size == 0 {

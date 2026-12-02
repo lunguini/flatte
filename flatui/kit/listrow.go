@@ -73,6 +73,29 @@ type ListRow struct {
 	// Runs makes the title rich text in Title's place (a quick open's match
 	// highlights): a run with a zero Style takes the title's own.
 	Runs []layout.Run
+	// Detail is a column after the title (a signature, a type). In a list
+	// that lines its rows up (Popover.Rows), every row's detail starts at
+	// one edge, past the widest title; a row too narrow cuts the detail
+	// before the title. Its node is DetailID(ID).
+	Detail string
+	// Code sets the title, its Runs and the Detail in the code font
+	// (layout.TextCode): a completion's names, symbols.
+	Code bool
+	// Group is the group the row is in: a list that groups (Popover.Rows)
+	// puts it as a caption over the first row of each run of rows with one
+	// Group.
+	Group string
+	// lineup is the widest titles of the rows this one lines up with: its
+	// title is as wide as they are (Popover.Rows sets it).
+	lineup []string
+}
+
+// DetailID is the node ID of the detail column of the row with ID id.
+func DetailID(id string) string {
+	if id == "" {
+		return ""
+	}
+	return id + ".detail"
 }
 
 // Disclosure is a tree row's expand state (ListRow.Disclosure).
@@ -107,16 +130,41 @@ func (r ListRow) Layout() layout.Node {
 		kids = append(kids, Icon(r.Icon, iconColor(r)))
 	}
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
+	strong := r.Strong
 	if r.Selected && r.Active { // readable on the strong selection, dimmed or not
 		title.Color = layout.ColorDefault
-		if !r.Plain {
-			title.Role = layout.TextStrong
-		}
+		strong = strong || !r.Plain
 	}
-	if r.Strong {
+	runs := r.Runs
+	switch {
+	case r.Code:
+		title.Role, title.Bold = layout.TextCode, strong
+		runs = codeRuns(runs)
+	case strong:
 		title.Role = layout.TextStrong
 	}
-	kids = append(kids, layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: r.Runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd})
+	label := layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd}
+	if r.Detail != "" {
+		// The title keeps the widest one's width, so the details line up,
+		// and is laid out first: a narrow row cuts the detail.
+		label.W = layout.Auto()
+		widest := title
+		if r.Code {
+			widest.Bold = true
+		} else {
+			widest.Role = layout.TextStrong
+		}
+		for _, t := range r.lineup {
+			label.Reserve = append(label.Reserve, layout.Run{Text: t, Style: widest})
+		}
+		detail := layout.TextStyle{Role: layout.TextMeta}
+		if r.Code {
+			detail = layout.TextStyle{Role: layout.TextCode, Color: layout.ColorSecondary}
+		}
+		kids = append(kids, label, layout.Label{NodeBase: layout.NodeBase{ID: DetailID(r.ID)}, Text: r.Detail, Style: detail, Truncate: true}, layout.NewSpacer())
+	} else {
+		kids = append(kids, label)
+	}
 	if r.Meta != "" {
 		kids = append(kids, layout.Label{Text: r.Meta, Style: layout.TextStyle{Role: layout.TextMeta}, Truncate: true})
 	}
@@ -132,6 +180,29 @@ func (r ListRow) Layout() layout.Node {
 		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box},
 		Align:    layout.AlignCenter, Children: kids,
 	}
+}
+
+// codeRuns is runs in the code font: a run's own style keeps its color
+// and weight, a zero one still takes the title's.
+func codeRuns(runs []layout.Run) []layout.Run {
+	if len(runs) == 0 {
+		return nil
+	}
+	out := make([]layout.Run, len(runs))
+	for i, run := range runs {
+		if st := run.Style; st.Role == layout.TextBody && !zeroStyle(st) {
+			run.Style.Role = layout.TextCode
+		}
+		out[i] = run
+	}
+	return out
+}
+
+// zeroStyle reports whether s sets nothing, so a run takes its label's
+// style. (Its colors are interfaces, which == could panic on.)
+func zeroStyle(s layout.TextStyle) bool {
+	return s.Role == layout.TextBody && s.Color == layout.ColorDefault && s.Fg == nil && s.Bg == nil && s.Size == 0 && s.Leading == 0 && s.Font == "" &&
+		!s.Bold && !s.Italic && !s.Underline && !s.Strikethrough
 }
 
 // disclosurePoints is a chevron's width in a window (a cell in a terminal,

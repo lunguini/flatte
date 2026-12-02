@@ -455,7 +455,7 @@ whole viewport.
 | `layout.Row{Children: ...}` | Distribute children horizontally (main axis = width). |
 | `layout.Col{Children: ...}` | Distribute children vertically (main axis = height). |
 | `layout.Fit{Preferred: ..., Fallback: ...}` | Use `Preferred` when its measured width fits the assigned width, else `Fallback`. A points backend measures text in its active font; a cell backend measures cells. `Measure`, when set, supplies a separate tree for the width decision while `Preferred` remains the laid-out tree. Put IDs on nodes inside each branch. Only the chosen branch is laid out, including its overlays. `MinWidth` (e.g. `Points(80).Cells(10)`) is the least width `Preferred` needs as well: it lets a `Preferred` that grows fit (one that grows without it always falls back), and drops a truncating one when it would be too short to read. |
-| `layout.Label{Text: ..., Style: ...}` | Leaf of plain text with a semantic `TextStyle` (role + overrides); auto-sizes to it. Prefer it to `Text` for app text. `Wrap: true` wraps it by words at its width (cells in the terminal, the font in a window): it fills an Auto width, and its Auto height is the wrapped line count at the width it gets. `Align: layout.AlignStart`, `AlignCenter`, or `AlignEnd` aligns each line inside the label, including wrapped lines. `Runs: []layout.Run{{Text, Style, ID}, ...}` makes it rich text (replacing `Text`; a run with a zero `Style` takes the Label's), wrapping across runs. A run's optional `ID` makes its visible glyphs a mouse target; `MouseEvent.Target` is that ID and `TargetRect` is the fragment hit. `Selectable: true` lets a window user drag-select it and copy with ⌘C — the window draws the selection; the app still gets the clicks. `HoverFg: color` opt-in tints the entire named label, including runs, toward that color while hovered in a window; nil preserves run colors and the terminal ignores it. |
+| `layout.Label{Text: ..., Style: ...}` | Leaf of plain text with a semantic `TextStyle` (role + overrides); auto-sizes to it. Prefer it to `Text` for app text. `Wrap: true` wraps it by words at its width (cells in the terminal, the font in a window): it fills an Auto width, and its Auto height is the wrapped line count at the width it gets. `Align: layout.AlignStart`, `AlignCenter`, or `AlignEnd` aligns each line inside the label, including wrapped lines. `Runs: []layout.Run{{Text, Style, ID}, ...}` makes it rich text (replacing `Text`; a run with a zero `Style` takes the Label's), wrapping across runs. A run's optional `ID` makes its visible glyphs a mouse target; `MouseEvent.Target` is that ID and `TargetRect` is the fragment hit. `Selectable: true` lets a window user drag-select it and copy with ⌘C — the window draws the selection; the app still gets the clicks. `HoverFg: color` opt-in tints the entire named label, including runs, toward that color while hovered in a window; nil preserves run colors and the terminal ignores it. `Reserve: []layout.Run{...}` makes an Auto-width label at least as wide as each of those texts would be (a zero-`Style` run in the label's), measured by the host's font, while it shows its own: a column of rows' names, so what follows them lines up. |
 | `layout.Icon{Name: ..., Text: ..., Style: ...}` | A small symbol: the terminal shows `Text` in `Style`; a window draws the named shape (`IconChevronRight`, `IconDisclosureClosed`/`Open`, `IconDot`, `IconCircle`; `IconBlank` draws nothing — terminal-only decoration) in the same columns. Larger symbols — `IconCheck`, `IconClose`, `IconPlus`, `IconMinus`, `IconSearch`, `IconGear`, `IconInfo`, `IconWarning`, `IconError`, `IconArrowUp`/`Down`/`Left`/`Right`, `IconEllipsis`, `IconFolder`, `IconFile` — are 0.7 of a line, centered: give them two columns (`"✓ "`). `IconChevronLeft`/`Up`/`Down` match `IconChevronRight`. Media and app shapes: `IconPlay`, `IconPause`, `IconPrevious`, `IconNext`, `IconShuffle`, `IconRepeat`, `IconRepeatOne`, `IconSpeaker`, `IconHome`, `IconHeart`/`IconHeartOutline`, `IconClock`, `IconEqualizer`, `IconLibrary`. IDE shapes for pane toggles: `IconTerminal` (a prompt), `IconPanelBottom`, `IconSidebarLeft`, `IconSidebarRight`; `IconSparkle` (✦, an assistant or agent), `IconAsterisk` (✻, an eight-pointed asterisk, another agent's mark), `IconLightBulb` (a hint or quick fix; 💡 in a terminal). File-type marks, monochrome, for a file's row or tab (`IconFile` stays the fallback): `IconMarkdown` (M↓), the monograms `IconGo`, `IconJavaScript`, `IconTypeScript`, `IconPython`, `IconRust`, `IconBraces` (data), `IconSliders` (config), `IconImage`, `IconContainers` (a container recipe), `IconHammer` (a build recipe), `IconCertificate` (a license or lock file), `IconBook` (a README), `IconGit`, `IconText`; `kit.Icon` spells each in a terminal (`M↓`, `GO`, `{}`, `§`…). `IconOutline` is a short indented list (a document's outline, a file's definitions; `⊢` in a terminal). Names are shapes; the app decides what they mean. `IconNone` draws `Text` everywhere. |
 | `layout.Image{Source: img, Text: ..., Fit: ..., Aspect: true}` | A window draws `Source` (`ImageContain`, `ImageCover`, `ImageStretch`), one pixel to a point on Auto axes. Terminals always compose the half-block cell fallback (two vertical pixels per cell); `Run` overlays a real PNG image in kitty, Ghostty, WezTerm, and Warp when their environment identifies the Kitty graphics protocol and the full content box is visible. The terminal renderer assumes 8×16 pixels per cell when scaling PNGs and deriving aspect height. With `Aspect: true`, an Auto height is derived in the same layout pass from the solved width and the source's pixel ratio, so `Image{Source: img, Aspect: true, W: layout.Grow(1)}` fills its column at the picture's own height; `H: layout.Auto().AtMost(360)` caps that height (360pt, 23 lines in a terminal). An Auto width keeps the `Text` size, so give such an image `Grow(1)`, `Fixed` or `Points` on `W`. Without `Aspect`, Auto sizing stays based on `Text`; size art explicitly with terminal cells or `Points` for a window. Set `FLATTE_IMAGES=cells` to keep only cell output; images are also disabled inside tmux and `screen`. `ASCII`/`NoTTY`, a missing source, or a box narrower than two cells shows `Text`, subtle and wrapped — use it as the description. Fully transparent pixels leave the cell half unpainted. Keep images in state: a window reads `Source` once, so give a new image to change it. |
 | `layout.Button{Label: ..., Default: ..., Disabled: ..., Focused: ...}` | A push button: `[ Label ]` in the terminal (bold when `Default`, label reversed when `Focused`, subtle when `Disabled`), a native bezel in a window (the accent when `Default`). |
@@ -582,8 +582,10 @@ back), as a font picker shows each family in itself; terminals ignore it. `TextS
 `flatui.Subtle` are those roles for string frames, so both paths match.
 
 The design-system roles add `TextCaption` (small, semibold, upper case,
-muted), `TextMeta` (paths, counts, a row's second line), `TextStrong` and
-`TextPageTitle`, and `TextStyle.Color` names a color by role
+muted), `TextMeta` (paths, counts, a row's second line), `TextStrong`,
+`TextPageTitle` and `TextCode` (code outside an editor — a completion's
+names and signatures: a window sets it in the theme's code font,
+`window.Theme.MonoFont`, at the code size; a terminal as body text), and `TextStyle.Color` names a color by role
 (`ColorSecondary`, `ColorMuted`, `ColorAccent`, `ColorOnAccent`,
 `ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, …). Box fills by
 role follow the same palette: `FillCanvas`, `FillChrome` (headers,
@@ -769,7 +771,10 @@ on a tab or list row keeps a cut-off name's extension, "agentl….go", over
 title, meta, trailing nodes; `Selected` + `Active` is the strong
 selection, `Selected` alone the quiet one; `Indent` for trees; `Runs` for
 a rich title in `Title`'s place, a run with a zero `Style` taking the
-title's), `Icon` (a component's icon alone: 16pt in a window, its glyph in
+title's; `Detail` a column after the title — a signature — that a
+`Popover`'s rows line up past their widest title and cut before the
+title, at `kit.DetailID(id)`; `Code` sets the title, its runs and the
+detail in `TextCode`; `Group` captions a popover's run of rows), `Icon` (a component's icon alone: 16pt in a window, its glyph in
 a terminal), `Segmented`
 (uses `layout.Fit` to show options side by side while they fit, then a button
 with the selected value and a popup when narrow; toggle `Open` in app state
@@ -782,7 +787,13 @@ button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter outside the card, so the reset sits beside its row, and `kit.WithGutter` gives another row (a tree) that column), `EmptyState` and `Popover`.
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter outside the card, so the reset sits beside its row, and `kit.WithGutter` gives another row (a tree) that column), `EmptyState` and `Popover` (a raised overlay under `Anchor`: from the
+top an optional `Field` — a quick open's query, spanning the panel —
+`Children`, then `Rows []kit.ListRow` as a menu: a step in from the
+panel's edges in a window so the selection's rounded fill floats inside
+it, details lined up, each `Group`'s caption over its rows; `Empty` for no
+rows, and a `Footer` — documentation, a hint — under a hairline. The app
+passes content and state; the popover sets padding, fonts and colors).
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.
 Stateless: selection and values are app state, clicks are MouseEvents on
@@ -792,6 +803,10 @@ the IDs. Buttons stay `layout.Button` (`Default` primary, plain secondary,
 ```go
 kit.ListRow{ID: "file:3", Icon: layout.IconFile, Title: name, Meta: dir,
 	Selected: i == s.cursor, Active: s.focus == paneFiles}.Layout()
+
+kit.Popover{ID: "complete", Anchor: "caret", Width: layout.Fixed(48),
+	Rows: []kit.ListRow{{ID: "c:0", Title: "Println", Detail: "func(a ...any)", Code: true, Selected: true, Active: true}},
+	Footer: doc}.Layout()
 ```
 
 ### Controls

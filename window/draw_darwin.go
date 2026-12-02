@@ -211,8 +211,8 @@ func fontFor(k fontKey) font { return darkTheme.font(k) }
 // fonts are created once and live for the process.
 func (th theme) font(k fontKey) font {
 	id := fontID{fontKey: k, family: th.family, size: th.body, spacing: th.spacing}
-	if k.mono {
-		id.family, id.size = th.mono, th.monoSize
+	if k.mono { // one font whatever the role (code text, a cell grid)
+		id.family, id.size, id.role = th.mono, th.monoSize, layout.TextBody
 	} else if k.role == layout.TextTitle {
 		id.size = th.titleSize
 	}
@@ -279,7 +279,7 @@ func (th theme) font(k fontKey) font {
 
 func (th theme) styleFont(s layout.TextStyle) font {
 	s = resolveStyle(s, th.pal, th.ts)
-	return th.font(fontKey{role: s.Role, bold: s.Bold, italic: s.Italic, size: s.Size, leading: s.Leading, family: s.Font})
+	return th.font(fontKey{role: s.Role, bold: s.Bold, italic: s.Italic, mono: s.Role == layout.TextCode, size: s.Size, leading: s.Leading, family: s.Font})
 }
 
 // textLine is a shaped CoreText line. Call release.
