@@ -285,6 +285,31 @@ func TestLabelHoverForegroundCarriesIDToTextOp(t *testing.T) {
 	t.Fatal("scene has no text operation")
 }
 
+func TestBoxInsetRightStopsShortOfTheRight(t *testing.T) {
+	box := func(inset float64) (PointRect, PointRect) {
+		n := Col{Children: []Node{Row{NodeBase: NodeBase{ID: "row", W: Points(120), H: Fixed(2), Box: Box{Background: color.White, InsetRight: inset}}, Children: []Node{Label{Text: "x"}}}}}
+		sc := LayoutScene(n, 200, 100, testMetrics)
+		for _, op := range sc.Ops {
+			if b, ok := op.(BoxOp); ok {
+				return b.Rect, sc.Rects["row"]
+			}
+		}
+		t.Fatal("no box")
+		return PointRect{}, PointRect{}
+	}
+	full, _ := box(0)
+	inset, rect := box(32)
+	if inset.X != full.X || inset.W != full.W-32 || inset.Y != full.Y || inset.H != full.H {
+		t.Fatalf("inset %+v, full %+v", inset, full)
+	}
+	if rect.W != full.W {
+		t.Fatalf("layout rect %+v, want the whole width %v", rect, full.W)
+	}
+	if huge, _ := box(1e9); huge.W != 0 {
+		t.Fatalf("huge inset %+v", huge)
+	}
+}
+
 func TestBoxInsetYDrawsInsideTheRect(t *testing.T) {
 	row := func(inset float64) Node {
 		return Col{Children: []Node{Row{NodeBase: NodeBase{ID: "row", H: Fixed(2), Box: Box{Background: color.White, InsetY: inset}}, Children: []Node{Label{Text: "x"}}}}}

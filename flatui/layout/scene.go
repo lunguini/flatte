@@ -810,11 +810,14 @@ func (p *scenePainter) box(r, clip rect[float64], b Box) {
 		in = min(in, r.H/2)
 		r.Y, r.H = r.Y+in, r.H-2*in
 	}
+	if in := b.InsetRight; in > 0 && !math.IsInf(in, 1) {
+		r.W = max(r.W-in, 0)
+	}
 	if b.hasBorder() || b.hasBackground() || b.Fill != FillNone || b.Selected || b.Hover != nil || b.Interactive || b.Backdrop != nil || b.Resize != ResizeNone || b.ReportLeave || b.Edge != SideNone {
 		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: b, ID: p.id})
 	}
 	if b.Wash != FillNone { // a second box of the same shape, drawn over the first
-		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: Box{Fill: b.Wash, Round: b.Round, Flat: b.Flat, Tight: b.Tight}, ID: p.id})
+		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: Box{Fill: b.Wash, Round: b.Round, Flat: b.Flat, Tight: b.Tight, Pill: b.Pill}, ID: p.id})
 	}
 }
 

@@ -1001,15 +1001,16 @@ func TestSettingStacksWhenNarrow(t *testing.T) {
 }
 
 // A change to a setting moves nothing: its text wraps as before, its
-// control stays put and only the reset shows in its slot; and every row's
-// control ends at the same edge, whatever its width.
+// control stays put and only the reset shows in its gutter; and every row's
+// control ends at the same edge, whatever its width and whether or not it
+// has a reset (b has none).
 func TestSettingModifiedMovesNothing(t *testing.T) {
 	long := "A description long enough to wrap onto a second line beside its control, and further."
 	rows := func(modified bool) map[string]layout.Rect {
 		col := layout.Col{Children: []layout.Node{
 			Setting{ID: "a", Name: "Wrap", Description: long, Modified: modified, ResetID: "a.reset",
 				Control: layout.Toggle{NodeBase: layout.NodeBase{ID: "a.ctl"}, Kind: layout.ToggleSwitch}}.Layout(),
-			Setting{ID: "b", Name: "Width", Description: "Columns.", ResetID: "b.reset",
+			Setting{ID: "b", Name: "Width", Description: "Columns.", Modified: modified,
 				Control: layout.Button{NodeBase: layout.NodeBase{ID: "b.ctl"}, Label: "Pick a value"}}.Layout(),
 		}}
 		_, r := layout.SolveAndCompose(col, 100, 20)
@@ -1030,6 +1031,55 @@ func TestSettingModifiedMovesNothing(t *testing.T) {
 	a, b := after["a.ctl"], after["b.ctl"]
 	if a.X+a.W != b.X+b.W {
 		t.Errorf("controls end at %d and %d", a.X+a.W, b.X+b.W)
+	}
+}
+
+// In a Gutter section the reset is a small round button outside the card,
+// beside its row, and every row's control ends as far inside the card's
+// edge as its text starts from the other, with a reset or without, beside its text or stacked under it.
+func TestSettingResetOutsideTheCard(t *testing.T) {
+	row := func(id string, modified, stacked bool) layout.Node {
+		return Setting{ID: id, Name: "Name", Description: "What it does.", Modified: modified, ResetID: id + ".reset", Stacked: stacked,
+			Control: layout.Button{NodeBase: layout.NodeBase{ID: id + ".ctl", W: layout.Points(60), H: layout.ControlSize()}, Label: "Pick"}}.Layout()
+	}
+	tree := WithGutter(layout.Label{NodeBase: layout.NodeBase{ID: "tree", W: layout.Grow(1)}, Text: "tree"})
+	sec := Section{ID: "s", Card: true, Gutter: true, Children: []layout.Node{row("a", true, false), row("b", false, false), row("c", true, true), tree}}.Layout()
+	sc := layout.LayoutScene(sec, 600, 400, points)
+	var card layout.PointRect
+	var reset *layout.BoxOp
+	for _, op := range sc.Ops {
+		if b, ok := op.(layout.BoxOp); ok {
+			switch {
+			case b.Box.Fill == layout.FillRaised:
+				card = b.Rect
+			case b.ID == "a.reset":
+				reset = &b
+			}
+		}
+	}
+	edge := card.X + card.W
+	if s := sc.Rects["s"]; s.X+s.W-edge != settingGutter {
+		t.Errorf("the card ends %v short of the section, want the gutter %v", s.X+s.W-edge, float64(settingGutter))
+	}
+	if reset == nil || reset.Rect.X <= edge || reset.Rect.W != settingResetPoints || reset.Rect.H != settingResetPoints || !reset.Box.Pill {
+		t.Fatalf("reset %+v, want a %v-point circle right of the card's edge %v", reset, float64(settingResetPoints), edge)
+	}
+	a, b := sc.Rects["a.ctl"], sc.Rects["b.ctl"]
+	if a.X+a.W != b.X+b.W || edge-(a.X+a.W) != 2*points.Step {
+		t.Errorf("controls end at %v and %v, want two steps (the card's and the row's) inside the card's edge %v", a.X+a.W, b.X+b.W, edge)
+	}
+	mid := func(r layout.PointRect) float64 { return r.Y + r.H/2 }
+	if c := sc.Rects["c.reset"]; c.X != reset.Rect.X || mid(c) != mid(sc.Rects["c.ctl"]) {
+		t.Errorf("a stacked row's reset at %+v, want beside its row at x %v, level with its control %+v", c, reset.Rect.X, sc.Rects["c.ctl"])
+	}
+	if mid(reset.Rect) != mid(a) {
+		t.Errorf("reset at %+v, want level with its control %+v", reset.Rect, a)
+	}
+	if _, ok := sc.Rects["b.reset"]; ok {
+		t.Error("reset shown for a default value")
+	}
+	if tr := sc.Rects["tree"]; edge-(tr.X+tr.W) != points.Step {
+		t.Errorf("a row WithGutter ends at %v, want a step inside the card's edge %v", tr.X+tr.W, edge)
 	}
 }
 

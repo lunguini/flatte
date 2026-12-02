@@ -382,7 +382,9 @@ const (
 // InsetY draws all of that InsetY points inside the node's rect, top and
 // bottom, in a GUI — a gap between the rows of a list without changing
 // their layout (clicks in the gap still reach the node); terminals ignore
-// it.
+// it. InsetRight likewise stops it that many points short of the node's
+// right side: a gutter beside a card, in the card's node, for what its rows
+// put outside it (a setting's reset).
 //
 // Fill is a background by theme role, for when Background is nil: a GUI
 // paints the current theme's color for the role and follows the system's
@@ -436,6 +438,12 @@ type Box struct {
 	// Edge), in the same shape: FillInactive sets back a background tab on
 	// whatever ground it has. A terminal composes it into the background.
 	Wash Fill
+	// Pill rounds a Round box's ends fully in a GUI, its hover wash too: a
+	// circle when it is square, as a small round button. Terminals draw
+	// every box square.
+	Pill bool
+	// InsetRight: see InsetY.
+	InsetRight float64
 }
 
 // Side is one side of a box (Box.Edge).

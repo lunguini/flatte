@@ -234,6 +234,9 @@ func canvasSelectionRadius(r layout.PointRect, th Theme) float64 {
 }
 
 func canvasBoxFillRadius(box layout.Box, r layout.PointRect, th Theme) float64 {
+	if box.Pill { // a round button
+		return max(min(r.W/2, r.H/2), 0)
+	}
 	if box.Flat != layout.SideNone || box.Tight { // a tab or pane: the control radius
 		return max(min(th.look().radius, r.W/2, r.H/2), 0)
 	}

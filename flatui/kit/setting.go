@@ -9,10 +9,13 @@ import (
 //
 // Beside the text the control sits right-aligned in a column of fixed
 // width (ControlW), so every row's text ends at the same edge and a
-// control that grows or shrinks moves nothing else. After it is a slot
-// for the reset action, kept empty while the value is the default: a
-// change shows the reset without rewrapping the description or moving the
-// rows below. A changed value also draws the name in the accent.
+// control that grows or shrinks moves nothing else. The row ends in a
+// gutter for the reset, a small round button, kept empty while the value
+// is the default (and on a row with no ResetID): a change shows the reset
+// without rewrapping the description or moving anything, and every row's
+// control ends at the same edge. In a kit.Section with Gutter the gutter
+// lies outside the card, beside the row. A changed value also draws the
+// name in the accent.
 type Setting struct {
 	ID          string
 	Name        string
@@ -53,17 +56,25 @@ func (s Setting) Layout() layout.Node {
 	if s.Description != "" {
 		text = append(text, layout.Label{Text: s.Description, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true})
 	}
-	// The reset's slot is always there: only its content comes and goes.
-	reset := layout.Node(layout.Col{NodeBase: layout.NodeBase{W: layout.Points(actionPoints).Cells(2), NoPadding: true}})
+	// The gutter is always there: only the reset in it comes and goes. It
+	// is the control's height, level with the control: beside it on a row
+	// that stacks.
+	gutter := emptyGutter()
 	if s.Modified && s.ResetID != "" {
-		reset = Action{ID: s.ResetID, Icon: layout.IconReset, Glyph: "↺", Tooltip: "Reset to default"}.Layout()
+		gutter.Children = []layout.Node{
+			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW - settingGutter).Cells(1)}},
+			layout.NewSpacer(), resetButton(s.ResetID), layout.NewSpacer(),
+		}
 	}
 	stacked := func() layout.Node {
 		col := append([]layout.Node(nil), text...)
 		if s.Control != nil {
-			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: 1, Gap: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control, reset}})
+			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control}})
 		}
-		return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), PadLeft: 1, PadRight: 1}, Children: col}
+		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true}, Align: layout.AlignEnd, Children: []layout.Node{
+			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1}, Children: col},
+			gutter,
+		}}
 	}
 	if s.Stacked || s.Control == nil {
 		return stacked()
@@ -73,11 +84,43 @@ func (s Setting) Layout() layout.Node {
 		w = SettingControlW
 	}
 	cells := func(points int) int { return (points + 7) / 8 }
-	side := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), Gap: 2, PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter, Children: []layout.Node{
-		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Children: text},
-		layout.Row{NodeBase: layout.NodeBase{W: layout.Points(w).Cells(cells(w)), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{layout.NewSpacer(), s.Control}},
-		reset,
+	side := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{
+		layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2, PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Children: text},
+			layout.Row{NodeBase: layout.NodeBase{W: layout.Points(w).Cells(cells(w)), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{layout.NewSpacer(), s.Control}},
+		}},
+		gutter,
 	}}
-	least := w + settingTextMin + actionPoints + 48 // the gaps and the row's padding
+	least := w + settingTextMin + settingGutterW + 32 // the gap and the row's padding
 	return layout.Fit{Preferred: side, Fallback: stacked(), MinWidth: layout.Points(least).Cells(cells(least))}
+}
+
+// A Setting's gutter, in points: the card's right step (inside a Gutter
+// Section's surface) and the column outside it (settingGutter) the reset
+// is centered in.
+const (
+	settingGutter      = 32
+	settingGutterW     = settingGutter + 8
+	settingResetPoints = 20
+)
+
+func emptyGutter() layout.Row {
+	return layout.Row{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW).Cells(3), H: layout.ControlSize(), NoPadding: true}, Align: layout.AlignCenter,
+		Children: []layout.Node{layout.NewSpacer()}}
+}
+
+// WithGutter is n followed by an empty Setting gutter: a row of a Gutter
+// Section that is not a Setting (a list, a tree) stays inside the card, a
+// step from its edge.
+func WithGutter(n layout.Node) layout.Node {
+	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Align: layout.AlignStart, Children: []layout.Node{n, emptyGutter()}}
+}
+
+// resetButton is a Setting's reset: a small round button with the reset
+// icon, a wash at rest so it reads as a button outside the card.
+func resetButton(id string) layout.Node {
+	b := Action{ID: id, Icon: layout.IconReset, Glyph: "↺", Tooltip: "Reset to default"}.Layout().(layout.Row)
+	b.W, b.H = layout.Points(settingResetPoints).Cells(2), layout.Points(settingResetPoints).Cells(1)
+	b.Box.Pill, b.Box.Fill = true, layout.FillPressed
+	return b
 }

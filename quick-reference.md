@@ -782,7 +782,7 @@ button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` action in a slot that is always kept, so a change moves nothing), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them), `EmptyState` and `Popover`.
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter outside the card, so the reset sits beside its row, and `kit.WithGutter` gives another row (a tree) that column), `EmptyState` and `Popover`.
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.
 Stateless: selection and values are app state, clicks are MouseEvents on
@@ -1347,7 +1347,7 @@ fill on an unfilled strip, a plain gap between them (`Tabs.Gap`); the
 background tabs get the `FillInactive` wash over it; `Tabs.Plain` leaves the active tab's
 name unbolded. `kit.ListRow.Plain` does so for a selected row, `Strong` makes any row bold.
 `kit.PaneHeader.Bare` leaves a header on its pane's own surface,
-and `Box.Tight` gives a `Round` box the control radius tabs have. Terminals draw nothing for it, so mark the
+and `Box.Tight` gives a `Round` box the control radius tabs have, `Box.Pill` fully round ends (a circle when square: a small round button), and `Box.InsetRight` stops a box's drawing short of its right side (a card with a gutter beside it). Terminals draw nothing for it, so mark the
 node another way there as well (bold, a glyph). `Box.Flat` squares the two
 corners along one side of a `Round` box (`Flat: layout.SideBottom` rounds
 only the top, for a tab or a tab bar standing on the panel below); its

@@ -13,6 +13,12 @@ type Section struct {
 	// between them, as a settings form groups its rows (a GUI; a terminal
 	// keeps the blank line between them).
 	Card bool
+	// Gutter keeps a column right of a Card's surface, outside it, for
+	// what each row puts there: a Setting's reset. Setting rows always
+	// end in that column, so in a Gutter card their controls meet the
+	// card's edge and the reset sits beside the card; give other rows
+	// the column with WithGutter.
+	Gutter bool
 }
 
 func (s Section) Layout() layout.Node {
@@ -33,19 +39,25 @@ func (s Section) Layout() layout.Node {
 	// A row's text sits a step in from the card's sides (the card's step
 	// and the row's own), as a step sits above and below it: never closer
 	// to the edge than to the row above.
+	// With a Gutter the surface stops short of the rows' last column, and
+	// the rows bring the card's right step themselves.
+	inset, padRight := 0.0, 1
+	if s.Gutter {
+		inset, padRight = settingGutter, 0
+	}
 	rows := []layout.Node{space(cardInset, 0)}
 	for i, c := range s.Children {
 		if i > 0 {
 			rows = append(rows, space(cardInset, 0),
 				// The canvas, not the divider: the divider is near the
 				// raised fill in a dark palette.
-				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillCanvas}}},
+				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillCanvas, InsetRight: inset}}},
 				space(cardInset, 1))
 		}
 		rows = append(rows, c)
 	}
 	rows = append(rows, space(cardInset, 0))
-	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillRaised, Round: true, InsetRight: inset}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }

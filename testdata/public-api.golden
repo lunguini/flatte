@@ -1033,6 +1033,7 @@ flatui/kit package kit
   func Icon(name layout.IconName, c layout.TextColor) layout.Node
   func NameEnd(name string) int
   func OptionID(id string, i int) string
+  func WithGutter(n layout.Node) layout.Node
   method Action.Layout() layout.Node
   method Badge.Layout() layout.Node
   method Chip.Layout() layout.Node
@@ -1121,7 +1122,8 @@ flatui/kit package kit
   field Section.Title string [order=1]
   field Section.Children []layout.Node [order=2]
   field Section.Card bool [order=3]
-  struct Section fields=4 comparable=false
+  field Section.Gutter bool [order=4]
+  struct Section fields=5 comparable=false
   type Segmented struct
   field Segmented.ID string [order=0]
   field Segmented.Options []string [order=1]
@@ -1524,7 +1526,9 @@ flatui/layout package layout
   field Box.Flat Side [order=16]
   field Box.Tight bool [order=17]
   field Box.Wash Fill [order=18]
-  struct Box fields=19 comparable=true
+  field Box.Pill bool [order=19]
+  field Box.InsetRight float64 [order=20]
+  struct Box fields=21 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
