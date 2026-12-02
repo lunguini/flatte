@@ -13,17 +13,21 @@ import (
 // ID (empty: centered); Width is its width (zero: its content's, the
 // rows' titles as the host measures them).
 //
-// From the top: Field (a search field), Children (anything, edge to
-// edge), then a list of Rows and a Footer. The list stands a step in
-// from the panel's edges in a window, so a selected row's rounded fill
-// floats inside it as a macOS menu's does; a terminal keeps the rows
-// against its border.
+// From the top: a Header line, Field (a search field), Children
+// (anything, edge to edge), then a list of Rows and a Footer, and a
+// Preview. The list stands a step in from the panel's edges in a window,
+// so a selected row's rounded fill floats inside it as a macOS menu's
+// does; a terminal keeps the rows against its border. With all of them
+// it is a dialog: a Find in Files' mode and status, its fields, results
+// and the picked one's lines.
 type Popover struct {
-	ID       string
-	Anchor   string
-	Width    layout.Size
+	ID     string
+	Anchor string
+	Width  layout.Size
+	// Children is anything, edge to edge; over a list, a hairline parts
+	// them from it (a dialog's fields from its results).
 	Children []layout.Node
-	// Field heads the popover: the query a quick open filters by (an
+	// Field heads the popover (under a Header): the query a quick open filters by (an
 	// Input with a Grow width). It spans the panel in a window, a cell in
 	// from the border in a terminal.
 	Field layout.Node
@@ -35,10 +39,25 @@ type Popover struct {
 	// Footer is text under the list past a hairline, wrapped and inset as
 	// the rows' text is: the selected item's documentation, a hint.
 	Footer string
+	// Header is a line over the rest: a mode switch, a status, actions, a
+	// cell apart and centered on a control's height (a Spacer pushes the
+	// rest to its end).
+	Header []layout.Node
+	// ListRows holds the list that many rows tall however few Rows there
+	// are, so what is under it stays put as they change (0: as tall as
+	// its rows). Scrolling is the caller's: pass the rows shown.
+	ListRows int
+	// Preview is a body under the list past a hairline, edge to edge: the
+	// picked item's lines.
+	Preview layout.Node
 }
 
 func (p Popover) Layout() layout.Node {
 	var kids []layout.Node
+	if len(p.Header) > 0 {
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.ControlSize(), Gap: 1, PadLeft: 1, PadRight: 1},
+			Align: layout.AlignCenter, Children: p.Header})
+	}
 	if p.Field != nil {
 		edge := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(0).Cells(1), NoPadding: true}}
 		kids = append(kids,
@@ -47,7 +66,13 @@ func (p Popover) Layout() layout.Node {
 	}
 	kids = append(kids, p.Children...)
 	if list := p.list(); list != nil {
+		if len(p.Children) > 0 {
+			kids = append(kids, layout.Rule{Hairline: true})
+		}
 		kids = append(kids, list)
+	}
+	if p.Preview != nil {
+		kids = append(kids, layout.Rule{Hairline: true}, p.Preview)
 	}
 	return layout.Col{
 		// The border band is the inset: no padding on top of it.
@@ -57,7 +82,8 @@ func (p Popover) Layout() layout.Node {
 	}
 }
 
-// list is the rows, the empty text and the footer, inset by menuInset in
+// list is the rows, the empty text (both held ListRows tall) and the
+// footer, inset by menuInset in
 // a window; nil when there is none of them.
 func (p Popover) list() layout.Node {
 	rows := p.Rows
@@ -68,9 +94,14 @@ func (p Popover) list() layout.Node {
 		}
 	}
 	items := listRows(rows)
+	shown := len(p.Rows)
 	if len(p.Rows) == 0 && p.Empty != "" {
 		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: layout.RowSize(), PadLeft: 1, PadRight: 1}, Text: p.Empty,
 			Style: layout.TextStyle{Color: layout.ColorSecondary}, Truncate: true})
+		shown++
+	}
+	for ; shown < p.ListRows; shown++ {
+		items = append(items, layout.Col{NodeBase: layout.NodeBase{H: layout.RowSize(), NoPadding: true}})
 	}
 	if p.Footer != "" {
 		gap := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(menuInset).Cells(0), NoPadding: true}}

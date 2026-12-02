@@ -789,11 +789,16 @@ the app's), `Badge` with a `Tone`, `Chip` (a badge-shaped button, one line tall,
 groups),
 `Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter outside the card, so the reset sits beside its row, and `kit.WithGutter` gives another row (a tree) that column), `EmptyState` and `Popover` (a raised overlay under `Anchor`, `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the
-top an optional `Field` — a quick open's query, spanning the panel —
-`Children`, then `Rows []kit.ListRow` as a menu: a step in from the
+top a `Header` line — a mode switch, a status, actions, a cell apart —
+an optional `Field` — a quick open's query, spanning the panel —
+`Children` (past a hairline from a list under them), then `Rows
+[]kit.ListRow` as a menu: a step in from the
 panel's edges in a window so the selection's rounded fill floats inside
 it, details lined up, each `Group`'s caption over its rows; `Empty` for no
-rows, and a `Footer` — documentation, a hint — under a hairline. The app
+rows, `ListRows` to hold the list that many rows tall (the app scrolls and
+passes the rows shown), a `Footer` — documentation, a hint — under a
+hairline, and a `Preview` body under the list past its own hairline, edge
+to edge: with all of them it is a Find in Files dialog. The app
 passes content and state; the popover sets padding, fonts and colors).
 A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.

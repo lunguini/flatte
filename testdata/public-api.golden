@@ -1129,7 +1129,10 @@ flatui/kit package kit
   field Popover.Rows []ListRow [order=5]
   field Popover.Empty string [order=6]
   field Popover.Footer string [order=7]
-  struct Popover fields=8 comparable=false
+  field Popover.Header []layout.Node [order=8]
+  field Popover.ListRows int [order=9]
+  field Popover.Preview layout.Node [order=10]
+  struct Popover fields=11 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]

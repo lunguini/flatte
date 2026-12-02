@@ -243,3 +243,57 @@ func TestPopoverOfContentWidthStaysInTheFrame(t *testing.T) {
 		t.Fatalf("window popover %+v", r)
 	}
 }
+
+// ListRows holds the list that many rows tall however few rows it has,
+// so a preview under it stays put as the results change.
+func TestPopoverListRowsHoldsItsHeight(t *testing.T) {
+	preview := layout.Label{NodeBase: layout.NodeBase{ID: "pv"}, Text: "package main"}
+	pop := func(n int) layout.Node {
+		return Popover{ID: "pop", Width: layout.Fixed(30), Rows: completionRows()[:n], ListRows: 4, Preview: preview}.Layout()
+	}
+	empty := Popover{ID: "pop", Width: layout.Fixed(30), Empty: "No results", ListRows: 4, Preview: preview}.Layout()
+	want := layout.Compose(pop(4), 60, 20).Rects["pv"].Y
+	for _, n := range []layout.Node{pop(1), pop(3), empty} {
+		if got := layout.Compose(n, 60, 20).Rects["pv"].Y; got != want {
+			t.Fatalf("terminal: preview at %d, %d with four rows", got, want)
+		}
+	}
+	wantP := layout.LayoutScene(pop(4), 600, 400, points).Rects["pv"].Y
+	for _, n := range []layout.Node{pop(1), empty} {
+		if got := layout.LayoutScene(n, 600, 400, points).Rects["pv"].Y; got != wantP {
+			t.Fatalf("window: preview at %v, %v with four rows", got, wantP)
+		}
+	}
+}
+
+// A header line stands over the fields, the fields over the list past a
+// hairline, and the preview under the list past another, edge to edge.
+func TestPopoverHeaderChildrenAndPreview(t *testing.T) {
+	head := []layout.Node{layout.Label{NodeBase: layout.NodeBase{ID: "mode"}, Text: "Text"}, layout.NewSpacer(), layout.Label{NodeBase: layout.NodeBase{ID: "status"}, Text: "5 results"}}
+	field := layout.Input{NodeBase: layout.NodeBase{ID: "q", W: layout.Grow(1)}, Value: "handler"}
+	preview := layout.Label{NodeBase: layout.NodeBase{ID: "pv", W: layout.Grow(1)}, Text: "package main"}
+	p := Popover{ID: "pop", Width: layout.Fixed(40), Header: head, Children: []layout.Node{field}, Rows: completionRows(), ListRows: 6, Preview: preview}
+	c := layout.Compose(p.Layout(), 60, 30)
+	lines := strings.Split(stripANSI(c.Frame), "\n")
+	mode, status, q, a, d, pv, pop := c.Rects["mode"], c.Rects["status"], c.Rects["q"], c.Rects["a"], c.Rects["d"], c.Rects["pv"], c.Rects["pop"]
+	if mode.Y != pop.Y+1 || status.Y != mode.Y || status.X+status.W != pop.X+pop.W-2 || q.Y <= mode.Y {
+		t.Fatalf("header %+v %+v, field %+v in %+v", mode, status, q, pop)
+	}
+	if a.Y != q.Y+2 || !strings.Contains(lines[q.Y+1], "────") {
+		t.Fatalf("no hairline between the field %+v and the list %+v:\n%s", q, a, strings.Join(lines, "\n"))
+	}
+	if pv.Y != d.Y+2+2 || !strings.Contains(lines[pv.Y-1], "────") || pv.X != pop.X+1 || pv.W != pop.W-2 {
+		t.Fatalf("preview %+v under %+v in %+v:\n%s", pv, d, pop, strings.Join(lines, "\n"))
+	}
+	s := layout.LayoutScene(p.Layout(), 600, 400, points)
+	var rules []layout.PointRect
+	for _, op := range s.Ops {
+		if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == layout.FillPressed && b.Rect.H <= 1 {
+			rules = append(rules, b.Rect)
+		}
+	}
+	sp := s.Rects["pop"]
+	if len(rules) != 2 || rules[0].Y >= s.Rects["a"].Y || rules[1].Y >= s.Rects["pv"].Y || rules[1].W < sp.W-2*points.Border {
+		t.Fatalf("window rules %+v in %+v", rules, sp)
+	}
+}
