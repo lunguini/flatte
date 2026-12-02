@@ -207,3 +207,39 @@ func TestPopoverLaterGroupsStandOff(t *testing.T) {
 		t.Fatalf("a later group's caption takes %v, the first %v", later, first)
 	}
 }
+
+// A popover of its content's width is as wide as its widest row's text,
+// as the host measures it, its meta included.
+func TestPopoverOfContentWidthFitsItsTitles(t *testing.T) {
+	p := Popover{ID: "pop", Rows: []ListRow{
+		{ID: "a", Icon: layout.IconFile, Title: "Organize imports"},
+		{ID: "b", Icon: layout.IconFile, Title: "Fill struct", Meta: "not here"},
+	}}
+	m := proportional()
+	s := layout.LayoutScene(p.Layout(), 800, 400, m)
+	title, _ := m.MeasureText("Organize imports", layout.TextStyle{}, 0)
+	if a := s.Rects["a"]; a.W < title+16 || a.W > title+80 {
+		t.Fatalf("row %+v for a title %v wide", a, title)
+	}
+	c := layout.Compose(p.Layout(), 80, 20)
+	if a := c.Rects["a"]; a.W < len("Organize imports")+2 || a.W > 30 {
+		t.Fatalf("terminal row %+v", a)
+	}
+	if !strings.Contains(stripANSI(c.Frame), "not here") {
+		t.Fatalf("meta cut:\n%s", stripANSI(c.Frame))
+	}
+}
+
+// A content-width popover wider than the frame stays inside it and cuts
+// its titles.
+func TestPopoverOfContentWidthStaysInTheFrame(t *testing.T) {
+	long := strings.Repeat("Extract ", 20)
+	p := Popover{ID: "pop", Rows: []ListRow{{ID: "a", Title: long}}}
+	c := layout.Compose(p.Layout(), 40, 10)
+	if r := c.Rects["pop"]; r.X < 0 || r.X+r.W > 40 || !strings.Contains(stripANSI(c.Frame), "…") {
+		t.Fatalf("popover %+v:\n%s", r, stripANSI(c.Frame))
+	}
+	if r := layout.LayoutScene(p.Layout(), 300, 200, proportional()).Rects["pop"]; r.X < 0 || r.X+r.W > 300 {
+		t.Fatalf("window popover %+v", r)
+	}
+}

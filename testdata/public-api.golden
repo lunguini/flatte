@@ -1106,7 +1106,8 @@ flatui/kit package kit
   field ListRow.Code bool [order=17]
   field ListRow.Group string [order=18]
   field ListRow.<unexported> []string [order=19]
-  struct ListRow fields=20 comparable=false
+  field ListRow.<unexported> bool [order=20]
+  struct ListRow fields=21 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]

@@ -88,6 +88,9 @@ type ListRow struct {
 	// lineup is the widest titles of the rows this one lines up with: its
 	// title is as wide as they are (Popover.Rows sets it).
 	lineup []string
+	// natural sizes the row to its title rather than growing it: a list
+	// as wide as its content (a Popover without a Width).
+	natural bool
 }
 
 // DetailID is the node ID of the detail column of the row with ID id.
@@ -162,6 +165,9 @@ func (r ListRow) Layout() layout.Node {
 			detail = layout.TextStyle{Role: layout.TextCode, Color: layout.ColorSecondary}
 		}
 		kids = append(kids, label, layout.Label{NodeBase: layout.NodeBase{ID: DetailID(r.ID)}, Text: r.Detail, Style: detail, Truncate: true}, layout.NewSpacer())
+	} else if r.natural {
+		label.W = layout.Auto()
+		kids = append(kids, label, layout.NewSpacer())
 	} else {
 		kids = append(kids, label)
 	}

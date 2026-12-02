@@ -10,7 +10,8 @@ import (
 
 // Popover is a raised panel over the frame: a quick-open list, a menu of
 // choices, a completion list. Anchor places it under the node with that
-// ID (empty: centered); Width is its width (zero: its content's).
+// ID (empty: centered); Width is its width (zero: its content's, the
+// rows' titles as the host measures them).
 //
 // From the top: Field (a search field), Children (anything, edge to
 // edge), then a list of Rows and a Footer. The list stands a step in
@@ -59,7 +60,14 @@ func (p Popover) Layout() layout.Node {
 // list is the rows, the empty text and the footer, inset by menuInset in
 // a window; nil when there is none of them.
 func (p Popover) list() layout.Node {
-	items := listRows(p.Rows)
+	rows := p.Rows
+	if p.Width.Kind == layout.SizeAuto { // as wide as the titles
+		rows = slices.Clone(rows)
+		for i := range rows {
+			rows[i].natural = true
+		}
+	}
+	items := listRows(rows)
 	if len(p.Rows) == 0 && p.Empty != "" {
 		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: layout.RowSize(), PadLeft: 1, PadRight: 1}, Text: p.Empty,
 			Style: layout.TextStyle{Color: layout.ColorSecondary}, Truncate: true})
