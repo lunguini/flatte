@@ -29,6 +29,9 @@ type host struct {
 	cancel  context.CancelFunc
 	page    bool // a browser page has no process quit or native file panels
 	started bool
+	// launchFiles are files the system asked to open before the app
+	// started; Init's first step delivers them.
+	launchFiles []string
 
 	// stop ends the platform run loop. It is called on the UI thread.
 	stop     func()
@@ -389,6 +392,10 @@ func (h *host) start(width, height float64) {
 	if h.appearance != flatte.AppearanceUnknown {
 		events = append(events, flatte.AppearanceEvent{Appearance: h.appearance})
 	}
+	if len(h.launchFiles) > 0 {
+		events = append(events, flatte.OpenFilesEvent{Paths: h.launchFiles})
+		h.launchFiles = nil
+	}
 	step := h.session.Step(flatte.StepInput{Start: &resize, Events: events})
 	h.started = true
 	h.after(step)
@@ -525,6 +532,20 @@ func (h *host) activated(on bool) {
 	}
 	h.active = on
 	h.handle(flatte.FocusEvent{Focused: on})
+}
+
+// openFiles reports the system asking the app to open paths (Finder,
+// the Dock, `open -a`). Before the app starts they wait for its first
+// step, so a launch's files are never lost.
+func (h *host) openFiles(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	if !h.started {
+		h.launchFiles = append(h.launchFiles, paths...)
+		return
+	}
+	h.handle(flatte.OpenFilesEvent{Paths: paths})
 }
 
 // closeRequested reports the user asking to close window id.

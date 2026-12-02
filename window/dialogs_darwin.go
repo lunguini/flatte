@@ -124,7 +124,8 @@ func runAlert(d flatte.AlertDialog) flatte.DialogResult {
 	return flatte.DialogResult{Button: i, Checked: checked}
 }
 
-// urlPaths is the file paths of an NSArray of NSURLs.
+// urlPaths is the file paths of an NSArray of NSURLs; URLs that are not
+// files are left out.
 func urlPaths(urls objc.ID) []string {
 	if urls == 0 {
 		return nil
@@ -132,7 +133,11 @@ func urlPaths(urls objc.ID) []string {
 	n := objc.Send[int](urls, sel("count"))
 	paths := make([]string, 0, n)
 	for i := range n {
-		if p := urls.Send(sel("objectAtIndex:"), i).Send(sel("path")); p != 0 {
+		u := urls.Send(sel("objectAtIndex:"), i)
+		if !objc.Send[bool](u, sel("isFileURL")) {
+			continue
+		}
+		if p := u.Send(sel("path")); p != 0 {
 			paths = append(paths, plainString(p))
 		}
 	}

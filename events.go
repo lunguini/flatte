@@ -240,6 +240,14 @@ type DropEvent struct {
 	Window string
 }
 
+// OpenFilesEvent reports files or folders the system asked the app to
+// open: a document double-clicked in Finder, dropped on the app's Dock
+// icon, or opened with `open -a App file`. A window on macOS sends it, also
+// for files a launch was asked to open (they arrive with Init's first
+// events, never before). Terminal and browser hosts never send it: their
+// apps get paths as arguments instead.
+type OpenFilesEvent struct{ Paths []string }
+
 // LeaveEvent reports that the pointer left the node ID, whose Box asked for
 // it (layout.Box.ReportLeave), in a window: what an app holds still while
 // the pointer is there can move again. Terminals never send it; an app gets
@@ -261,3 +269,4 @@ func (MouseEvent) isEvent()      {}
 func (LayoutEvent) isEvent()     {}
 func (AppearanceEvent) isEvent() {}
 func (DropEvent) isEvent()       {}
+func (OpenFilesEvent) isEvent()  {}

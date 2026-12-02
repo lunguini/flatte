@@ -365,6 +365,8 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	h.active = opts.Desktop == nil // regular windows activate below
 	delegateActive = h.activated
 	defer func() { delegateActive = nil }()
+	delegateOpen = h.openFiles
+	defer func() { delegateOpen = nil }()
 	if session.QuitRequests() {
 		delegateQuit = h.quitRequested
 		defer func() { delegateQuit = nil }()
@@ -411,6 +413,9 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		win.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
 		win.Send(sel("makeFirstResponder:"), view)
 	}
+	// Launch Services hands a launch's files to the delegate as the app
+	// finishes launching: finish before Init, so its first step has them.
+	nsApp.Send(sel("finishLaunching"))
 	h.start(width, height)
 	if desktop != nil && !stopped {
 		desktop.activate(opts.Desktop.Shortcut)
@@ -444,6 +449,8 @@ var (
 	delegateActive    func(bool)
 	// delegateQuit, when set, answers ⌘Q instead of stopping (WithQuitRequests).
 	delegateQuit func()
+	// delegateOpen receives the files the system asks the app to open.
+	delegateOpen func([]string)
 )
 
 // newDelegate is the app and window delegate: quitting from the menu or
@@ -487,6 +494,13 @@ func newDelegate(stop func()) (objc.ID, error) {
 					}
 					if delegateStop != nil {
 						delegateStop()
+					}
+				}},
+				// Finder, the Dock and `open -a` ask the app to open files,
+				// at launch and while it runs.
+				{Cmd: sel("application:openURLs:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID, urls objc.ID) {
+					if delegateOpen != nil {
+						delegateOpen(urlPaths(urls))
 					}
 				}},
 				{Cmd: sel("applicationDidBecomeActive:"), Fn: func(objc.ID, objc.SEL, objc.ID) {

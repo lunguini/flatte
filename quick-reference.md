@@ -1075,6 +1075,14 @@ A window delivers files or text dropped on it as `DropEvent{Paths, Text}`,
 located (`X`, `Y`, `Target`, `TargetRect`) like a mouse event. A terminal
 pastes a dropped file's path instead (`PasteEvent`).
 
+On macOS, files the system asks the app to open (double-clicked in Finder,
+dropped on the Dock icon, `open -a App file`) arrive as
+`OpenFilesEvent{Paths}`, files and folders alike; the app bundle's
+`Info.plist` declares the document types (`CFBundleDocumentTypes`). The
+files a launch was asked to open come with Init's first events, so an app
+can open them instead of restoring its last session. Terminal and browser
+hosts never send it.
+
 ## Windows
 
 Declare secondary windows from state, like menus; `View` draws each one:

@@ -84,7 +84,9 @@
 //
 // Dialogs: OpenFile, SaveFile, and Alert show the system panels and alerts,
 // run after the handler that asked returns. Files or text dropped on the
-// window arrive as a DropEvent.
+// window arrive as a DropEvent. Files the system asks the app to open
+// (Finder, the Dock, `open -a`; the app bundle declares the document types)
+// arrive as an OpenFilesEvent, a launch's with Init's first events.
 // In a browser, Alert uses alert/confirm, file panels report ErrNoDialogs,
 // and drops include file names and plain text.
 //

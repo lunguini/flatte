@@ -376,6 +376,9 @@ flatte package flatte
   field OpenDialog.Multiple bool [order=3]
   field OpenDialog.Folders bool [order=4]
   struct OpenDialog fields=5 comparable=false
+  type OpenFilesEvent struct
+  field OpenFilesEvent.Paths []string [order=0]
+  struct OpenFilesEvent fields=1 comparable=false
   type Option interface
   interface Option method ConfigureRun(*RunConfig)
   type Panic struct
