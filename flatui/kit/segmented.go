@@ -28,18 +28,19 @@ func (s Segmented) Layout() layout.Node {
 	for i, o := range s.Options {
 		chosen := i == s.Selected
 		style := layout.TextStyle{Color: layout.ColorSecondary}
+		box := layout.Box{Round: true, Interactive: true}
 		if chosen {
-			style = layout.TextStyle{Role: layout.TextStrong}
+			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorOnAccent}
+			box = layout.Box{Round: true, Fill: layout.FillAccent}
 		}
-		// The chosen option is the selection, as a toggle that is on and a
-		// selected row are: a highlight on a canvas page and on a raised
-		// card alike (the raised fill vanished on a card). The control's
-		// focus lands on it alone. A plain Button fills the track's height
-		// and centers its label, a step from either side.
+		// The chosen option is filled with the accent, as a toggle that is
+		// on and a primary button are, its text in the accent's own text
+		// color: it reads on a canvas page and on a raised card alike. The
+		// control's focus lands on it alone. A plain Button fills the
+		// track's height and centers its label, a step from either side.
 		kids[i] = layout.Button{
-			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip,
-				Box: layout.Box{Selected: chosen, Round: true, Interactive: !chosen}},
-			Label: o, Style: style, Plain: true, Focused: chosen && s.Focused,
+			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box},
+			Label:    o, Style: style, Plain: true, Focused: chosen && s.Focused,
 		}
 	}
 	wide := layout.Row{

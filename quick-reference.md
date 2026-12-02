@@ -775,7 +775,8 @@ a terminal), `Segmented`
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
 to the control, and option IDs stay `kit.OptionID(id, i)`; the chosen option is
-the selection — the highlight a selected row has — on a canvas page and on a
+filled with the accent in the accent's text color (`FillAccent`,
+`ColorOnAccent`), as a switch that is on, on a canvas page and on a
 raised card alike, and the control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
