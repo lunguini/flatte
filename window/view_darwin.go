@@ -391,7 +391,7 @@ func viewMethods() []objc.MethodDef {
 			style := st.ui.frameCursorStyle()
 			p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, translucent: st.translucent, cellCaret: style}
 			p.presentation = st.ui.presentation()
-			p.draw(st.ui.withTip(scene, p.presentation), b.Size.Width, b.Size.Height)
+			st.ui.survive("Draw", func() { p.draw(st.ui.withTip(scene, p.presentation), b.Size.Width, b.Size.Height) })
 			switch {
 			case p.moving:
 				st.frameIn(fadeFrame)

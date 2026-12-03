@@ -519,7 +519,7 @@ func (p *canvasPage) draw() {
 	p.painter.marked = p.marked
 	p.painter.caretOn = p.caretOn
 	pres := p.host.surface.presentation()
-	p.painter.draw(p.host.surface.withTip(scene, pres), p.width(), p.height(), pres)
+	p.host.survive("Draw", func() { p.painter.draw(p.host.surface.withTip(scene, pres), p.width(), p.height(), pres) })
 	if pres.tipWait > 0 && !p.tipPending {
 		// A resting pointer's tooltip is due: draw again then.
 		p.tipPending = true

@@ -12,7 +12,8 @@ import (
 type Panic struct {
 	// In names what was running: "Init", "Handle KeyEvent", "View",
 	// "Menus", "update <name>", "work <name>" (off-loop Go, Latest or
-	// Stream work), and the like.
+	// Stream work), "Layout" and "Draw" (a window laying out or drawing
+	// the app's frame), and the like.
 	In    string
 	Value any
 	Stack []byte

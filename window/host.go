@@ -29,6 +29,9 @@ type host struct {
 	cancel  context.CancelFunc
 	page    bool // a browser page has no process quit or native file panels
 	started bool
+	// broken are the parts of showing a frame (survive) that panicked and
+	// have not run cleanly since.
+	broken map[string]bool
 	// launchFiles are files the system asked to open before the app
 	// started; Init's first step delivers them.
 	launchFiles []string
@@ -191,6 +194,8 @@ type ui interface {
 	// start of the lines.
 	scrollAcross(x, y, delta float64, acc *wheelAccumulator, mod flatte.Mod)
 	render() layout.Scene
+	// survive draws a frame in f: a panic goes to App.Panic (host.survive).
+	survive(in string, f func()) bool
 	// setAppearance is the active theme's, reported to View from the next
 	// render on.
 	setAppearance(flatte.Appearance)
@@ -1365,8 +1370,11 @@ func (s *surface) render() layout.Scene {
 			root = layout.Text{String: frame.Content}
 			s.cursor = frame.Cursor
 		}
-		s.scene = layout.LayoutScene(root, s.width, s.height, h.metrics)
+		laid := h.survive("Layout", func() { s.scene = layout.LayoutScene(root, s.width, s.height, h.metrics) })
 		s.dirty = false
+		if !laid { // the last scene stays
+			return s.scene
+		}
 		h.syncMenus()
 		// A selection lasts while its label does.
 		if sel := s.pres.sel; sel.ok {

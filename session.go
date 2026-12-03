@@ -293,7 +293,12 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		return app.NowPlaying(app.State)
 	}
 	s.step = func(input StepInput) StepResult { return stepSession(s, app, s.cell, input) }
+	var reportPanic func(string, any, []byte)
+	if catch != nil {
+		reportPanic = func(in string, value any, stack []byte) { catch.report(Panic{In: in, Value: value, Stack: stack}) }
+	}
 	sessionaccess.Register(s, sessionaccess.Access{
+		ReportPanic:         reportPanic,
 		SetQuitRequests:     func(on bool) { s.quitRequests = on },
 		SetPreciseScrolling: func(on bool) { s.preciseScrolling = on },
 		SetAsync: func(dispatch func(func()), clock sessionaccess.Clock) {

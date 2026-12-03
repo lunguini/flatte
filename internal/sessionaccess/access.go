@@ -50,6 +50,9 @@ type Access struct {
 	// SetPreciseScrolling turns WithPreciseScrolling on or off for host
 	// tests.
 	SetPreciseScrolling func(bool)
+	// ReportPanic hands a panic a host caught in its own work for the app
+	// (laying out or drawing a frame) to App.Panic; nil without one.
+	ReportPanic func(in string, value any, stack []byte)
 }
 
 type Helpers struct {
@@ -113,6 +116,15 @@ func RunTerminal(ctx context.Context, session any, media Media) error {
 		return access.RunTerminal(ctx, media)
 	}
 	return errors.New("sessionaccess: terminal driver is unavailable")
+}
+
+// PanicReporter is session's App.Panic for panics a host catches in its
+// own work (nil: the app has none, and the host lets them through).
+func PanicReporter(session any) func(in string, value any, stack []byte) {
+	if access, ok := For(session); ok {
+		return access.ReportPanic
+	}
+	return nil
 }
 
 // SetPreciseScrolling sets a session's WithPreciseScrolling policy, for

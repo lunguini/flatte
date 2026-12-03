@@ -307,7 +307,10 @@ under `recover`, and the hook runs on the loop with a `flatte.Panic` (`In` names
 what was running, `Value`, `Stack`; `Where()` is the first stack frame in the
 app's own code). The app goes on from its state as the panic left it; a View
 that panics shows its last frame and reports once until it draws again; work
-that panics folds nothing. Without the hook, panics end the process as before.
+that panics folds nothing. A window laying out or drawing a frame (`In`
+`"Layout"`, `"Draw"`) is caught too: it keeps its last scene, or skips the
+frame, and reports once until a frame lays out or draws again. Without the
+hook, panics end the process as before.
 
 ```go
 app.Panic = func(s *State, p flatte.Panic, fx flatte.Effects[State]) {
