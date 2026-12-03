@@ -56,6 +56,12 @@ import (
 // Bands are rounded boxes a GUI draws behind ranges of the grid's lines
 // (a code block in a Markdown editor), under the cells: see Band.
 // Terminals ignore them; style those cells yourself.
+//
+// Prose sets lines of the grid in proportional type in a GUI (a Markdown
+// editor's paragraphs): Prose[i], when its X is not empty, places line
+// i's columns from ScaleFrom at the points X gives and sets them in the
+// theme's UI font (see ProseLine). Carets, Bands and Below follow it;
+// terminals, Auto sizes and line counts ignore it.
 type Text struct {
 	NodeBase
 	String    string
@@ -67,7 +73,46 @@ type Text struct {
 	ScaleFrom int
 	Below     map[int]Node
 	Bands     []Band
+	Prose     []ProseLine
 }
+
+// ProseLine is a grid line set in proportional type (Text.Prose). X[c] is
+// the left edge of column ScaleFrom+c, in points from column ScaleFrom's,
+// and X[len(X)-1] the right edge of the last column it places; columns
+// past it follow on at the line's cell width. Its columns are set in the
+// theme's UI font at the code size times the line's Scale, bold and
+// italic as their cells are, except those in Code (ranges [from, to) of
+// the same columns), set in the grid's own font, as inline code is.
+// Measure X with LayoutEvent.MeasureProse, which sets text exactly so,
+// and the app's carets, clicks and wrapping match what is drawn. A prose
+// line may hold more columns than the rect has cells (narrow letters):
+// a grid with prose lines is as many columns wide as its widest line,
+// clipped to its rect.
+type ProseLine struct {
+	X    []float64
+	Code [][2]int
+}
+
+// on reports whether l places its line: X is not empty.
+func (l ProseLine) on() bool { return len(l.X) > 0 }
+
+// code reports whether column c (from ScaleFrom) is in l's Code.
+func (l ProseLine) code(c int) bool {
+	for _, r := range l.Code {
+		if c >= r[0] && c < r[1] {
+			return true
+		}
+	}
+	return false
+}
+
+// ProseMeasure measures text as a GUI sets a prose line (Text.Prose): the
+// runs in the theme's UI font, a run whose Style.Role is TextCode in the
+// code font, bold and italic as each Style says, at the code size times
+// scale. It returns the x of every byte boundary of the runs' joined text,
+// in points from its start: len(text)+1 nondecreasing values, a byte
+// inside a character at the character's start, the last the text's width.
+type ProseMeasure func(runs []Run, scale float64) []float64
 
 // Band is a rounded box behind lines [From, To) of a Text's grid in a
 // GUI, filled with Fill: from column Col (past a gutter) to the grid's

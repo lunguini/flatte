@@ -861,7 +861,10 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 			break
 		}
 		split := op.Cols // a run never crosses into a scaled line's scaled columns
-		if op.ScaleAt(y) != 1 {
+		switch {
+		case op.Prose(y):
+			split = op.ScaleFrom()
+		case op.ScaleAt(y) != 1:
 			split = scaleStart(op, y, cell)
 		}
 		for x := 0; x < op.Cols; {
@@ -878,10 +881,11 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 				continue
 			}
 			start, style := x, c.Style
+			prose := op.InProse(x, y)
 			var text strings.Builder
 			for x < op.Cols {
 				cc := buf.CellAt(x, y)
-				if cc == nil || !cc.Style.Equal(&style) || cc.Width > 1 && x > start || x == split && x > start {
+				if cc == nil || !cc.Style.Equal(&style) || cc.Width > 1 && x > start || x == split && x > start || op.InProse(x, y) != prose {
 					break
 				}
 				if _, ok := canvasGridGlyph(cc, 0, 0, 1, 1); ok {
@@ -896,6 +900,10 @@ func (p *canvasPainter) cells(op layout.CellsOp) {
 				if cc.Width > 1 {
 					break
 				}
+			}
+			if op.Prose(y) && start >= op.ScaleFrom() {
+				p.proseRun(op, text.String(), style, start, x, y, cell, !prose)
+				continue
 			}
 			p.cellRun(text.String(), style, at.X, at.Y, float64(x-start)*at.W, op.Face, at.H, s)
 		}
@@ -949,6 +957,14 @@ func (p *canvasPainter) cellFill(c rgba, x, y, w, h float64) {
 }
 
 func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, face layout.Face, line, scale float64) {
+	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
+	f := p.text.faceFont(face, fontStyle, scale)
+	p.cellRunIn(text, style, x, y, w, line, f, y+(line-(f.ascent+f.descent))/2+f.ascent)
+}
+
+// cellRunIn draws a run of cells w wide in the row of height line at y,
+// its text set in f on baseline base.
+func (p *canvasPainter) cellRunIn(text string, style uv.Style, x, y, w, line float64, f canvasFont, base float64) {
 	fg, bg, hasBG := p.cellColors(style)
 	if hasBG {
 		p.cellFill(bg, x, y, w, line)
@@ -956,9 +972,6 @@ func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, fa
 	if style.Attrs&uv.AttrConceal != 0 {
 		return
 	}
-	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
-	f := p.text.faceFont(face, fontStyle, scale)
-	base := y + (line-(f.ascent+f.descent))/2 + f.ascent
 	if strings.TrimSpace(text) != "" {
 		p.ctx.Set("font", f.css)
 		p.fill(colorFromRGBA(fg))
@@ -975,6 +988,17 @@ func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, fa
 		}
 		p.shape(underlineShape(style.Underline, x, w, base+max(f.descent*0.35, 1), 1, y+line), under)
 	}
+}
+
+// proseRun draws cells [from, to) of prose line y (layout.Text.Prose) at
+// the points op places them, in the UI font (code: the code font) at the
+// line's size, on the baseline of the grid's own font.
+func (p *canvasPainter) proseRun(op layout.CellsOp, text string, style uv.Style, from, to, y int, cell layout.CellSize, code bool) {
+	at, s := op.Cell(from, y, cell)
+	end, _ := op.Cell(to, y, cell)
+	f := p.text.proseFont(style.Attrs&uv.AttrBold != 0, style.Attrs&uv.AttrItalic != 0, code, s)
+	grid := p.text.faceFont(op.Face, layout.TextStyle{Role: layout.TextBody}, s)
+	p.cellRunIn(text, style, at.X, at.Y, end.X-at.X, at.H, f, at.Y+(at.H-(grid.ascent+grid.descent))/2+grid.ascent)
 }
 
 func (p *canvasPainter) cellShape(shape cellShape, style uv.Style, x, y, w, h float64) {

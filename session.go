@@ -226,6 +226,8 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 				Line:       layout.Line,
 				Faces:      maps.Clone(layout.Faces),
 				Window:     layout.Window,
+
+				MeasureProse: layout.MeasureProse,
 			}
 		}
 		s.trace(ev)

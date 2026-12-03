@@ -158,15 +158,18 @@ type widthKey struct {
 
 // widthCache is a bounded cache in two generations: when the current one
 // fills it becomes the previous, so text still in use survives the turn.
-type widthCache struct {
-	mu        sync.Mutex
-	cur, prev map[widthKey]float64
-	limit     int
-}
+type widthCache = twoGen[float64]
 
 var widths = &widthCache{limit: 4096}
 
-func (c *widthCache) get(k widthKey) (float64, bool) {
+// twoGen is a bounded cache of shaped text's measures in two generations.
+type twoGen[V any] struct {
+	mu        sync.Mutex
+	cur, prev map[widthKey]V
+	limit     int
+}
+
+func (c *twoGen[V]) get(k widthKey) (V, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if w, ok := c.cur[k]; ok {
@@ -179,15 +182,15 @@ func (c *widthCache) get(k widthKey) (float64, bool) {
 	return w, ok
 }
 
-func (c *widthCache) put(k widthKey, w float64) {
+func (c *twoGen[V]) put(k widthKey, w V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.store(k, w)
 }
 
-func (c *widthCache) store(k widthKey, w float64) {
+func (c *twoGen[V]) store(k widthKey, w V) {
 	if c.cur == nil || len(c.cur) >= c.limit {
-		c.prev, c.cur = c.cur, make(map[widthKey]float64, c.limit)
+		c.prev, c.cur = c.cur, make(map[widthKey]V, c.limit)
 	}
 	c.cur[k] = w
 }
@@ -372,7 +375,8 @@ func (th theme) metrics() layout.Metrics {
 			}
 			return w, h
 		},
-		RunRects: th.runRects,
+		RunRects:     th.runRects,
+		MeasureProse: th.measureProse,
 	}
 }
 
@@ -1312,7 +1316,10 @@ func (p *painter) cells(op layout.CellsOp) {
 			break
 		}
 		split := op.Cols // a run never crosses into the scaled columns
-		if op.ScaleAt(y) != 1 {
+		switch {
+		case op.Prose(y):
+			split = op.ScaleFrom()
+		case op.ScaleAt(y) != 1:
 			split = scaleStart(op, y, g.cell)
 		}
 		x := 0
@@ -1331,10 +1338,11 @@ func (p *painter) cells(op layout.CellsOp) {
 				continue
 			}
 			start, style := x, c.Style
+			prose := op.InProse(x, y)
 			var run strings.Builder
 			for x < op.Cols {
 				cc := buf.CellAt(x, y)
-				if cc == nil || !cc.Style.Equal(&style) || (cc.Width > 1 && x > start) || x == split && x > start {
+				if cc == nil || !cc.Style.Equal(&style) || (cc.Width > 1 && x > start) || x == split && x > start || op.InProse(x, y) != prose {
 					break
 				}
 				if _, ok := gridGlyph(cc, 0, 0, 1, 1); ok {
@@ -1349,6 +1357,10 @@ func (p *painter) cells(op layout.CellsOp) {
 				if cc.Width > 1 {
 					break
 				}
+			}
+			if op.Prose(y) && start >= op.ScaleFrom() {
+				p.proseRun(op, run.String(), style, start, x, y, g, !prose)
+				continue
 			}
 			p.cellRun(run.String(), style, at.X, at.Y, float64(x-start)*at.W, row)
 		}
@@ -1429,29 +1441,47 @@ func (p *painter) snap(v float64) float64 {
 }
 
 func (p *painter) cellRun(text string, st uv.Style, x, y, w float64, g grid) {
+	k := g.font
+	k.bold, k.italic = st.Attrs&uv.AttrBold != 0, st.Attrs&uv.AttrItalic != 0
+	f := p.th.font(k)
+	p.cellRunIn(text, st, x, y, w, g.cell.Line, f, y+(g.cell.Line-f.lineHeight())/2+f.ascent)
+}
+
+// cellRunIn draws a run of cells w wide in the row of height h at y, its
+// text set in f on baseline base.
+func (p *painter) cellRunIn(text string, st uv.Style, x, y, w, h float64, f font, base float64) {
 	fg, bg, hasBg := p.cellColors(st)
 	if hasBg {
-		p.cellFill(bg, x, y, w, g.cell.Line)
+		p.cellFill(bg, x, y, w, h)
 	}
 	if st.Attrs&uv.AttrConceal != 0 {
 		return
 	}
-	k := g.font
-	k.bold, k.italic = st.Attrs&uv.AttrBold != 0, st.Attrs&uv.AttrItalic != 0
-	f := p.th.font(k)
 	if strings.TrimSpace(text) != "" {
-		p.line(text, f, x, y, g.cell.Line, fg, nil, false, st.Attrs&uv.AttrStrikethrough != 0)
+		p.lineOn(text, f, x, base, y, h, fg, nil, false, st.Attrs&uv.AttrStrikethrough != 0)
 	}
 	if st.Underline != uv.UnderlineNone {
 		// Spaces carry their underline too (a misspelt phrase, a link).
-		base := y + (g.cell.Line-f.lineHeight())/2 + f.ascent
 		under := fg
 		if st.UnderlineColor != nil {
 			under = rgbaOf(ansiColor(&p.th.ansi, st.UnderlineColor))
 		}
 		th := max(ctFontGetUnderlineThickness(f.ref), 1)
-		p.shape(underlineShape(st.Underline, x, w, base-ctFontGetUnderlinePosition(f.ref), th, y+g.cell.Line), under)
+		p.shape(underlineShape(st.Underline, x, w, base-ctFontGetUnderlinePosition(f.ref), th, y+h), under)
 	}
+}
+
+// proseRun draws cells [from, to) of prose line y (layout.Text.Prose) at
+// the points op places them, in the UI font (code: the code font) at the
+// line's size, on the baseline of the grid's own font, so code and prose
+// in one line share it.
+func (p *painter) proseRun(op layout.CellsOp, text string, st uv.Style, from, to, y int, g grid, code bool) {
+	at, s := op.Cell(from, y, g.cell)
+	end, _ := op.Cell(to, y, g.cell)
+	f := p.th.proseFont(st.Attrs&uv.AttrBold != 0, st.Attrs&uv.AttrItalic != 0, code, s)
+	grid := p.th.font(p.scaledGrid(g, s).font)
+	base := at.Y + (at.H-grid.lineHeight())/2 + grid.ascent
+	p.cellRunIn(text, st, at.X, at.Y, end.X-at.X, at.H, f, base)
 }
 
 // gridGlyph is the shape of a grid cell drawn as one (see cellGlyph).

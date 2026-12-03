@@ -300,7 +300,8 @@ flatte package flatte
   field LayoutEvent.Line float64 [order=2]
   field LayoutEvent.Window string [order=3]
   field LayoutEvent.Faces map[layout.Face] layout.CellSize [order=4]
-  struct LayoutEvent fields=5 comparable=false
+  field LayoutEvent.MeasureProse layout.ProseMeasure [order=5]
+  struct LayoutEvent fields=6 comparable=false
   type LeaveEvent struct
   field LeaveEvent.ID string [order=0]
   field LeaveEvent.Window string [order=1]
@@ -1389,8 +1390,11 @@ flatui/layout package layout
   method Button.Size()(Size, Size)
   method CellSize.Cells(r PointRect) Rect
   method CellsOp.Cell(x int, y int, cell CellSize)(PointRect, float64)
+  method CellsOp.InProse(x int, y int) bool
+  method CellsOp.Prose(y int) bool
   method CellsOp.Row(y int, cell CellSize)(top float64, height float64)
   method CellsOp.ScaleAt(y int) float64
+  method CellsOp.ScaleFrom() int
   method Col.GetAlign() Align
   method Col.GetChildren()[]Node
   method Col.GetGap() int
@@ -1724,7 +1728,8 @@ flatui/layout package layout
   field LineScale.<unexported> []float64 [order=0]
   field LineScale.<unexported> int [order=1]
   field LineScale.<unexported> []float64 [order=2]
-  struct LineScale fields=3 comparable=false
+  field LineScale.<unexported> []ProseLine [order=3]
+  struct LineScale fields=4 comparable=false
   type Meter struct
   field Meter.NodeBase NodeBase [order=0]
   field Meter.Value float64 [order=1]
@@ -1751,7 +1756,8 @@ flatui/layout package layout
   field Metrics.Sizes Sizes [order=9]
   field Metrics.Faces map[Face] CellSize [order=10]
   field Metrics.RunRects func(runs[]Run, width float64, wrap bool, align Align) map[string][]PointRect [order=11]
-  struct Metrics fields=12 comparable=false
+  field Metrics.MeasureProse ProseMeasure [order=12]
+  struct Metrics fields=13 comparable=false
   type Node interface
   interface Node method Render(r Rect) string
   interface Node method Size()(w Size, h Size)
@@ -1788,6 +1794,11 @@ flatui/layout package layout
   field PointRect.W float64 [order=2]
   field PointRect.H float64 [order=3]
   struct PointRect fields=4 comparable=true
+  type ProseLine struct
+  field ProseLine.X []float64 [order=0]
+  field ProseLine.Code [][2] int [order=1]
+  struct ProseLine fields=2 comparable=false
+  type ProseMeasure func(runs[]Run, scale float64)[]float64
   type Rect struct
   field Rect.X int [order=0]
   field Rect.Y int [order=1]
@@ -1882,7 +1893,8 @@ flatui/layout package layout
   field Text.ScaleFrom int [order=7]
   field Text.Below map[int] Node [order=8]
   field Text.Bands []Band [order=9]
-  struct Text fields=10 comparable=false
+  field Text.Prose []ProseLine [order=10]
+  struct Text fields=11 comparable=false
   type TextColor int
   type TextOp struct
   field TextOp.Rect PointRect [order=0]

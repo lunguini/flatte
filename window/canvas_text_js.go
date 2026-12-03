@@ -168,8 +168,40 @@ func (t canvasTextLayout) metrics() layout.Metrics {
 			}
 			return width, height
 		},
-		RunRects: t.runRects,
+		RunRects:     t.runRects,
+		MeasureProse: t.measureProse,
 	}
+}
+
+// proseFont is the font a grid's prose line (layout.Text.Prose) sets text
+// in: the UI font, or the code font for code, at the code size times scale.
+func (t canvasTextLayout) proseFont(bold, italic, code bool, scale float64) canvasFont {
+	if !(scale > 0) || math.IsInf(scale, 0) {
+		scale = 1
+	}
+	role := layout.TextBody
+	if code {
+		role = layout.TextCode
+	}
+	return t.font(layout.TextStyle{Role: role, Bold: bold, Italic: italic, Size: t.theme.monoSize() * scale})
+}
+
+// measureProse is the canvas's layout.ProseMeasure.
+func (t canvasTextLayout) measureProse(runs []layout.Run, scale float64) []float64 {
+	var out []float64
+	x := 0.0
+	for _, r := range runs {
+		f := t.proseFont(r.Style.Bold, r.Style.Italic, r.Style.Role == layout.TextCode, scale)
+		at := 0.0
+		for i := range len(r.Text) {
+			if utf8.RuneStart(r.Text[i]) && i > 0 {
+				at = max(at, t.width(f, r.Text[:i]))
+			}
+			out = append(out, x+at)
+		}
+		x += max(at, t.width(f, r.Text))
+	}
+	return append(out, x)
 }
 
 type canvasRichText struct {

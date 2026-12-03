@@ -274,7 +274,8 @@ func TestSessionDeliversTheWholeLayoutEvent(t *testing.T) {
 	}})
 	sent := LayoutEvent{
 		Rects: map[string]layout.Rect{"a": {H: 2}}, PointRects: map[string]layout.PointRect{"a": {H: 33}}, Line: 16.5, Window: "w",
-		Faces: map[layout.Face]layout.CellSize{layout.FaceTerminal: {Column: 9, Line: 21}},
+		Faces:        map[layout.Face]layout.CellSize{layout.FaceTerminal: {Column: 9, Line: 21}},
+		MeasureProse: func([]layout.Run, float64) []float64 { return []float64{42} },
 	}
 	// Every field is set, so a field the session drops fails below.
 	v := reflect.ValueOf(sent)
@@ -285,6 +286,10 @@ func TestSessionDeliversTheWholeLayoutEvent(t *testing.T) {
 	}
 	session.Step(StepInput{Events: []Event{sent}})
 	got := s.got
+	if got.MeasureProse == nil || got.MeasureProse(nil, 1)[0] != 42 {
+		t.Fatal("the prose measure was dropped")
+	}
+	got.MeasureProse, sent.MeasureProse = nil, nil // funcs are never DeepEqual
 	if !reflect.DeepEqual(got, sent) {
 		t.Fatalf("got %+v, want %+v", got, sent)
 	}

@@ -99,6 +99,7 @@ type surface struct {
 	delivered       map[string]layout.Rect
 	deliveredPoints map[string]layout.PointRect
 	deliveredFaces  map[layout.Face]layout.CellSize
+	deliveredTheme  uint64 // the theme version the last LayoutEvent measured prose in
 	// dirty marks the scene stale: the app changed since it was rendered,
 	// so carets must be read from a fresh one.
 	dirty bool
@@ -1381,13 +1382,13 @@ func (s *surface) render() layout.Scene {
 			rects[id] = r.Cells(h.metrics)
 		}
 		faces := h.faces()
-		if maps.Equal(rects, s.delivered) && maps.Equal(s.scene.Rects, s.deliveredPoints) && maps.Equal(faces, s.deliveredFaces) {
+		if maps.Equal(rects, s.delivered) && maps.Equal(s.scene.Rects, s.deliveredPoints) && maps.Equal(faces, s.deliveredFaces) && s.deliveredTheme == h.themeVersion {
 			return s.scene
 		}
 		s.delivered = rects
 		s.deliveredPoints = maps.Clone(s.scene.Rects)
-		s.deliveredFaces = faces
-		ev := flatte.LayoutEvent{Rects: maps.Clone(rects), PointRects: maps.Clone(s.deliveredPoints), Line: h.metrics.Line, Faces: maps.Clone(faces), Window: s.id}
+		s.deliveredFaces, s.deliveredTheme = faces, h.themeVersion
+		ev := flatte.LayoutEvent{Rects: maps.Clone(rects), PointRects: maps.Clone(s.deliveredPoints), Line: h.metrics.Line, Faces: maps.Clone(faces), Window: s.id, MeasureProse: h.metrics.MeasureProse}
 		step := h.session.Step(flatte.StepInput{Events: []flatte.Event{ev}})
 		h.state = h.session.State()
 		if step.Quit {

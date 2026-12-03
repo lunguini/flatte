@@ -156,6 +156,11 @@ type LayoutEvent struct {
 	// PointRect (CellSize.Cells). Terminal hosts leave it nil (a cell is a
 	// cell). Like Rects, this is the handler's own copy.
 	Faces map[layout.Face]layout.CellSize
+	// MeasureProse sets text as a window draws a grid's prose lines
+	// (layout.Text.Prose), in its current theme, so an app can place
+	// their columns and map clicks, carets and wrapping to them. It may be
+	// kept and called from Handle and View. Terminal hosts leave it nil.
+	MeasureProse layout.ProseMeasure
 }
 
 // MouseEvent is a mouse press/release/motion/wheel; X/Y are zero-based

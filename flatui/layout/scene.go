@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 )
 
 // Metrics sizes the layout vocabulary for a backend that lays out in points,
@@ -45,6 +46,9 @@ type Metrics struct {
 	// coordinates relative to the text origin. A point host should use its
 	// own text shaper here; nil falls back to cell-sized text geometry.
 	RunRects func(runs []Run, width float64, wrap bool, align Align) map[string][]PointRect
+	// MeasureProse sets text as the backend draws a grid's prose lines
+	// (Text.Prose); nil where it draws none (a terminal).
+	MeasureProse ProseMeasure
 }
 
 // Sizes are a points backend's design-system lengths (theme.Sizes).
@@ -270,12 +274,36 @@ func (op CellsOp) Cell(x, y int, cell CellSize) (PointRect, float64) {
 	top, h := op.Row(y, cell)
 	s := op.ScaleAt(y)
 	from := op.Scale.first()
+	if l := op.Scale.prose(y); l.on() && x >= from {
+		c, n := x-from, len(l.X)-1
+		w := cell.Column * s
+		left := l.X[n] + float64(c-n)*w // past X: cells on
+		if c < n {
+			left, w = l.X[c], max(l.X[c+1]-l.X[c], 0)
+		}
+		return PointRect{X: op.Rect.X + float64(from)*cell.Column + left, Y: top, W: w, H: h}, s
+	}
 	if s == 1 || x < from {
 		return PointRect{X: op.Rect.X + float64(x)*cell.Column, Y: top + (h-cell.Line)/2, W: cell.Column, H: cell.Line}, 1
 	}
 	col := cell.Column * s
 	return PointRect{X: op.Rect.X + float64(from)*cell.Column + float64(x-from)*col, Y: top, W: col, H: h}, s
 }
+
+// InProse reports whether cell (x, y) is set in the UI font: on a prose
+// line (Text.Prose), from ScaleFrom, outside the line's Code.
+func (op CellsOp) InProse(x, y int) bool {
+	from := op.Scale.first()
+	l := op.Scale.prose(y)
+	return l.on() && x >= from && !l.code(x-from)
+}
+
+// Prose reports whether line y is a prose line (Text.Prose).
+func (op CellsOp) Prose(y int) bool { return op.Scale.prose(y).on() }
+
+// ScaleFrom is the first column a scaled or prose line sets at its own
+// size and advances (Text.ScaleFrom); the columns before it are base cells.
+func (op CellsOp) ScaleFrom() int { return op.Scale.first() }
 
 // LineScale is a cell grid's per-line zoom, from a Text's Scale and
 // ScaleFrom: line y is At(y) cells tall and its columns from the first
@@ -284,9 +312,10 @@ func (op CellsOp) Cell(x, y int, cell CellSize) (PointRect, float64) {
 // so CellsOp stays comparable; nil is every line at 1. Lines past the
 // slice, and a value that is not positive and finite, are 1.
 type LineScale struct {
-	lines []float64
-	from  int
-	below []float64 // the room under each line, in points (Text.Below)
+	lines  []float64
+	from   int
+	below  []float64   // the room under each line, in points (Text.Below)
+	prosed []ProseLine // the prose lines (Text.Prose)
 }
 
 // NewLineScale is lines as a grid's zoom, from column from on; none when
@@ -329,6 +358,14 @@ func (s *LineScale) row(y int, y0 float64, cell CellSize) (top, height float64) 
 	return y0 + h, cell.Line * s.At(y)
 }
 
+// prose is line y's prose placement (none: not a prose line).
+func (s *LineScale) prose(y int) ProseLine {
+	if s == nil || y < 0 || y >= len(s.prosed) {
+		return ProseLine{}
+	}
+	return s.prosed[y]
+}
+
 // room is the room under line y, in points.
 func (s *LineScale) room(y int) float64 {
 	if s == nil || y < 0 || y >= len(s.below) {
@@ -337,17 +374,20 @@ func (s *LineScale) room(y int) float64 {
 	return s.below[y]
 }
 
-// lineScaleOf is a grid's zoom and room under its lines; nil when every
-// line is one cell with nothing under it.
-func lineScaleOf(lines []float64, from int, below []float64) *LineScale {
+// lineScaleOf is a grid's zoom, room under its lines and prose lines; nil
+// when every line is one cell of the grid's face with nothing under it.
+func lineScaleOf(lines []float64, from int, below []float64, prose []ProseLine) *LineScale {
 	ls := NewLineScale(lines, from)
-	if len(below) == 0 {
+	if !slices.ContainsFunc(prose, ProseLine.on) {
+		prose = nil
+	}
+	if len(below) == 0 && prose == nil {
 		return ls
 	}
 	if ls == nil {
 		ls = &LineScale{lines: lines, from: max(from, 0)}
 	}
-	ls.below = below
+	ls.below, ls.prosed = below, prose
 	return ls
 }
 
@@ -380,7 +420,7 @@ func textBelowRects(m pointMetric, t Text, r rect[float64]) map[int]rect[float64
 	cell := m.Cell(t.Face)
 	x := cell.Column * float64(max(t.ScaleFrom, 0))
 	width := max(r.W-x, 0)
-	ls := lineScaleOf(t.Scale, t.ScaleFrom, textBelow(m, t, width))
+	ls := lineScaleOf(t.Scale, t.ScaleFrom, textBelow(m, t, width), nil)
 	out := map[int]rect[float64]{}
 	for line := range t.Below {
 		if room := ls.room(line); room > 0 {
@@ -787,10 +827,12 @@ type scenePainter struct {
 	m         pointMetric
 	ops       []Op
 	tips      []tip
-	id        string    // the node being painted's ID, for its BoxOp
-	scale     []float64 // the Text being painted's per-line zoom (its CellsOp's)
-	scaleFrom int       // and its first scaled column
-	below     []float64 // and the room under its lines (Text.Below)
+	id        string      // the node being painted's ID, for its BoxOp
+	scale     []float64   // the Text being painted's per-line zoom (its CellsOp's)
+	scaleFrom int         // and its first scaled column
+	below     []float64   // and the room under its lines (Text.Below)
+	prose     []ProseLine // and its prose lines (Text.Prose)
+	wide      int         // and the columns its widest line takes, with prose lines (which may hold more than fit)
 }
 
 // tooltip records n's tooltip over its visible area.
@@ -830,7 +872,8 @@ func (p *scenePainter) cells(r, clip rect[float64], face Face, render func(Rect)
 	if c.W <= 0 || c.H <= 0 {
 		return
 	}
-	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: lineScaleOf(p.scale, p.scaleFrom, p.below)})
+	c.W = max(c.W, p.wide) // a prose line's narrow letters: more columns than the rect's cells
+	p.ops = append(p.ops, CellsOp{Rect: PointRect(r), Clip: PointRect(clip), Cols: c.W, Lines: c.H, Content: render(Rect{W: c.W, H: c.H}), Face: face, Scale: lineScaleOf(p.scale, p.scaleFrom, p.below, p.prose)})
 }
 
 // bands draws t's Bands behind its grid, drawn in r: each line range at
@@ -841,7 +884,7 @@ func (p *scenePainter) bands(t Text, r, clip rect[float64]) {
 	}
 	cell := p.m.Cell(t.Face)
 	lines := cell.Cells(PointRect(r)).H
-	ls := lineScaleOf(p.scale, p.scaleFrom, p.below)
+	ls := lineScaleOf(p.scale, p.scaleFrom, p.below, nil)
 	edge := func(y int) float64 { // line y's top; past the grid, whole lines on
 		switch {
 		case y <= 0:
@@ -959,7 +1002,11 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 			clip = intersectOf[float64](p.m, r, clip)
 			r = textGridRect(p.m, t, r)
 		}
-		p.scale, p.scaleFrom = t.Scale, t.ScaleFrom
+		p.scale, p.scaleFrom, p.prose = t.Scale, t.ScaleFrom, t.Prose
+		if isText && slices.ContainsFunc(t.Prose, ProseLine.on) {
+			w, _ := measureString(t.String)
+			p.wide = satAdd(w, t.insetSides().horiz())
+		}
 		if isText {
 			p.below = textBelow(p.m, t, max(r.W-cell.Column*float64(max(t.ScaleFrom, 0)), 0))
 		}
@@ -967,7 +1014,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 			p.bands(t, r, clip)
 		}
 		p.cells(r, clip, t.Face, n.Render)
-		p.scale, p.scaleFrom, p.below = nil, 0, nil
+		p.scale, p.scaleFrom, p.below, p.prose, p.wide = nil, 0, nil, nil, 0
 		if isText && (t.Caret != nil || len(t.Carets) > 0) && len(p.ops) > before {
 			op := p.ops[len(p.ops)-1].(CellsOp)
 			grid := Rect{W: op.Cols, H: op.Lines}
