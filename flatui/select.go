@@ -179,12 +179,19 @@ func (s Select) Layout(id string, focused bool) layout.Node {
 // uses the current value and disclosure mark. The supplied button is copied.
 func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 	id := button.ID
-	if button.Label == "" {
-		button.Label = s.Value() + " ▾"
-	}
 	if !s.open {
+		if button.Label == "" {
+			button.Label = s.Value() + " ▾"
+		}
 		return button
 	}
+	// Open, the menu has the keyboard (its query, its highlight): the
+	// trigger shows it is open, its mark turned up, and no focus ring, so
+	// one ring shows.
+	if button.Label == "" {
+		button.Label = s.Value() + " ▴"
+	}
+	button.Focused = false
 	rows := s.list.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {
 		// A window marks the chosen option with a check (the row's
 		// selection fill is the highlight); a terminal, which draws no
