@@ -72,3 +72,25 @@ func TestInputTrailingInAWindow(t *testing.T) {
 		t.Fatalf("a click on the text hits %q", id)
 	}
 }
+
+// An Input lays out and renders with and without Trailing controls: the
+// text box is its content box less their room, never computed from itself.
+func TestInputTextBoxWithAndWithoutTrailing(t *testing.T) {
+	plain := Input{NodeBase: NodeBase{ID: "q", W: Fixed(20)}, Value: "abc", Caret: 3, Focused: true}
+	if c := Compose(plain, 20, 1); !strings.HasPrefix(plainLines(c.Frame)[0], "abc") {
+		t.Fatalf("plain field %q", plainLines(c.Frame)[0])
+	}
+	if got, want := plain.textBox(Rect{W: 20, H: 1}), (Rect{W: 20, H: 1}).insetBy(plain.insetSides()); got != want {
+		t.Fatalf("plain text box %+v, want %+v", got, want)
+	}
+	with := fieldWithToggles("abc", 3)
+	with.reserve = 4
+	if got := with.textBox(Rect{W: 20, H: 1}); got.W != 16 {
+		t.Fatalf("text box with trailing room: %+v", got)
+	}
+	if c := Compose(fieldWithToggles("abc", 3), 20, 1); !strings.HasSuffix(plainLines(c.Frame)[0], "AaW") {
+		t.Fatalf("field with controls %q", plainLines(c.Frame)[0])
+	}
+	LayoutScene(plain, 200, 40, testMetrics)
+	LayoutScene(fieldWithToggles("abc", 3), 200, 40, testMetrics)
+}
