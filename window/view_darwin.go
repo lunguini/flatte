@@ -326,6 +326,45 @@ func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(obj
 	}
 }
 
+// otherMouseHandler is mouseHandler for the buttons past the right one,
+// told apart by their number (otherButton); one with no MouseButton is
+// dropped.
+func otherMouseHandler(action flatte.MouseAction) func(objc.ID, objc.SEL, objc.ID) {
+	return func(self objc.ID, cmd objc.SEL, event objc.ID) {
+		if button := otherButton(objc.Send[int](event, sel("buttonNumber"))); button != flatte.MouseNone {
+			mouseHandler(button, action)(self, cmd, event)
+		}
+	}
+}
+
+// otherButton is AppKit's buttonNumber past the right button as a
+// MouseButton: 2 the middle one, 3 and 4 a mouse's back and forward side
+// buttons (as browsers number them); MouseNone for any other.
+func otherButton(n int) flatte.MouseButton {
+	switch n {
+	case 2:
+		return flatte.MouseMiddle
+	case 3:
+		return flatte.MouseBack
+	case 4:
+		return flatte.MouseForward
+	}
+	return flatte.MouseNone
+}
+
+// swipeButton is a trackpad's page swipe (swipeWithEvent:, deltaX ±1) as
+// the side button it stands for: a swipe left (+1) goes back and a swipe
+// right (-1) forward, as in Safari; MouseNone for a vertical swipe.
+func swipeButton(dx float64) flatte.MouseButton {
+	switch {
+	case dx > 0:
+		return flatte.MouseBack
+	case dx < 0:
+		return flatte.MouseForward
+	}
+	return flatte.MouseNone
+}
+
 // commandKeys maps the editing commands input methods send through
 // doCommandBySelector: to keys.
 var commandKeys = map[string]flatte.KeyEvent{
@@ -485,8 +524,18 @@ func viewMethods() []objc.MethodDef {
 		{Cmd: sel("mouseDragged:"), Fn: mouseHandler(flatte.MouseLeft, flatte.MouseMotion)},
 		{Cmd: sel("rightMouseDown:"), Fn: mouseHandler(flatte.MouseRight, flatte.MousePress)},
 		{Cmd: sel("rightMouseUp:"), Fn: mouseHandler(flatte.MouseRight, flatte.MouseRelease)},
-		{Cmd: sel("otherMouseDown:"), Fn: mouseHandler(flatte.MouseMiddle, flatte.MousePress)},
-		{Cmd: sel("otherMouseUp:"), Fn: mouseHandler(flatte.MouseMiddle, flatte.MouseRelease)},
+		{Cmd: sel("otherMouseDown:"), Fn: otherMouseHandler(flatte.MousePress)},
+		{Cmd: sel("otherMouseUp:"), Fn: otherMouseHandler(flatte.MouseRelease)},
+		{Cmd: sel("swipeWithEvent:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+			st := stateOf(self)
+			button := swipeButton(objc.Send[float64](event, sel("deltaX")))
+			if st == nil || button == flatte.MouseNone {
+				return
+			}
+			p, mod := location(self, event), eventMods(event)
+			st.ui.mouseClicks(p.X, p.Y, button, flatte.MousePress, mod, 1)
+			st.ui.mouseClicks(p.X, p.Y, button, flatte.MouseRelease, mod, 1)
+		}},
 		{Cmd: sel("scrollWheel:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			st := stateOf(self)
 			if st == nil {

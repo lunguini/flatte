@@ -31,7 +31,7 @@ func TestViewImplementsTextInputClientAndEvents(t *testing.T) {
 		"unmarkText", "validAttributesForMarkedText", "attributedSubstringForProposedRange:actualRange:",
 		"insertText:replacementRange:", "characterIndexForPoint:", "firstRectForCharacterRange:actualRange:",
 		"doCommandBySelector:", "keyDown:", "mouseDown:", "mouseUp:", "mouseDragged:", "scrollWheel:",
-		"rightMouseDown:", "otherMouseDown:", "drawRect:", "isFlipped", "acceptsFirstResponder",
+		"rightMouseDown:", "otherMouseDown:", "otherMouseUp:", "swipeWithEvent:", "drawRect:", "isFlipped", "acceptsFirstResponder",
 	} {
 		if !objc.Send[bool](view, sel("respondsToSelector:"), sel(name)) {
 			t.Errorf("view does not respond to %s", name)
@@ -43,6 +43,21 @@ func TestViewImplementsTextInputClientAndEvents(t *testing.T) {
 	}
 	if r := objc.Send[NSRange](view, sel("markedRange")); r.Location != nsNotFound {
 		t.Errorf("markedRange = %+v", r)
+	}
+}
+
+// The buttons past the right one are told apart by AppKit's number: a
+// mouse's side buttons go back and forward, as a trackpad's page swipe does.
+func TestOtherButtonsAndSwipesMapToMouseButtons(t *testing.T) {
+	for n, want := range map[int]flatte.MouseButton{0: flatte.MouseNone, 1: flatte.MouseNone, 2: flatte.MouseMiddle, 3: flatte.MouseBack, 4: flatte.MouseForward, 5: flatte.MouseNone} {
+		if got := otherButton(n); got != want {
+			t.Errorf("buttonNumber %d = %v, want %v", n, got, want)
+		}
+	}
+	for dx, want := range map[float64]flatte.MouseButton{1: flatte.MouseBack, -1: flatte.MouseForward, 0: flatte.MouseNone} {
+		if got := swipeButton(dx); got != want {
+			t.Errorf("swipe deltaX %v = %v, want %v", dx, got, want)
+		}
 	}
 }
 
