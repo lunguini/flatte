@@ -197,6 +197,7 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		if o == s.selected {
 			marker.Name = layout.IconCheck
 		}
+		marker.W = layout.Points(22).Cells(2) // the check and a space before the name (a terminal: "> ")
 		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
 	})
 	// A raised menu, as kit's popovers are, so it stands off what it
