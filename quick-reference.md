@@ -807,7 +807,11 @@ a rich title in `Title`'s place, a run with a zero `Style` taking the
 title's; `Detail` a column after the title — a signature — that a
 `Popover`'s rows line up past their widest title and cut before the
 title, at `kit.DetailID(id)`; `Code` sets the title, its runs and the
-detail in `TextCode`; `Group` captions a popover's run of rows), `Icon` (a component's icon alone: 16pt in a window, its glyph in
+detail in `TextCode`; `Group` captions a popover's run of rows; `Leading`
+nodes between the icon and the title — a search hit's line number in a
+right-aligned gutter; `Tooltip` the row's — a cut-off path in full;
+`Natural()` the row at its content's width, for a `layout.Fit`'s
+`Measure` choosing between a row and a shorter one), `Icon` (a component's icon alone: 16pt in a window, its glyph in
 a terminal), `Segmented`
 (uses `layout.Fit` to show options side by side while they fit, then a button
 with the selected value and a popup when narrow; toggle `Open` in app state
@@ -1440,6 +1444,19 @@ while nonempty and large enough. A press reports `MouseEvent.Clear` with
 the same input Target; HandleMouse clears Value/selection on the loop.
 Focus and any search/save side effects remain app policy. Bare fields are
 supported; terminal rendering remains keyboard-editable and unchanged.
+
+`Input.Trailing` puts controls inside a one-line field at its trailing
+edge, as a search field's options: `kit.ToggleButton`s, or a `kit.Action`
+on the value. They sit in a row inside the field's outline, at their own
+widths; the text stops before them, and clicks on them are theirs (their
+own IDs), not the field's. A terminal draws them at the field's end.
+
+```go
+q := s.query.Layout("query", focused)
+q.Trailing = []layout.Node{
+	kit.ToggleButton{ID: "case", Label: "Aa", Tooltip: "Match case", On: s.matchCase}.Layout(),
+}
+```
 
 
 For macOS menu-bar utilities, pass `Desktop: &flatte.Desktop{...}` in

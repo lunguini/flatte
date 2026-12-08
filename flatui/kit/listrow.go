@@ -47,8 +47,11 @@ func NameEnd(name string) int {
 // Active (the list has focus), the quiet one otherwise; rows show hover in
 // a window. Indent shifts the content right by steps (tree depth).
 type ListRow struct {
-	ID       string
-	Icon     layout.IconName
+	ID   string
+	Icon layout.IconName
+	// Leading are nodes between the icon and the title: a search hit's
+	// line number in a narrow gutter, a marker.
+	Leading  []layout.Node
 	Title    string
 	Meta     string
 	Trailing []layout.Node
@@ -81,6 +84,9 @@ type ListRow struct {
 	// Code sets the title, its Runs and the Detail in the code font
 	// (layout.TextCode): a completion's names, symbols.
 	Code bool
+	// Tooltip is the row's tooltip in a window: the full text a cut-off
+	// row stands for (a file's whole path).
+	Tooltip string
 	// Group is the group the row is in: a list that groups (Popover.Rows)
 	// puts it as a caption over the first row of each run of rows with one
 	// Group.
@@ -91,6 +97,14 @@ type ListRow struct {
 	// natural sizes the row to its title rather than growing it: a list
 	// as wide as its content (a Popover without a Width).
 	natural bool
+}
+
+// Natural is the row at its content's width rather than growing: what a
+// layout.Fit measures to choose between a row and a shorter one (a file
+// row with its folder, then without).
+func (r ListRow) Natural() layout.Node {
+	r.natural = true
+	return r.Layout()
 }
 
 // DetailID is the node ID of the detail column of the row with ID id.
@@ -132,6 +146,7 @@ func (r ListRow) Layout() layout.Node {
 	if r.Icon != layout.IconNone {
 		kids = append(kids, Icon(r.Icon, iconColor(r)))
 	}
+	kids = append(kids, r.Leading...)
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
 	strong := r.Strong
 	if r.Selected && r.Active { // readable on the strong selection, dimmed or not
@@ -183,7 +198,7 @@ func (r ListRow) Layout() layout.Node {
 		box.Fill = layout.FillSelectionInactive
 	}
 	return layout.Row{
-		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box},
+		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip},
 		Align:    layout.AlignCenter, Children: kids,
 	}
 }

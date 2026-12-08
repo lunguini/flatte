@@ -936,10 +936,24 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 
 	container, isContainer := n.(childContainer)
 	if !isContainer {
+		in, trailing := n.(Input)
+		var row Node
+		var at rect[T]
+		if trailing {
+			if row = in.trailingRow(); row != nil {
+				var reserve T
+				at, reserve = trailingOf(m, in, row, r)
+				in.reserve = float64(reserve)
+				n = in
+			}
+		}
 		if s.paint != nil {
 			s.hits = append(s.hits, s.paint.leaf(n, r, s.clip)...)
 		}
 		s.walkBelow(n, r)
+		if row != nil { // after the field: above it, for drawing and clicks
+			s.walk(row, intersectOf(m, at, r))
+		}
 		return
 	}
 	if s.paint != nil {
@@ -1030,4 +1044,27 @@ func (s *solver[T]) walkScroll(n Node, sc scroller, r rect[T]) {
 	s.clip = intersectOf(m, saved, inner)
 	s.walk(child, cr)
 	s.clip = saved
+}
+
+// trailingInset is how far, in points, an Input's Trailing controls sit
+// inside its outline (a terminal's field has none).
+const trailingInset = 3
+
+// trailingOf is where the Trailing controls (row) of in, solved at r, go:
+// at the field's trailing edge, inside its outline, as wide as they are;
+// and reserve, how much of the content box's width the text gives up for
+// them, a gap included.
+func trailingOf[T unit](m metric[T], in Input, row Node, r rect[T]) (at rect[T], reserve T) {
+	w, _ := intrinsic(m, row)
+	w = w.normalized()
+	var width T
+	if w.Kind == SizeFixed || w.Kind == SizeContent {
+		width = min(w.Value, r.W)
+	}
+	inset := m.fine(trailingInset)
+	at = rect[T]{m.sub(m.sub(endOf(m, r.X, r.W), inset), width), m.add(r.Y, inset), width, m.sub(r.H, m.times(inset, 2))}
+	inner := insetOf(m, r, insetsOf[T](m, in))
+	textEnd := m.sub(at.X, m.steps(1))
+	reserve = max(m.sub(endOf(m, inner.X, inner.W), textEnd), 0)
+	return at, reserve
 }

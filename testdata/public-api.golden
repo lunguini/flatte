@@ -1047,6 +1047,7 @@ flatui/kit package kit
   method Divider.Layout() layout.Node
   method EmptyState.Layout() layout.Node
   method ListRow.Layout() layout.Node
+  method ListRow.Natural() layout.Node
   method PaneHeader.Layout() layout.Node
   method Popover.Layout() layout.Node
   method Section.Layout() layout.Node
@@ -1094,26 +1095,28 @@ flatui/kit package kit
   type ListRow struct
   field ListRow.ID string [order=0]
   field ListRow.Icon layout.IconName [order=1]
-  field ListRow.Title string [order=2]
-  field ListRow.Meta string [order=3]
-  field ListRow.Trailing []layout.Node [order=4]
-  field ListRow.Selected bool [order=5]
-  field ListRow.Active bool [order=6]
-  field ListRow.Indent int [order=7]
-  field ListRow.Disabled bool [order=8]
-  field ListRow.Disclosure Disclosure [order=9]
-  field ListRow.TitleColor layout.TextColor [order=10]
-  field ListRow.Plain bool [order=11]
-  field ListRow.Strong bool [order=12]
-  field ListRow.Italic bool [order=13]
-  field ListRow.KeepEnd int [order=14]
-  field ListRow.Runs []layout.Run [order=15]
-  field ListRow.Detail string [order=16]
-  field ListRow.Code bool [order=17]
-  field ListRow.Group string [order=18]
-  field ListRow.<unexported> []string [order=19]
-  field ListRow.<unexported> bool [order=20]
-  struct ListRow fields=21 comparable=false
+  field ListRow.Leading []layout.Node [order=2]
+  field ListRow.Title string [order=3]
+  field ListRow.Meta string [order=4]
+  field ListRow.Trailing []layout.Node [order=5]
+  field ListRow.Selected bool [order=6]
+  field ListRow.Active bool [order=7]
+  field ListRow.Indent int [order=8]
+  field ListRow.Disabled bool [order=9]
+  field ListRow.Disclosure Disclosure [order=10]
+  field ListRow.TitleColor layout.TextColor [order=11]
+  field ListRow.Plain bool [order=12]
+  field ListRow.Strong bool [order=13]
+  field ListRow.Italic bool [order=14]
+  field ListRow.KeepEnd int [order=15]
+  field ListRow.Runs []layout.Run [order=16]
+  field ListRow.Detail string [order=17]
+  field ListRow.Code bool [order=18]
+  field ListRow.Tooltip string [order=19]
+  field ListRow.Group string [order=20]
+  field ListRow.<unexported> []string [order=21]
+  field ListRow.<unexported> bool [order=22]
+  struct ListRow fields=23 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -1683,7 +1686,9 @@ flatui/layout package layout
   field Input.OffsetY int [order=12]
   field Input.Bare bool [order=13]
   field Input.Clearable bool [order=14]
-  struct Input fields=15 comparable=false
+  field Input.Trailing []Node [order=15]
+  field Input.<unexported> float64 [order=16]
+  struct Input fields=17 comparable=false
   type InputOp struct
   field InputOp.ID string [order=0]
   field InputOp.Rect PointRect [order=1]

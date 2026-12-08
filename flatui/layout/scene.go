@@ -977,12 +977,14 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 		p.ops = append(p.ops, ScrollBarOp{Rect: p.content(n, r), Clip: PointRect(clip), Start: start, Length: length, Show: show, Color: l.Color})
 	case Input:
 		field := PointRect{}
-		if p.m.DefaultPadding && !l.Bare {
+		if (p.m.DefaultPadding || l.reserve > 0) && !l.Bare {
 			field = PointRect(r)
 		}
+		text := p.content(n, r)
+		text.W = max(text.W-l.reserve, 0) // the Trailing controls' room
 		p.box(r, clip, l.box())
 		p.ops = append(p.ops, InputOp{
-			ID: l.ID, Rect: p.content(n, r), Clip: PointRect(clip), Field: field,
+			ID: l.ID, Rect: text, Clip: PointRect(clip), Field: field,
 			Value: l.Value, Caret: l.Caret, Placeholder: l.Placeholder, Focused: l.Focused, Style: l.Style,
 			Multiline: l.Multiline, Wrap: l.Wrap, SelStart: l.SelStart, SelEnd: l.SelEnd, OffsetY: l.OffsetY, Bare: l.Bare, Clearable: l.Clearable,
 		})

@@ -52,6 +52,36 @@ type Input struct {
 	// It emits MouseEvent.Clear for the app's field handler; terminal input
 	// remains keyboard-editable and unchanged.
 	Clearable bool
+	// Trailing are controls inside a one-line field at its trailing edge:
+	// a search field's option toggles (kit.ToggleButton), an action on
+	// its value (kit.Action). They sit in a row, vertically centered and
+	// inside the field's outline, at their own widths; the text stops
+	// before them. Clicks on them are theirs, not the field's. A
+	// Multiline Input ignores them.
+	Trailing []Node
+
+	// reserve is how much of the content's width the Trailing controls
+	// take, in the solve's unit (cells or points): set by the solver on
+	// the copy it paints.
+	reserve float64
+}
+
+// trailingRow is the Trailing controls as one row, or nil.
+func (in Input) trailingRow() Node {
+	if len(in.Trailing) == 0 || in.Multiline {
+		return nil
+	}
+	return Row{NodeBase: NodeBase{Gap: 0}, Align: AlignCenter, Children: in.Trailing}
+}
+
+// textBox is the rect the value is drawn in for the field solved at r: its
+// content box, less the room its Trailing controls take.
+func (in Input) textBox(r Rect) Rect {
+	inner := r.insetBy(in.insetSides())
+	if in.reserve > 0 {
+		inner.W = max(inner.W-int(in.reserve), 0)
+	}
+	return inner
 }
 
 func (in Input) Size() (Size, Size) {
@@ -69,7 +99,7 @@ func (in Input) Size() (Size, Size) {
 }
 
 func (in Input) Render(r Rect) string {
-	inner := r.insetBy(in.insetSides())
+	inner := in.textBox(r)
 	var text string
 	if in.Multiline && in.Value != "" {
 		text = in.renderArea(inner)
@@ -104,7 +134,7 @@ func (in Input) scroll(width int) int {
 // caret reports where the hardware cursor goes for this Input solved at r:
 // on the caret cell inside the inset, if focused and the field has room.
 func (in Input) caret(r Rect) (x, y int, ok bool) {
-	inner := r.insetBy(in.insetSides())
+	inner := in.textBox(r)
 	if !in.Focused || inner.W <= 0 || inner.H <= 0 {
 		return 0, 0, false
 	}
@@ -121,7 +151,7 @@ func (in Input) caret(r Rect) (x, y int, ok bool) {
 // the cell, or the end of the row past its text. Points outside the field
 // clamp to its nearest row and column.
 func (in Input) caretAt(r Rect, x, y int) int {
-	inner := r.insetBy(in.insetSides())
+	inner := in.textBox(r)
 	lx, ly := max(x-inner.X, 0), min(max(y-inner.Y, 0), max(inner.H-1, 0))
 	if !in.Multiline {
 		return textedit.ByteOffsetForColumn(in.Value, in.scroll(inner.W)+lx)
