@@ -255,3 +255,36 @@ func TestSelectSearchLayout(t *testing.T) {
 		t.Fatalf("filtered popup:\n%s", frame)
 	}
 }
+
+// In a window the menu is a raised surface, a searchable one wide enough
+// for its query beside its names however narrow its trigger, and the
+// chosen option wears a check while the highlight is the row's fill.
+func TestSelectMenuIsRaisedWideAndChecksTheChoice(t *testing.T) {
+	var s Select
+	s.SetOptions([]string{"Flatte", "Solarized"})
+	s.SetSearchable(true)
+	s.Select(1)
+	s.Open()
+	m := layout.Metrics{Column: 8, Line: 16, Step: 4, Border: 1, DefaultPadding: true}
+	scene := layout.LayoutScene(layout.Col{Children: []layout.Node{s.LayoutWithButton(layout.Button{NodeBase: layout.NodeBase{ID: "theme", W: layout.Points(80)}})}}, 600, 300, m)
+	if w := scene.Rects["theme:menu"].W; w < searchMenuPoints {
+		t.Fatalf("menu %v wide", w)
+	}
+	raised, checks, chevrons := false, 0, 0
+	for _, raw := range scene.Ops {
+		switch op := raw.(type) {
+		case layout.BoxOp:
+			raised = raised || op.ID == "theme:menu" && op.Box.Fill == layout.FillRaised
+		case layout.IconOp:
+			switch op.Name {
+			case layout.IconCheck:
+				checks++
+			case layout.IconChevronRight:
+				chevrons++
+			}
+		}
+	}
+	if !raised || checks != 1 || chevrons != 0 {
+		t.Fatalf("raised %v, checks %d, chevrons %d", raised, checks, chevrons)
+	}
+}

@@ -155,6 +155,13 @@ func (s *Select) Click(target, id string) bool {
 
 func optionPrefix(id string) string { return id + ":option:" }
 
+// A searchable select's menu width: points in a window, cells in a
+// terminal.
+const (
+	searchMenuPoints = 220
+	searchMenuCells  = 26
+)
+
 // Layout returns the select as a Button with ID id showing the value and a
 // disclosure mark ("[ English ▾ ]" in the terminal), and — while open — its
 // list as a bordered overlay anchored under the button, whose rows have IDs
@@ -179,18 +186,29 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		return button
 	}
 	rows := s.list.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {
-		marker := layout.Icon{Text: "  "}
-		if highlighted {
-			marker = layout.Icon{Name: layout.IconChevronRight, Text: "> "}
-		}
+		// A window marks the chosen option with a check (the row's
+		// selection fill is the highlight); a terminal, which draws no
+		// fill, marks the highlight "> " and sets the chosen one bold.
 		o := s.shown[i]
-		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}}}}
+		marker := layout.Icon{Name: layout.IconBlank, Text: "  "}
+		if highlighted {
+			marker.Text = "> "
+		}
+		if o == s.selected {
+			marker.Name = layout.IconCheck
+		}
+		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
 	})
+	// A raised menu, as kit's popovers are, so it stands off what it
+	// covers.
 	menu := layout.Col{
-		NodeBase: layout.NodeBase{ID: id + ":menu", Overlay: true, Anchor: id, Bordered: true, NoPadding: true},
+		NodeBase: layout.NodeBase{ID: id + ":menu", Overlay: true, Anchor: id, NoPadding: true, Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
 		Children: []layout.Node{rows},
 	}
 	if s.searchable {
+		// Room for a query beside the longest names: a menu no wider than
+		// its trigger reads as part of the form under it.
+		menu.W = layout.Points(searchMenuPoints).Cells(searchMenuCells)
 		in := s.query.Layout(id+":search", true)
 		in.Placeholder, in.W = "Search", layout.Grow(1)
 		var list layout.Node = rows
