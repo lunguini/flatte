@@ -47,10 +47,11 @@ func TestSnapshotControls(t *testing.T) {
 	}
 	on, off := s.Rects["on"], s.Rects["offsw"]
 	swW := float64(indicatorCols(layout.ControlSwitch)) * m.Column
-	if c := at(on.X+8+(swW-switchW)/2+3, on.Y+on.H/2); !near(c, accent, 30) {
+	// A bare switch has no side padding: it is its own edge.
+	if c := at(on.X+(swW-switchW)/2+3, on.Y+on.H/2); !near(c, accent, 30) {
 		t.Errorf("switch on %v, want the accent track", c)
 	}
-	if c := at(off.X+8+(swW-switchW)/2+switchW-4, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.field), 12) {
+	if c := at(off.X+(swW-switchW)/2+switchW-4, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.field), 12) {
 		t.Errorf("switch off %v, want the field track", c)
 	}
 	vol := s.Rects["vol"]

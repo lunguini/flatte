@@ -636,7 +636,12 @@ func (p pointMetric) padding(n Node) sidesOf[float64] {
 	in := p.Insets.orDefault()
 	item := sidesOf[float64]{in.Vertical, in.Horizontal, in.Vertical, in.Horizontal}
 	switch l := n.(type) {
-	case Button, Toggle:
+	case Button:
+		return item
+	case Toggle:
+		if l.Label == "" { // a bare switch or box is its own edge: it lines up with a field's or a button's bezel
+			return sidesOf[float64]{in.Vertical, 0, in.Vertical, 0}
+		}
 		return item
 	case Input:
 		if !l.Bare {
