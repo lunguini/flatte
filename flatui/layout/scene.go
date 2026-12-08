@@ -859,6 +859,10 @@ func (p *scenePainter) box(r, clip rect[float64], b Box) {
 	if in := b.InsetRight; in > 0 && !math.IsInf(in, 1) {
 		r.W = max(r.W-in, 0)
 	}
+	if in := b.InsetX; in > 0 && !math.IsInf(in, 1) {
+		in = min(in, r.W/2)
+		r.X, r.W = r.X+in, r.W-2*in
+	}
 	if b.hasBorder() || b.hasBackground() || b.Fill != FillNone || b.Selected || b.Hover != nil || b.Interactive || b.Backdrop != nil || b.Resize != ResizeNone || b.ReportLeave || b.Edge != SideNone {
 		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: b, ID: p.id})
 	}

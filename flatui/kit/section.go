@@ -19,6 +19,39 @@ type Section struct {
 	// card's edge and the reset sits beside the card; give other rows
 	// the column with WithGutter.
 	Gutter bool
+	// Flush lets a Card's rows reach its sides, with no room above, below
+	// or beside them but the hairlines between: rows that select or hover
+	// (CardRow) bring their own inset, so their fill spans the card while
+	// their text sits where a plain card's does. Gutter does not apply.
+	Flush bool
+}
+
+// CardRow is a row of a Flush card that can be picked: its children a
+// step in from every side, as a plain card's rows sit, over a rounded
+// fill that spans the card a little inside its sides and the hairlines
+// around it. Selected rows take the selection, the strong one when Active
+// (the list has focus), else the one that reads on a card.
+type CardRow struct {
+	ID       string
+	Tooltip  string
+	Selected bool
+	Active   bool
+	Children []layout.Node
+}
+
+// cardRowInset is how far, in points, a CardRow's fill stands inside the
+// card's sides and its hairlines.
+const cardRowInset = 4
+
+func (r CardRow) Layout() layout.Node {
+	box := layout.Box{Interactive: r.ID != "", Round: true, InsetX: cardRowInset, InsetY: cardRowInset}
+	if r.Selected {
+		box.Fill = layout.FillSelectionRaised
+		if r.Active {
+			box.Fill = layout.FillSelection
+		}
+	}
+	return layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box}, Children: r.Children}
 }
 
 func (s Section) Layout() layout.Node {
@@ -45,6 +78,9 @@ func (s Section) Layout() layout.Node {
 	if s.Gutter {
 		inset, padRight = settingGutter, 0
 	}
+	if s.Flush {
+		return s.flush(kids)
+	}
 	rows := []layout.Node{space(cardInset, 0)}
 	for i, c := range s.Children {
 		if i > 0 {
@@ -58,6 +94,22 @@ func (s Section) Layout() layout.Node {
 	}
 	rows = append(rows, space(cardInset, 0))
 	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillRaised, Round: true, InsetRight: inset}}, Children: rows}
+	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
+	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
+}
+
+// flush is a Flush Card after its caption (kids): the rows edge to edge,
+// a hairline between each two, inset as a CardRow's fill is.
+func (s Section) flush(kids []layout.Node) layout.Node {
+	rows := make([]layout.Node, 0, 2*len(s.Children))
+	for i, c := range s.Children {
+		if i > 0 {
+			rows = append(rows, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true,
+				Box: layout.Box{Fill: layout.FillCanvas, InsetX: cardRowInset}}})
+		}
+		rows = append(rows, c)
+	}
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }

@@ -444,6 +444,10 @@ type Box struct {
 	Pill bool
 	// InsetRight: see InsetY.
 	InsetRight float64
+	// InsetX draws the box that many points inside the node's rect left
+	// and right, as InsetY does top and bottom: a selection inset from a
+	// card's sides while the row keeps its width. Terminals ignore it.
+	InsetX float64
 }
 
 // Side is one side of a box (Box.Edge).

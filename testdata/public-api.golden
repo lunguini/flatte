@@ -1043,6 +1043,7 @@ flatui/kit package kit
   func WithGutter(n layout.Node) layout.Node
   method Action.Layout() layout.Node
   method Badge.Layout() layout.Node
+  method CardRow.Layout() layout.Node
   method Chip.Layout() layout.Node
   method Divider.Layout() layout.Node
   method EmptyState.Layout() layout.Node
@@ -1069,6 +1070,13 @@ flatui/kit package kit
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
   struct Badge fields=2 comparable=true
+  type CardRow struct
+  field CardRow.ID string [order=0]
+  field CardRow.Tooltip string [order=1]
+  field CardRow.Selected bool [order=2]
+  field CardRow.Active bool [order=3]
+  field CardRow.Children []layout.Node [order=4]
+  struct CardRow fields=5 comparable=false
   type Chip struct
   field Chip.ID string [order=0]
   field Chip.Text string [order=1]
@@ -1146,7 +1154,8 @@ flatui/kit package kit
   field Section.Children []layout.Node [order=2]
   field Section.Card bool [order=3]
   field Section.Gutter bool [order=4]
-  struct Section fields=5 comparable=false
+  field Section.Flush bool [order=5]
+  struct Section fields=6 comparable=false
   type Segmented struct
   field Segmented.ID string [order=0]
   field Segmented.Options []string [order=1]
@@ -1559,7 +1568,8 @@ flatui/layout package layout
   field Box.Wash Fill [order=18]
   field Box.Pill bool [order=19]
   field Box.InsetRight float64 [order=20]
-  struct Box fields=21 comparable=true
+  field Box.InsetX float64 [order=21]
+  struct Box fields=22 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
