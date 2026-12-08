@@ -1047,6 +1047,7 @@ flatui/kit package kit
   method Chip.Layout() layout.Node
   method Divider.Layout() layout.Node
   method EmptyState.Layout() layout.Node
+  method Keys.Layout() layout.Node
   method ListRow.Layout() layout.Node
   method ListRow.Natural() layout.Node
   method PaneHeader.Layout() layout.Node
@@ -1100,6 +1101,10 @@ flatui/kit package kit
   field EmptyState.Actions []layout.Node [order=4]
   field EmptyState.Inline bool [order=5]
   struct EmptyState fields=6 comparable=false
+  type Keys struct
+  field Keys.Chords []string [order=0]
+  field Keys.Disabled bool [order=1]
+  struct Keys fields=2 comparable=false
   type ListRow struct
   field ListRow.ID string [order=0]
   field ListRow.Icon layout.IconName [order=1]
