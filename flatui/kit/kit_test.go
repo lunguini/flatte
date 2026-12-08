@@ -1046,10 +1046,11 @@ func TestSettingModifiedMovesNothing(t *testing.T) {
 	}
 }
 
-// In a Gutter section the reset is a small round button outside the card,
-// beside its row, and every row's control ends as far inside the card's
-// edge as its text starts from the other, with a reset or without, beside its text or stacked under it.
-func TestSettingResetOutsideTheCard(t *testing.T) {
+// In a Gutter section the reset is a small round button inside the card's
+// right margin, level with its row's control, and every row's control ends
+// at one edge, with a reset or without, beside its text or stacked under
+// it.
+func TestSettingResetInsideTheCard(t *testing.T) {
 	row := func(id string, modified, stacked bool) layout.Node {
 		return Setting{ID: id, Name: "Name", Description: "What it does.", Modified: modified, ResetID: id + ".reset", Stacked: stacked,
 			Control: layout.Button{NodeBase: layout.NodeBase{ID: id + ".ctl", W: layout.Points(60), H: layout.ControlSize()}, Label: "Pick"}}.Layout()
@@ -1070,15 +1071,15 @@ func TestSettingResetOutsideTheCard(t *testing.T) {
 		}
 	}
 	edge := card.X + card.W
-	if s := sc.Rects["s"]; s.X+s.W-edge != settingGutter {
-		t.Errorf("the card ends %v short of the section, want the gutter %v", s.X+s.W-edge, float64(settingGutter))
-	}
-	if reset == nil || reset.Rect.X <= edge || reset.Rect.W != settingResetPoints || reset.Rect.H != settingResetPoints || !reset.Box.Pill {
-		t.Fatalf("reset %+v, want a %v-point circle right of the card's edge %v", reset, float64(settingResetPoints), edge)
+	if s := sc.Rects["s"]; s.X+s.W != edge {
+		t.Errorf("the card ends %v short of the section, want it to span it", s.X+s.W-edge)
 	}
 	a, b := sc.Rects["a.ctl"], sc.Rects["b.ctl"]
-	if a.X+a.W != b.X+b.W || edge-(a.X+a.W) != 2*points.Step {
-		t.Errorf("controls end at %v and %v, want two steps (the card's and the row's) inside the card's edge %v", a.X+a.W, b.X+b.W, edge)
+	if reset == nil || reset.Rect.X+reset.Rect.W > edge-points.Step || reset.Rect.X <= a.X+a.W || reset.Rect.W != settingResetPoints || reset.Rect.H != settingResetPoints || !reset.Box.Pill {
+		t.Fatalf("reset %+v, want a %v-point circle between the control's end %v and a step inside the card's edge %v", reset, float64(settingResetPoints), a.X+a.W, edge)
+	}
+	if a.X+a.W != b.X+b.W || edge-(a.X+a.W) != settingGutterW+points.Step {
+		t.Errorf("controls end at %v and %v, want the row's step and the gutter inside the card's edge %v", a.X+a.W, b.X+b.W, edge)
 	}
 	mid := func(r layout.PointRect) float64 { return r.Y + r.H/2 }
 	if c := sc.Rects["c.reset"]; c.X != reset.Rect.X || mid(c) != mid(sc.Rects["c.ctl"]) {
@@ -1090,8 +1091,8 @@ func TestSettingResetOutsideTheCard(t *testing.T) {
 	if _, ok := sc.Rects["b.reset"]; ok {
 		t.Error("reset shown for a default value")
 	}
-	if tr := sc.Rects["tree"]; edge-(tr.X+tr.W) != points.Step {
-		t.Errorf("a row WithGutter ends at %v, want a step inside the card's edge %v", tr.X+tr.W, edge)
+	if tr := sc.Rects["tree"]; edge-(tr.X+tr.W) != settingGutterW {
+		t.Errorf("a row WithGutter ends at %v, want the gutter inside the card's edge %v", tr.X+tr.W, edge)
 	}
 }
 

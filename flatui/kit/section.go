@@ -13,11 +13,10 @@ type Section struct {
 	// between them, as a settings form groups its rows (a GUI; a terminal
 	// keeps the blank line between them).
 	Card bool
-	// Gutter keeps a column right of a Card's surface, outside it, for
-	// what each row puts there: a Setting's reset. Setting rows always
-	// end in that column, so in a Gutter card their controls meet the
-	// card's edge and the reset sits beside the card; give other rows
-	// the column with WithGutter.
+	// Gutter keeps a column at the right of a Card, inside its surface,
+	// for what each row puts there: a Setting's reset. Setting rows always
+	// end in that column, so their controls end at one edge whether a
+	// reset shows or not; give other rows the column with WithGutter.
 	Gutter bool
 	// Flush lets a Card's rows reach its sides, with no room above, below
 	// or beside them but the hairlines between: rows that select or hover
@@ -72,11 +71,12 @@ func (s Section) Layout() layout.Node {
 	// A row's text sits a step in from the card's sides (the card's step
 	// and the row's own), as a step sits above and below it: never closer
 	// to the edge than to the row above.
-	// With a Gutter the surface stops short of the rows' last column, and
-	// the rows bring the card's right step themselves.
+	// With a Gutter the rows bring the card's right step themselves, the
+	// reset's column before it (inside the surface); a hairline stops a
+	// step short of the edge, as it starts a step in.
 	inset, padRight := 0.0, 1
 	if s.Gutter {
-		inset, padRight = settingGutter, 0
+		inset, padRight = cardInset, 0
 	}
 	if s.Flush {
 		return s.flush(kids)
@@ -93,7 +93,7 @@ func (s Section) Layout() layout.Node {
 		rows = append(rows, c)
 	}
 	rows = append(rows, space(cardInset, 0))
-	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillRaised, Round: true, InsetRight: inset}}, Children: rows}
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }

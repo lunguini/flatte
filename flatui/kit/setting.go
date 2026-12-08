@@ -62,8 +62,8 @@ func (s Setting) Layout() layout.Node {
 	gutter := emptyGutter()
 	if s.Modified && s.ResetID != "" {
 		gutter.Children = []layout.Node{
-			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW - settingGutter).Cells(1)}},
 			layout.NewSpacer(), resetButton(s.ResetID), layout.NewSpacer(),
+			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW - settingResetCol).Cells(1)}},
 		}
 	}
 	stacked := func() layout.Node {
@@ -95,12 +95,12 @@ func (s Setting) Layout() layout.Node {
 	return layout.Fit{Preferred: side, Fallback: stacked(), MinWidth: layout.Points(least).Cells(cells(least))}
 }
 
-// A Setting's gutter, in points: the card's right step (inside a Gutter
-// Section's surface) and the column outside it (settingGutter) the reset
-// is centered in.
+// A Setting's gutter, in points, inside the card's surface at its right:
+// the column the reset is centered in (settingResetCol), then the card's
+// right step.
 const (
-	settingGutter      = 32
-	settingGutterW     = settingGutter + 8
+	settingResetCol    = 28
+	settingGutterW     = settingResetCol + 8
 	settingResetPoints = 20
 )
 
@@ -110,14 +110,14 @@ func emptyGutter() layout.Row {
 }
 
 // WithGutter is n followed by an empty Setting gutter: a row of a Gutter
-// Section that is not a Setting (a list, a tree) stays inside the card, a
-// step from its edge.
+// Section that is not a Setting (a list, a tree) ends where the Settings'
+// controls do.
 func WithGutter(n layout.Node) layout.Node {
 	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Align: layout.AlignStart, Children: []layout.Node{n, emptyGutter()}}
 }
 
 // resetButton is a Setting's reset: a small round button with the reset
-// icon, a wash at rest so it reads as a button outside the card.
+// icon, a wash at rest so it reads as a button in the card's margin.
 func resetButton(id string) layout.Node {
 	b := Action{ID: id, Icon: layout.IconReset, Glyph: "↺", Tooltip: "Reset to default"}.Layout().(layout.Row)
 	b.W, b.H = layout.Points(settingResetPoints).Cells(2), layout.Points(settingResetPoints).Cells(1)
