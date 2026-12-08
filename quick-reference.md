@@ -593,7 +593,9 @@ names and signatures: a window sets it in the theme's code font,
 `ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, …). Box fills by
 role follow the same palette: `FillCanvas`, `FillChrome` (headers,
 sidebars), `FillContent` (where work is read), `FillRaised`, `FillAccent`,
-`FillSelection` / `FillSelectionInactive`, `FillPressed`, the status tints,
+`FillSelection` / `FillSelectionInactive` (`FillSelectionRaised` for a row
+selected on a raised card in a pane without focus, where the inactive one
+all but vanishes), `FillPressed`, the status tints,
 `FillCurrentLine`, `FillMatch` and the diff fills. `FillGlass` is white
 glass for controls on a translucent window's chrome (side bar buttons, a
 title bar field): 80% white on a light palette (`GlassLight`), an 8% white

@@ -77,7 +77,17 @@ const (
 	// surface: a tab strip's background tabs, so the shown tab alone keeps
 	// its surface (gray on a light palette, a lighter gray on a dark one).
 	FillInactive
+	// FillSelectionRaised is the selected row on a raised card in a pane
+	// without focus: SelectionInactive is mixed from the content surface,
+	// and on a card (Raised, lighter in a dark palette) it all but
+	// vanishes. The focused selection (FillSelection) reads on both.
+	FillSelectionRaised
 )
+
+// selectionRaisedMix is how far FillSelectionRaised moves the card's
+// color toward the text: as far again as SelectionInactive moves the
+// content's (0.12), so it stands off the card as that does off a list.
+const selectionRaisedMix = 0.16
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
 const (
@@ -113,6 +123,8 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.SelectionActive, true
 	case FillSelectionInactive:
 		return p.SelectionInactive, true
+	case FillSelectionRaised:
+		return theme.Mix(p.Raised, p.Text, selectionRaisedMix), true
 	case FillPressed:
 		return p.Pressed, true
 	case FillInactive:

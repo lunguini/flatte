@@ -1253,6 +1253,7 @@ flatui/layout package layout
   const FillRaised Fill = 7
   const FillSelection Fill = 9
   const FillSelectionInactive Fill = 10
+  const FillSelectionRaised Fill = 28
   const FillSeparator Fill = 3
   const FillShade Fill = 26
   const FillSuccessTint Fill = 13
