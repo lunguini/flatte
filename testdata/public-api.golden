@@ -1311,6 +1311,7 @@ flatui/layout package layout
   const IconPython IconName = 51
   const IconRepeat IconName = 31
   const IconRepeatOne IconName = 39
+  const IconReplaceAll IconName = 65
   const IconReset IconName = 46
   const IconRust IconName = 52
   const IconSearch IconName = 11

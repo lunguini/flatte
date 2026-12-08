@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconLightBulb: the file-type marks, then the IDE
+// IconMarkdown through IconReplaceAll: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -257,6 +257,18 @@ func lightBulb() Shape {
 		line(bulb...),
 		line(Point{-0.11, 0.3}, Point{0.11, 0.3}),
 		line(Point{-0.06, 0.42}, Point{0.06, 0.42}),
+	}}
+}
+
+// replaceAll is two lines of text, an arrow down from beside them, and the
+// bar it points into.
+func replaceAll() Shape {
+	return Shape{Strokes: []Stroke{
+		line(Point{-0.42, -0.32}, Point{0.06, -0.32}),
+		line(Point{-0.42, -0.1}, Point{0.06, -0.1}),
+		line(Point{0.3, -0.4}, Point{0.3, 0.16}),
+		line(Point{0.14, 0.02}, Point{0.3, 0.18}, Point{0.46, 0.02}),
+		line(Point{-0.42, 0.38}, Point{0.46, 0.38}),
 	}}
 }
 

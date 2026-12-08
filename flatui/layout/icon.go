@@ -108,6 +108,9 @@ const (
 	IconAsterisk
 	// IconLightBulb is a light bulb: a hint, a suggestion, a quick fix.
 	IconLightBulb
+	// IconReplaceAll is two lines of text with an arrow down from them to
+	// a bar: replace every match.
+	IconReplaceAll
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text
