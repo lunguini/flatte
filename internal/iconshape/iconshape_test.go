@@ -65,7 +65,7 @@ func TestArcEndsAtItsAngles(t *testing.T) {
 }
 
 func TestSharedShapesAreTheFileTypesThenTheOutline(t *testing.T) {
-	if len(Shared) != len(FileTypes)+4 { // outline, asterisk, light bulb, replace all
+	if len(Shared) != len(FileTypes)+5 { // outline, asterisk, light bulb, replace all, hexagon
 		t.Fatalf("%d shared shapes for %d file types", len(Shared), len(FileTypes))
 	}
 	o := Shared[len(FileTypes)]

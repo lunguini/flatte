@@ -1294,6 +1294,7 @@ flatui/layout package layout
   const IconHammer IconName = 57
   const IconHeart IconName = 34
   const IconHeartOutline IconName = 35
+  const IconHexagon IconName = 66
   const IconHome IconName = 33
   const IconImage IconName = 55
   const IconInfo IconName = 13

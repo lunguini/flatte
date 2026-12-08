@@ -136,7 +136,7 @@ func TestSnapshotFileTypeIcons(t *testing.T) {
 	root := func() layout.Node {
 		row := func(size int) layout.Node {
 			r := layout.Row{NodeBase: layout.NodeBase{Gap: 1}}
-			for n := layout.IconFile; n <= layout.IconReplaceAll; n++ {
+			for n := layout.IconFile; n <= layout.IconHexagon; n++ {
 				if n == layout.IconFile || n >= layout.IconMarkdown {
 					r.Children = append(r.Children, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(size), H: layout.Points(size * 5 / 4)}, Name: n, Text: "? "})
 				}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestVectorIconGeometryCoversEveryLargeShape(t *testing.T) {
-	for name := IconCheck; name <= IconReplaceAll; name++ {
+	for name := IconCheck; name <= IconHexagon; name++ {
 		if name >= IconChevronLeft && name <= IconChevronDown {
 			continue // first-column shapes, as IconChevronRight
 		}

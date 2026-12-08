@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconReplaceAll: the file-type marks, then the IDE
+// IconMarkdown through IconHexagon: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -270,6 +270,16 @@ func replaceAll() Shape {
 		line(Point{0.14, 0.02}, Point{0.3, 0.18}, Point{0.46, 0.02}),
 		line(Point{-0.42, 0.38}, Point{0.46, 0.38}),
 	}}
+}
+
+// hexagon is a regular hexagon's outline, a point at the top.
+func hexagon() Shape {
+	var pts []Point
+	for i := range 6 {
+		a := -math.Pi/2 + float64(i)*math.Pi/3
+		pts = append(pts, Point{0.4 * math.Cos(a), 0.4 * math.Sin(a)})
+	}
+	return Shape{Strokes: []Stroke{closed(pts...)}}
 }
 
 func asterisk() Shape {

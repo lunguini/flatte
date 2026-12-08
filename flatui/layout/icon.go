@@ -111,6 +111,9 @@ const (
 	// IconReplaceAll is two lines of text with an arrow down from them to
 	// a bar: replace every match.
 	IconReplaceAll
+	// IconHexagon is a hexagon's outline: a mark with no direction (an
+	// agent's, beside a row's actions).
+	IconHexagon
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text
