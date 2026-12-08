@@ -49,6 +49,9 @@ func NameEnd(name string) int {
 type ListRow struct {
 	ID   string
 	Icon layout.IconName
+	// Glyph is text drawn in the icon's place when Icon is IconNone (a
+	// calculator's "="), in the icon's color and column.
+	Glyph string
 	// Leading are nodes between the icon and the title: a search hit's
 	// line number in a narrow gutter, a marker.
 	Leading  []layout.Node
@@ -143,8 +146,11 @@ func (r ListRow) Layout() layout.Node {
 		}
 		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(disclosurePoints)}, Name: name, Text: g, Style: layout.TextStyle{Color: iconColor(r)}})
 	}
-	if r.Icon != layout.IconNone {
+	switch {
+	case r.Icon != layout.IconNone:
 		kids = append(kids, Icon(r.Icon, iconColor(r)))
+	case r.Glyph != "":
+		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(16)}, Name: layout.IconNone, Text: r.Glyph, Style: layout.TextStyle{Color: iconColor(r)}})
 	}
 	kids = append(kids, r.Leading...)
 	title := layout.TextStyle{Color: color, Italic: r.Italic}

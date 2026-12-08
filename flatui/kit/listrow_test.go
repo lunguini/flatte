@@ -44,3 +44,20 @@ func TestListRowNaturalChoosesAFit(t *testing.T) {
 		t.Fatalf("narrow: %q", frame)
 	}
 }
+
+// A Glyph takes the icon's column when there is no Icon, in its color.
+func TestListRowGlyphInTheIconsPlace(t *testing.T) {
+	r := ListRow{ID: "r", Glyph: "=", Title: "2+2"}
+	row := r.Layout().(layout.Row)
+	icon, ok := row.Children[0].(layout.Icon)
+	if !ok || icon.Text != "=" || icon.Name != layout.IconNone || icon.Style.Color != iconColor(r) {
+		t.Fatalf("first child %#v", row.Children[0])
+	}
+	if frame, _ := layout.SolveAndCompose(row, 20, 1); !strings.Contains(frame, "=") || !strings.Contains(frame, "2+2") {
+		t.Fatalf("frame %q", frame)
+	}
+	with := ListRow{ID: "r", Icon: layout.IconFile, Glyph: "=", Title: "x"}.Layout().(layout.Row)
+	if ic, ok := with.Children[0].(layout.Icon); !ok || ic.Name != layout.IconFile || len(with.Children) != 2 {
+		t.Fatalf("an Icon wins over a Glyph: %#v", with.Children)
+	}
+}

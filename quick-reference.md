@@ -807,7 +807,8 @@ a rich title in `Title`'s place, a run with a zero `Style` taking the
 title's; `Detail` a column after the title — a signature — that a
 `Popover`'s rows line up past their widest title and cut before the
 title, at `kit.DetailID(id)`; `Code` sets the title, its runs and the
-detail in `TextCode`; `Group` captions a popover's run of rows; `Leading`
+detail in `TextCode`; `Group` captions a popover's run of rows; `Glyph` text in the icon's column and color when `Icon` is
+`IconNone` (a calculator's `=`); `Leading`
 nodes between the icon and the title — a search hit's line number in a
 right-aligned gutter; `Tooltip` the row's — a cut-off path in full;
 `Natural()` the row at its content's width, for a `layout.Fit`'s
