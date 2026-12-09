@@ -164,21 +164,33 @@ type widthCache = twoGen[float64]
 var widths = &widthCache{limit: 4096}
 
 // twoGen is a bounded cache of shaped text's measures in two generations.
+// drop, when set, is called once for each value leaving the cache: one in
+// the previous generation as the current fills, or one replaced.
 type twoGen[V any] struct {
 	mu        sync.Mutex
 	cur, prev map[widthKey]V
 	limit     int
+	drop      func(V)
 }
 
 func (c *twoGen[V]) get(k widthKey) (V, bool) {
+	return c.hold(k, nil)
+}
+
+// hold is get, calling keep with the value, when there is one, before
+// another goroutine can drop it.
+func (c *twoGen[V]) hold(k widthKey, keep func(V)) (V, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if w, ok := c.cur[k]; ok {
-		return w, true
+	w, ok := c.cur[k]
+	if !ok {
+		if w, ok = c.prev[k]; ok {
+			delete(c.prev, k) // carried into the current generation
+			c.store(k, w)
+		}
 	}
-	w, ok := c.prev[k]
-	if ok {
-		c.store(k, w)
+	if ok && keep != nil {
+		keep(w)
 	}
 	return w, ok
 }
@@ -186,11 +198,24 @@ func (c *twoGen[V]) get(k widthKey) (V, bool) {
 func (c *twoGen[V]) put(k widthKey, w V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	for _, gen := range []map[widthKey]V{c.cur, c.prev} {
+		if old, ok := gen[k]; ok {
+			delete(gen, k)
+			if c.drop != nil {
+				c.drop(old)
+			}
+		}
+	}
 	c.store(k, w)
 }
 
 func (c *twoGen[V]) store(k widthKey, w V) {
 	if c.cur == nil || len(c.cur) >= c.limit {
+		if c.drop != nil {
+			for _, old := range c.prev {
+				c.drop(old)
+			}
+		}
 		c.prev, c.cur = c.cur, make(map[widthKey]V, c.limit)
 	}
 	c.cur[k] = w
@@ -292,12 +317,31 @@ type textLine struct {
 	width float64
 }
 
-// linesShaped counts the CoreText lines shape has made, for tests and the
-// frame benchmarks.
-var linesShaped atomic.Int64
+// linesShaped counts the CoreText lines made, for tests and the frame
+// benchmarks; cachedLines is how many shapedLines holds.
+var linesShaped, cachedLines atomic.Int64
+
+// shapedLines keeps shaped lines across frames, by font and text: a frame
+// draws mostly the text the last one drew. Fonts live for the process, so
+// a font's ref names it; color comes from the context at draw time, so it
+// is not part of the key. Each cached line holds one reference of the
+// cache's own, released as the line leaves.
+var shapedLines = newLineCache(2048)
+
+func newLineCache(limit int) *twoGen[textLine] {
+	return &twoGen[textLine]{limit: limit, drop: func(l textLine) {
+		cachedLines.Add(-1)
+		cfRelease(l.ref)
+	}}
+}
 
 // shape lays out text in f; color comes from the context fill at draw time.
+// The line comes from shapedLines when it has it.
 func shape(text string, f font) textLine {
+	retain := func(l textLine) { cfRetain(l.ref) }
+	if l, ok := shapedLines.hold(widthKey{f.ref, text}, retain); ok {
+		return l
+	}
 	linesShaped.Add(1)
 	var l textLine
 	withPool(func() {
@@ -309,6 +353,9 @@ func shape(text string, f font) textLine {
 		attr.Send(sel("release"))
 	})
 	l.width = ctLineGetTypographicBounds(l.ref, nil, nil, nil)
+	retain(l) // the caller's; the creation's is the cache's
+	cachedLines.Add(1)
+	shapedLines.put(widthKey{f.ref, text}, l)
 	return l
 }
 

@@ -116,6 +116,8 @@ var (
 	ctLineGetOffsetForStringIndex    func(line uintptr, index int, secondary *float64) float64
 	ctLineGetStringIndexForPosition  func(line uintptr, p CGPoint) int
 	cfRelease                        func(ref uintptr)
+	cfRetain                         func(ref uintptr) uintptr
+	cfGetRetainCount                 func(ref uintptr) int
 	cfDataCreate                     func(alloc uintptr, bytes *byte, length int) uintptr
 	cgDataProviderCreateWithCFData   func(data uintptr) uintptr
 	cgFontCreateWithDataProvider     func(provider uintptr) uintptr
@@ -226,6 +228,8 @@ func bindFrameworks() error {
 		{&ctLineGetOffsetForStringIndex, ct, "CTLineGetOffsetForStringIndex"},
 		{&ctLineGetStringIndexForPosition, ct, "CTLineGetStringIndexForPosition"},
 		{&cfRelease, cf, "CFRelease"},
+		{&cfRetain, cf, "CFRetain"},
+		{&cfGetRetainCount, cf, "CFGetRetainCount"},
 		{&cfDataCreate, cf, "CFDataCreate"},
 		{&cgDataProviderCreateWithCFData, cg, "CGDataProviderCreateWithCFData"},
 		{&cgFontCreateWithDataProvider, cg, "CGFontCreateWithDataProvider"},
