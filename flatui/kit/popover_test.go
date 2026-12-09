@@ -297,3 +297,23 @@ func TestPopoverHeaderChildrenAndPreview(t *testing.T) {
 		t.Fatalf("window rules %+v in %+v", rules, sp)
 	}
 }
+
+// A popover Beside another sits on its right, level with its top, at the
+// Height given; with no Height, as tall as its content.
+func TestPopoverBesideAnother(t *testing.T) {
+	root := func(h layout.Size) layout.Node {
+		return layout.Col{Children: []layout.Node{
+			layout.Row{NodeBase: layout.NodeBase{ID: "at", H: layout.Fixed(1)}, Children: []layout.Node{layout.Label{Text: "x"}}},
+			Popover{ID: "list", Anchor: "at", Width: layout.Fixed(20), Rows: completionRows()}.Layout(),
+			Popover{ID: "doc", Anchor: "list", Beside: true, Width: layout.Fixed(16), Height: h, Footer: "Print prints."}.Layout(),
+		}}
+	}
+	c := layout.Compose(root(layout.Size{}), 80, 24)
+	list, doc := c.Rects["list"], c.Rects["doc"]
+	if doc.X != list.X+list.W || doc.Y != list.Y || doc.W != 16 || doc.H >= list.H {
+		t.Fatalf("doc %+v beside list %+v", doc, list)
+	}
+	if doc = layout.Compose(root(layout.Fixed(9)), 80, 24).Rects["doc"]; doc.H != 9 {
+		t.Fatalf("Height 9: %+v", doc)
+	}
+}

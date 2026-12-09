@@ -180,3 +180,34 @@ func TestOverlayAtAnchorGrowsWithIt(t *testing.T) {
 		t.Errorf("unanchored Grow layer %+v", l)
 	}
 }
+
+// Beside places an anchored overlay level with its anchor's top on its
+// right, on its left when only that side has room, inside the frame, at
+// its own measured height; a bordered one's band overlaps the anchor's
+// edge by half.
+func TestOverlayBesideItsAnchor(t *testing.T) {
+	root := func(x int, border BorderKind) Node {
+		return Col{Children: []Node{
+			Row{NodeBase: NodeBase{H: Fixed(6)}, Children: []Node{Col{NodeBase: NodeBase{W: Fixed(x)}}, Col{NodeBase: NodeBase{ID: "list", W: Fixed(20), H: Fixed(4)}}, NewSpacer()}},
+			Col{NodeBase: NodeBase{ID: "doc", Overlay: true, Anchor: "list", Beside: true, W: Fixed(15), NoPadding: true, Box: Box{Border: border}},
+				Children: []Node{Label{Text: "one"}, Label{Text: "two"}}},
+		}}
+	}
+	c := Compose(root(5, BorderNone), 60, 20)
+	if a, d := c.Rects["list"], c.Rects["doc"]; d != (Rect{X: a.X + a.W, Y: a.Y, W: 15, H: 2}) {
+		t.Errorf("right of %+v: %+v", a, d)
+	}
+	c = Compose(root(30, BorderNone), 60, 20) // 30+20+15 > 60: the left
+	if a, d := c.Rects["list"], c.Rects["doc"]; d != (Rect{X: a.X - 15, Y: a.Y, W: 15, H: 2}) {
+		t.Errorf("left of %+v: %+v", a, d)
+	}
+	c = Compose(root(10, BorderNone), 40, 20) // room on neither side: the larger, inside the frame
+	if d := c.Rects["doc"]; d.X != 25 {
+		t.Errorf("no room: %+v", d)
+	}
+	m := Metrics{Column: 8, Line: 16, Step: 8, Border: 12, DefaultPadding: true}
+	s := LayoutScene(root(5, BorderRounded), 800, 300, m)
+	if a, d := s.Rects["list"], s.Rects["doc"]; d.X != a.X+a.W-m.Border/2 || d.Y != a.Y {
+		t.Errorf("points: %+v beside %+v", d, a)
+	}
+}

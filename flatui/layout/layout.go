@@ -306,6 +306,14 @@ type NodeBase struct {
 	// edge a few points below it.
 	Anchor string
 
+	// Beside places an anchored Overlay beside its Anchor instead of below
+	// it: its top level with the anchor's, on the anchor's right, or on
+	// its left when only that side has room (else the side with more),
+	// kept inside the frame — a completion list's documentation. Its
+	// height is its own (measured, or H). A bordered overlay's drawn
+	// border sits half a border's band from the anchor's edge.
+	Beside bool
+
 	// NoPadding disables a GUI host's default component padding. Explicit
 	// Pad/PadTop/PadRight/PadBottom/PadLeft still apply. Terminals ignore it.
 	NoPadding bool
@@ -743,6 +751,15 @@ func getAt(n Node) *Point {
 }
 
 func (n NodeBase) at() *Point { return n.At }
+
+func (n NodeBase) beside() bool { return n.Beside }
+
+func getBeside(n Node) bool {
+	if b, ok := n.(interface{ beside() bool }); ok {
+		return b.beside()
+	}
+	return false
+}
 
 // Point is a position in columns and lines (NodeBase.At).
 type Point struct{ X, Y float64 }

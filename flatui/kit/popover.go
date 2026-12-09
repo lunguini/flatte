@@ -10,8 +10,10 @@ import (
 
 // Popover is a raised panel over the frame: a quick-open list, a menu of
 // choices, a completion list. Anchor places it under the node with that
-// ID (empty: centered); Width is its width (zero: its content's, the
-// rows' titles as the host measures them).
+// ID (empty: centered), or beside it with Beside (a completion item's
+// documentation next to the list: on its right, its left when only that
+// has room); Width is its width (zero: its content's, the rows' titles as
+// the host measures them), Height its height (zero: its content's).
 //
 // From the top: a Header line, Field (a search field), Children
 // (anything, edge to edge), then a list of Rows and a Footer, and a
@@ -23,7 +25,9 @@ import (
 type Popover struct {
 	ID     string
 	Anchor string
+	Beside bool
 	Width  layout.Size
+	Height layout.Size
 	// Children is anything, edge to edge; over a list, a hairline parts
 	// them from it (a dialog's fields from its results).
 	Children []layout.Node
@@ -76,7 +80,7 @@ func (p Popover) Layout() layout.Node {
 	}
 	return layout.Col{
 		// The border band is the inset: no padding on top of it.
-		NodeBase: layout.NodeBase{ID: p.ID, Overlay: true, Anchor: p.Anchor, W: p.Width, NoPadding: true,
+		NodeBase: layout.NodeBase{ID: p.ID, Overlay: true, Anchor: p.Anchor, Beside: p.Beside, W: p.Width, H: p.Height, NoPadding: true,
 			Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
 		Children: kids,
 	}

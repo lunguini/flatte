@@ -722,6 +722,21 @@ func anchoredOf[T unit](r, anchor rect[T], vpW, vpH, pullX, pullY T) rect[T] {
 	return r
 }
 
+// besideOf places a layer of r's size beside anchor, top-aligned to it:
+// on its right, on its left when only that side has room, else on the
+// side with more; inside the frame. pull moves a bordered layer's band
+// over the anchor's edge, so its drawn border keeps a band's half apart.
+func besideOf[T unit](r, anchor rect[T], vpW, vpH, pull T) rect[T] {
+	right, left := anchor.X+anchor.W-pull, anchor.X-r.W+pull
+	r.X = right
+	if roomR, roomL := vpW-(anchor.X+anchor.W), anchor.X; right+r.W > vpW && (left >= 0 || roomL > roomR) {
+		r.X = left
+	}
+	r.X = min(max(r.X, 0), max(vpW-r.W, 0))
+	r.Y = min(max(anchor.Y, 0), max(vpH-r.H, 0))
+	return r
+}
+
 // placedOf places a layer of r's size with its top-left at (x, y), inside
 // the frame.
 func placedOf[T unit](r rect[T], x, y, vpW, vpH T) rect[T] {
@@ -825,6 +840,12 @@ func (s *solver[T]) walkOverlay(o Node, w, h T) {
 			r = centeredOf(m, o, a.W, a.H, w, h) // Grow and Auto fill the anchor
 		}
 		r = placedOf(r, m.add(origin.X, m.at(at.X, true)), m.add(origin.Y, m.at(at.Y, false)), w, h)
+	case anchored && getBeside(o):
+		var px T
+		if getBox(o).hasBorder() {
+			px, _ = m.anchorPull()
+		}
+		r = besideOf(r, a, w, h, px)
 	case anchored:
 		var px, py T
 		if getBox(o).hasBorder() {
