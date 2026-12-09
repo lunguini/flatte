@@ -60,8 +60,12 @@ type windowState struct {
 	// blink phase.
 	caretMoved time.Time
 	blink      *time.Timer
-	// frame redraws the next frame of a fade or an animated icon.
+	// frame redraws the next frame of an animated icon or a tooltip due;
+	// pace draws frames on the display's refresh (link: its display link,
+	// 0 without one).
 	frame *time.Timer
+	pace  *pacer
+	link  objc.ID
 	// cursor is the pointer shape the view shows (see showPointer);
 	// inside, that the pointer is over the view.
 	cursor pointer
@@ -131,12 +135,17 @@ const (
 	animateFrame = time.Second / 30
 )
 
-// frameIn redraws the window after d, for an animation's next frame.
+// frameIn redraws the window after d, for an animation's next frame: at
+// the next refresh when d is no longer than one.
 func (st *windowState) frameIn(d time.Duration) {
+	if d <= fadeFrame && st.link != 0 {
+		st.requestFrame()
+		return
+	}
 	redraw := func() {
 		post(func() {
 			if states[st.view] == st {
-				st.view.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		})
 	}
@@ -152,7 +161,7 @@ func (st *windowState) blinkIn(d time.Duration) {
 	redraw := func() {
 		post(func() {
 			if states[st.view] == st {
-				st.view.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		})
 	}
@@ -175,11 +184,13 @@ func stateOf(view objc.ID) *windowState { return states[view] }
 // it and stops its blink timer.
 func register(st *windowState) {
 	states[st.view], byWindow[st.window] = st, st
+	st.startPacing()
 }
 
 func unregister(st *windowState) {
 	delete(states, st.view)
 	delete(byWindow, st.window)
+	st.stopPacing()
 	if st.effect != 0 {
 		st.effect.Send(sel("release"))
 		st.effect = 0
@@ -389,6 +400,12 @@ var commandKeys = map[string]flatte.KeyEvent{
 func viewMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("isFlipped"), Fn: func(objc.ID, objc.SEL) bool { return true }},
+		// The display link's refresh (see pacer).
+		{Cmd: sel("flatteFrame:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+			if st := stateOf(self); st != nil && st.pace != nil {
+				st.pace.tick()
+			}
+		}},
 		// Drops: files or text, always as a copy.
 		{Cmd: sel("draggingEntered:"), Fn: func(objc.ID, objc.SEL, objc.ID) uint { return nsDragOperationCopy }},
 		{Cmd: sel("draggingUpdated:"), Fn: func(objc.ID, objc.SEL, objc.ID) uint { return nsDragOperationCopy }},
@@ -579,7 +596,7 @@ func viewMethods() []objc.MethodDef {
 		{Cmd: sel("setMarkedText:selectedRange:replacementRange:"), Fn: func(self objc.ID, _ objc.SEL, text objc.ID, _, _ NSRange) {
 			if st := stateOf(self); st != nil {
 				st.marked = plainString(text)
-				self.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		}},
 		{Cmd: sel("unmarkText"), Fn: func(self objc.ID, _ objc.SEL) {
@@ -603,7 +620,7 @@ func viewMethods() []objc.MethodDef {
 				for _, ev := range textKeys(plainString(text)) {
 					st.ui.key(ev)
 				}
-				self.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		}},
 		{Cmd: sel("characterIndexForPoint:"), Fn: func(objc.ID, objc.SEL, CGPoint) uint { return nsNotFound }},

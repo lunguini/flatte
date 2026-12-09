@@ -260,7 +260,7 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 	}
 	win.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
 	win.Send(sel("makeFirstResponder:"), view)
-	return func() { view.Send(sel("setNeedsDisplay:"), true) }
+	return st.requestFrame
 }
 
 func (n nativeWindows) closeWindow(id string) {
@@ -323,7 +323,13 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		nsApp.Send(sel("stop:"), objc.ID(0))
 		wake(nsApp)
 	}
-	h := newSessionHost(ctx, session, m, post, stop, func() { view.Send(sel("setNeedsDisplay:"), true) })
+	h := newSessionHost(ctx, session, m, post, stop, func() {
+		if st := stateOf(view); st != nil {
+			st.requestFrame()
+		} else {
+			view.Send(sel("setNeedsDisplay:"), true)
+		}
+	})
 	defer h.cancel()
 	st := &windowState{ui: h.surface, m: m, th: th, follow: opts.follows(), dark: dark, window: win, view: view, title: title, translucent: opts.Translucent, always: opts.Translucent, hideTitle: opts.HideTitleBar, titleH: titleBarPoints(opts), design: design}
 	if opts.Translucent {
