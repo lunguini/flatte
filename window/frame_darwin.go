@@ -1,0 +1,140 @@
+package window
+
+import (
+	"slices"
+	"time"
+	"unsafe"
+
+	"github.com/ebitengine/purego/objc"
+
+	"github.com/lunguini/flatte/flatui/layout"
+)
+
+// renderFrame renders the window's next frame at the view's size: the
+// scene with any tooltip, the presentation drawn over it, and the size.
+func (st *windowState) renderFrame() (layout.Scene, presentation, CGSize) {
+	st.effectiveAppearanceChanged(isDark(st.view))
+	b := objc.Send[CGRect](st.view, sel("bounds")).Size
+	st.ui.resize(b.Width, b.Height)
+	st.ui.setAppearance(st.th.appearance)
+	scene := st.ui.render()
+	pres := st.ui.presentation()
+	st.ui.survive("Draw", func() { scene = st.ui.withTip(scene, pres) })
+	return scene, pres, b
+}
+
+// showFrame is a refresh's frame: rendered now, then only what changed
+// since the frame shown is invalidated and drawn (frameDamage).
+func (st *windowState) showFrame() {
+	scene, pres, size := st.renderFrame()
+	scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
+	rects, full := frameDamage(st.drawn, scene, pres, size.Width, size.Height, scale, st.marked)
+	switch {
+	case full:
+		st.view.Send(sel("setNeedsDisplay:"), true)
+	case len(rects) == 0: // nothing shows differently
+		st.drawn.scene, st.drawn.pres = scene, pres
+		st.applyFrame()
+		if pres.tipWait > 0 {
+			st.frameIn(pres.tipWait)
+		}
+		return
+	default:
+		for _, r := range rects {
+			st.view.Send(sel("setNeedsDisplayInRect:"), rectOf(r))
+		}
+	}
+	st.prepared = &drawnFrame{scene: scene, pres: pres, width: size.Width, height: size.Height}
+	st.view.Send(sel("displayIfNeeded"))
+	st.prepared = nil
+}
+
+// drawView is drawRect:. It paints the frame a refresh prepared; asked by
+// AppKit alone, a fresh one, unless AppKit repaints a part of the view
+// (an exposed strip), which shows the frame already there, so the part
+// matches the rest; a newer frame then follows at the next refresh.
+func (st *windowState) drawView() {
+	size := objc.Send[CGRect](st.view, sel("bounds")).Size
+	dirty := rectsBeingDrawn(st.view, size)
+	f := st.prepared
+	if f == nil || f.width != size.Width || f.height != size.Height {
+		if d := st.drawn; dirty != nil && d != nil && d.width == size.Width && d.height == size.Height {
+			f = d
+			st.requestFrame()
+		} else {
+			scene, pres, size := st.renderFrame()
+			f = &drawnFrame{scene: scene, pres: pres, width: size.Width, height: size.Height}
+		}
+	}
+	ctx := uintptr(class("NSGraphicsContext").Send(sel("currentContext")).Send(sel("CGContext")))
+	scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
+	style := st.ui.frameCursorStyle()
+	p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, translucent: st.translucent, cellCaret: style, dirty: dirty, presentation: f.pres}
+	st.ui.survive("Draw", func() { p.draw(f.scene, f.width, f.height) })
+	switch {
+	case p.moving:
+		st.frameIn(fadeFrame)
+	case p.animated:
+		st.frameIn(animateFrame)
+	case p.tipWait > 0:
+		st.frameIn(p.tipWait) // a resting pointer's tooltip is due
+	}
+	if c := st.ui.frameCursor(); c != nil {
+		p.clip = layout.PointRect{W: f.width, H: f.height}
+		p.caretAt(float64(c.X)*st.m.Column, float64(c.Y)*st.m.Line, st.m.Line, st.th.font(fontKey{mono: true}))
+	}
+	if p.caretOK || len(p.extra) > 0 {
+		now := time.Now()
+		if !st.caretOK || p.caret != st.caret || !slices.Equal(p.extra, st.extra) {
+			st.caretMoved = now // a moved caret shows at once
+		}
+		if style != nil && !style.Blink {
+			p.paintCaret() // steady
+		} else {
+			if caretOn(now.Sub(st.caretMoved)) {
+				p.paintCaret()
+			}
+			st.blinkIn(caretBlink - now.Sub(st.caretMoved)%caretBlink)
+		}
+	}
+	st.caret, st.caretOK, st.extra = p.caret, p.caretOK, p.extra
+	carets := slices.Clone(p.extra)
+	if p.caretOK {
+		carets = append(carets, p.caret)
+	}
+	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated || p.moving}
+	st.applyFrame()
+}
+
+// applyFrame applies what the last frame asks of the window besides its
+// pixels: title, pointer, translucency, appearance.
+func (st *windowState) applyFrame() {
+	st.setTitle(st.ui.frameTitle())
+	st.reapplyPointer() // whatever reset it since
+	if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
+		post(func() { st.setTranslucent(on) }) // not while drawing
+	}
+	if a := st.ui.frameAppearance(); st.follow && a != st.asked {
+		st.asked = a
+		post(func() { st.fixAppearance(a) })
+	}
+}
+
+// rectsBeingDrawn is the part of view drawRect: is repainting, in its
+// coordinates; nil when that is all of a view of size.
+func rectsBeingDrawn(view objc.ID, size CGSize) []layout.PointRect {
+	var rects *CGRect
+	var n int
+	view.Send(sel("getRectsBeingDrawn:count:"), unsafe.Pointer(&rects), unsafe.Pointer(&n))
+	if rects == nil || n <= 0 {
+		return nil
+	}
+	out := make([]layout.PointRect, n)
+	for i, r := range unsafe.Slice(rects, n) {
+		out[i] = layout.PointRect{X: r.Origin.X, Y: r.Origin.Y, W: r.Size.Width, H: r.Size.Height}
+		if contains(out[i], layout.PointRect{W: size.Width, H: size.Height}) {
+			return nil
+		}
+	}
+	return out
+}

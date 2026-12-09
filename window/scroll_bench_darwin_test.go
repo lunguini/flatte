@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
@@ -133,6 +134,7 @@ func benchEditorApp(lines []string) flatte.App[benchEditor] {
 type frameSample struct {
 	render, draw time.Duration
 	lines        int64
+	repainted    float64 // the share of the window painted
 }
 
 // scrollBench is the editor app in a window host of opts, drawing into a
@@ -142,6 +144,13 @@ type scrollBench struct {
 	x, y float64 // where the pointer scrolls, over the editor
 	acc  wheelAccumulator
 	ctx  uintptr
+	pw   int // the bitmap's width and height in pixels
+	ph   int
+	// partial repaints only the damage since last, as the view does;
+	// otherwise every frame is painted whole.
+	partial    bool
+	last       *drawnFrame
+	lastDamage []layout.PointRect
 }
 
 func newScrollBench(tb testing.TB, scale float64) *scrollBench {
@@ -161,8 +170,8 @@ func newScrollBench(tb testing.TB, scale float64) *scrollBench {
 	if !ok {
 		tb.Fatal("no editor in the scene")
 	}
-	b := &scrollBench{r: r, x: e.X + e.W/2, y: e.Y + e.H/2}
 	pw, ph := int(math.Ceil(r.width*scale)), int(math.Ceil(r.height*scale))
+	b := &scrollBench{r: r, x: e.X + e.W/2, y: e.Y + e.H/2, pw: pw, ph: ph, partial: true}
 	cs := cgColorSpaceCreateDeviceRGB()
 	defer cgColorSpaceRelease(cs)
 	b.ctx = cgBitmapContextCreate(0, uintptr(pw), uintptr(ph), 8, 0, cs, cgImageAlphaPremultipliedLast|cgBitmapByteOrder32Big)
@@ -182,11 +191,52 @@ func (b *scrollBench) frame(deltas ...float64) frameSample {
 	before := linesShaped.Load()
 	t0 := time.Now()
 	scene := s.render()
+	pres := s.presentation()
+	scene = s.withTip(scene, pres)
 	t1 := time.Now()
 	st := b.r.state
-	p := &painter{ctx: b.ctx, m: st.m, th: st.th, scale: b.r.scale, presentation: s.presentation()}
-	withPool(func() { p.draw(scene, b.r.width, b.r.height) })
-	return frameSample{render: t1.Sub(t0), draw: time.Since(t1), lines: linesShaped.Load() - before}
+	// The whole bitmap, the partial pixel its point size rounds up to too,
+	// as a view's bounds are.
+	w, h := float64(b.pw)/b.r.scale, float64(b.ph)/b.r.scale
+	dirty, full := frameDamage(b.last, scene, pres, w, h, b.r.scale, "")
+	if !b.partial {
+		dirty, full = nil, true
+	}
+	b.lastDamage = dirty
+	p := &painter{ctx: b.ctx, m: st.m, th: st.th, scale: b.r.scale, presentation: pres}
+	share := 1.0
+	if !full {
+		p.dirty, share = dirty, 0
+		for _, r := range dirty {
+			share += r.W * r.H / (w * h)
+		}
+	}
+	if full || len(dirty) > 0 {
+		withPool(func() {
+			cgContextSaveGState(b.ctx)
+			if !full { // as AppKit clips drawRect: to the invalidated rects
+				rects := make([]CGRect, len(dirty))
+				for i, r := range dirty {
+					rects[i] = rectOf(r)
+				}
+				cgContextClipToRects(b.ctx, &rects[0], uintptr(len(rects)))
+			}
+			p.draw(scene, w, h)
+			cgContextRestoreGState(b.ctx)
+		})
+	}
+	carets := slices.Clone(p.extra)
+	if p.caretOK {
+		carets = append(carets, p.caret)
+	}
+	b.last = &drawnFrame{scene: scene, pres: pres, width: w, height: h, carets: carets, animated: p.animated || p.moving}
+	return frameSample{render: t1.Sub(t0), draw: time.Since(t1), lines: linesShaped.Load() - before, repainted: share}
+}
+
+// pixels is a copy of the bitmap drawn so far.
+func (b *scrollBench) pixels() []byte {
+	data, stride := cgBitmapContextGetData(b.ctx), int(cgBitmapContextGetBytesPer(b.ctx))
+	return slices.Clone(unsafe.Slice((*byte)(data), stride*b.ph))
 }
 
 // frameStats summarizes samples: medians, 95th percentiles and the frames
@@ -195,6 +245,7 @@ type frameStats struct {
 	renderP50, renderP95, drawP50, drawP95, totalP50, totalP95, totalMax time.Duration
 	linesP50                                                             int64
 	miss120, miss60, frames                                              int
+	repainted                                                            float64 // the median share of the window painted
 }
 
 func statsOf(samples []frameSample) frameStats {
@@ -223,14 +274,20 @@ func statsOf(samples []frameSample) frameStats {
 	}
 	slices.Sort(ls)
 	st.linesP50 = ls[len(ls)/2]
+	rs := make([]float64, len(samples))
+	for i, s := range samples {
+		rs[i] = s.repainted
+	}
+	slices.Sort(rs)
+	st.repainted = rs[len(rs)/2]
 	return st
 }
 
 func (st frameStats) String() string {
 	ms := func(d time.Duration) string { return fmt.Sprintf("%.2f", float64(d)/float64(time.Millisecond)) }
-	return fmt.Sprintf("render p50/p95 %s/%s ms | draw p50/p95 %s/%s ms | frame p50/p95/max %s/%s/%s ms | over 8.3 ms %d/%d, over 16.7 ms %d/%d | CTLines/frame %d",
+	return fmt.Sprintf("render p50/p95 %s/%s ms | draw p50/p95 %s/%s ms | frame p50/p95/max %s/%s/%s ms | over 8.3 ms %d/%d, over 16.7 ms %d/%d | CTLines/frame %d | repainted %.0f%%",
 		ms(st.renderP50), ms(st.renderP95), ms(st.drawP50), ms(st.drawP95), ms(st.totalP50), ms(st.totalP95), ms(st.totalMax),
-		st.miss120, st.frames, st.miss60, st.frames, st.linesP50)
+		st.miss120, st.frames, st.miss60, st.frames, st.linesP50, st.repainted*100)
 }
 
 // scrollRun is a trackpad flick: frames frames of two 7-point deltas each
@@ -252,8 +309,44 @@ func TestScrollFrameStats(t *testing.T) {
 	if os.Getenv("FLATTE_SCROLL_STATS") == "" {
 		t.Skip("set FLATTE_SCROLL_STATS=1 to measure scrolling")
 	}
-	b := newScrollBench(t, 2)
-	t.Log(statsOf(scrollRun(b, 300)))
+	full := newScrollBench(t, 2)
+	full.partial = false
+	t.Log("whole frames:   ", statsOf(scrollRun(full, 300)))
+	t.Log("partial repaint:", statsOf(scrollRun(newScrollBench(t, 2), 300)))
+}
+
+// Repainting only the damage leaves the same pixels as painting every
+// frame whole.
+func TestPartialRepaintMatchesWholeFrames(t *testing.T) {
+	whole, partial := newScrollBench(t, 2), newScrollBench(t, 2)
+	whole.partial = false
+	for i := range 40 {
+		d := -7.0
+		if i%10 > 6 {
+			d = 11 // back up now and then
+		}
+		whole.frame(d)
+		partial.frame(d)
+		if i%5 != 4 {
+			continue
+		}
+		a, b := whole.pixels(), partial.pixels()
+		if !slices.Equal(a, b) {
+			diff, stride := 0, len(a)/whole.ph
+			x0, y0, x1, y1 := stride, whole.ph, 0, 0
+			for j := range a {
+				if a[j] != b[j] {
+					diff++
+					x, y := j%stride/4, j/stride
+					x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+				}
+			}
+			t.Fatalf("frame %d: %d bytes differ from a whole repaint, pixels (%d,%d)-(%d,%d); damage %v", i, diff, x0, y0, x1, y1, partial.lastDamage)
+		}
+	}
+	if partial.last == nil {
+		t.Fatal("nothing drawn")
+	}
 }
 
 // BenchmarkScrollFrame is one scrolled frame of the editor at Retina

@@ -180,6 +180,7 @@ func initialNativeAppearance(follows bool, th theme) flatte.Appearance {
 func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, minCols, minLines int, autosave string, ch chrome) (win, view objc.ID) {
 	width, height := float64(cols)*m.Column, float64(lines)*m.Line
 	view = objc.ID(cls).Send(sel("alloc")).Send(sel("initWithFrame:"), cgRect(0, 0, width, height))
+	layerBack(view)
 	// Pointer motion without a button, for hover, pointer shapes, and
 	// tooltips: entered/exited and moved, while key, over the visible rect;
 	// and cursor updates, so the view, not AppKit, picks the cursor there.
@@ -219,6 +220,23 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 		win.Send(sel("setFrameUsingName:"), nsString(autosave))
 	}
 	return win, view
+}
+
+// NSViewLayerContentsRedrawPolicy and NSViewLayerContentsPlacement.
+const (
+	nsLayerRedrawDuringViewResize = 2
+	nsLayerPlacementTopLeft       = 11
+)
+
+// layerBack gives view a layer: Core Animation composites it, and AppKit
+// keeps its pixels between frames, so a frame repaints only the rects it
+// invalidates (showFrame). It redraws as the window resizes, its old
+// pixels pinned top left until then, never scaled; the layer's scale
+// follows the window's screen.
+func layerBack(view objc.ID) {
+	view.Send(sel("setWantsLayer:"), true)
+	view.Send(sel("setLayerContentsRedrawPolicy:"), nsLayerRedrawDuringViewResize)
+	view.Send(sel("setLayerContentsPlacement:"), nsLayerPlacementTopLeft)
 }
 
 // nativeWindows is the window's windowBackend: secondary windows, each with
@@ -381,6 +399,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		for _, o := range states {
 			o.design = d
 			o.th = newTheme(themeFor(opts.Theme, o.dark, d))
+			o.drawn = nil
 			o.m = o.th.metrics()
 		}
 		return st.m

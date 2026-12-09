@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/lunguini/flatte/flatui/layout"
 )
 
 // fakeLink records what the pacer asks of its display link.
@@ -115,7 +117,12 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 	if !objc.Send[bool](view, sel("respondsToSelector:"), sel("flatteFrame:")) {
 		t.Fatal("view does not answer flatteFrame:")
 	}
-	st := &windowState{view: view}
+	r, err := newSnapshotRenderer(snapApp(func() layout.Node { return layout.Label{Text: "paced"} }), Options{}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.close()
+	st := &windowState{view: view, ui: r.host.surface, m: r.state.m, th: r.state.th}
 	register(st)
 	if !objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:")) {
 		unregister(st)
@@ -139,4 +146,31 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 	if st.link != 0 || !st.pace.closed {
 		t.Error("unregister left the link")
 	}
+}
+
+// A window's view is layer-backed, redrawn (not scaled) as it resizes.
+func TestWindowViewIsLayerBacked(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		cls, err := registerViewClass()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		win, view := makeWindow(cls, layout.Metrics{Column: 8, Line: 20}, "layer", 20, 5, 20, 4, "", chrome{})
+		defer win.Send(sel("release"))
+		defer view.Send(sel("release"))
+		if !objc.Send[bool](view, sel("wantsLayer")) || view.Send(sel("layer")) == 0 {
+			t.Error("view not layer-backed")
+		}
+		if p := objc.Send[int](view, sel("layerContentsRedrawPolicy")); p != nsLayerRedrawDuringViewResize {
+			t.Errorf("redraw policy %d", p)
+		}
+		if objc.Send[bool](view, sel("isOpaque")) {
+			t.Error("a view with no window state claims to be opaque")
+		}
+	})
 }

@@ -87,13 +87,11 @@ func closeDisplayLink(link objc.ID) {
 }
 
 // startPacing gives st's view its pacer, on a display link where there is
-// one; the view draws in the refresh that asked for it.
+// one; the view renders and repaints what changed in the refresh that asked
+// for it (showFrame).
 func (st *windowState) startPacing() {
 	view := st.view
-	st.pace = &pacer{show: func() {
-		view.Send(sel("setNeedsDisplay:"), true)
-		view.Send(sel("displayIfNeeded"))
-	}}
+	st.pace = &pacer{show: st.showFrame}
 	if st.link = newDisplayLink(view); st.link != 0 {
 		link := st.link
 		st.pace.start = func() { link.Send(sel("setPaused:"), false) }

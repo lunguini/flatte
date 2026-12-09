@@ -539,6 +539,22 @@ type painter struct {
 	// next op, is a raised surface.
 	layer   layout.PointRect
 	inLayer bool
+	// dirty is the part of the frame being repainted (nil: all of it); ops
+	// outside it are not drawn.
+	dirty []layout.PointRect
+}
+
+// visible reports whether r reaches the part of the frame being repainted.
+func (p *painter) visible(r layout.PointRect) bool {
+	if p.dirty == nil {
+		return true
+	}
+	for _, d := range p.dirty {
+		if in := intersect(d, r); in.W > 0 && in.H > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *painter) fill(c rgba)   { cgContextSetRGBFillColor(p.ctx, c.R, c.G, c.B, c.A) }
@@ -556,9 +572,19 @@ func (p *painter) clipped(r layout.PointRect, f func()) {
 
 func (p *painter) draw(s layout.Scene, width, height float64) {
 	p.clip = layout.PointRect{W: width, H: height}
-	if !p.translucent {
+	background := []layout.PointRect{p.clip}
+	if p.dirty != nil {
+		background = p.dirty
+	}
+	for _, r := range background {
+		if p.translucent {
+			if p.dirty != nil { // what was drawn there, over the blur
+				cgContextClearRect(p.ctx, rectOf(r))
+			}
+			continue
+		}
 		p.fill(p.th.bg)
-		cgContextFillRect(p.ctx, cgRect(0, 0, width, height))
+		cgContextFillRect(p.ctx, rectOf(r))
 	}
 	// The space is flipped; flip glyphs back.
 	cgContextSetTextMatrix(p.ctx, CGAffineTransform{A: 1, D: -1})
@@ -569,6 +595,16 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 		_, box := op.(layout.BoxOp)
 		if !layer && !box {
 			p.inLayer = false
+		}
+		if !p.visible(opBounds(op)) {
+			switch op := op.(type) {
+			case layout.LayerOp, layout.InputOp, layout.CaretOp: // layer state and carets are wanted
+			case layout.CellsOp:
+				p.cellsCaret(op)
+				continue
+			default:
+				continue
+			}
 		}
 		switch op := op.(type) {
 		case layout.LayerOp:

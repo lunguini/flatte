@@ -2,7 +2,6 @@ package window
 
 import (
 	"math"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -66,6 +65,9 @@ type windowState struct {
 	frame *time.Timer
 	pace  *pacer
 	link  objc.ID
+	// drawn is the frame the view shows (nil: repaint it all next);
+	// prepared, the one a refresh rendered for drawRect: to paint.
+	drawn, prepared *drawnFrame
 	// cursor is the pointer shape the view shows (see showPointer);
 	// inside, that the pointer is over the view.
 	cursor pointer
@@ -228,6 +230,7 @@ func (st *windowState) effectiveAppearanceChanged(dark bool) bool {
 	}
 	st.dark = dark
 	st.th = newTheme(themeFor(nil, dark, st.design))
+	st.drawn = nil // every color may change
 	st.ui.setAppearance(st.th.appearance)
 	return true
 }
@@ -239,6 +242,7 @@ func (st *windowState) setTranslucent(on bool) {
 		return // done meanwhile, or the window closed
 	}
 	st.translucent = on
+	st.drawn = nil
 	if on {
 		if st.effect == 0 {
 			b := objc.Send[CGRect](st.view, sel("bounds"))
@@ -433,57 +437,14 @@ func viewMethods() []objc.MethodDef {
 		// The window moves only where the title bar would be (above).
 		{Cmd: sel("mouseDownCanMoveWindow"), Fn: func(objc.ID, objc.SEL) bool { return false }},
 		{Cmd: sel("drawRect:"), Fn: func(self objc.ID, _ objc.SEL, _ CGRect) {
+			if st := stateOf(self); st != nil {
+				st.drawView()
+			}
+		}},
+		// Opaque unless translucent: AppKit then draws nothing behind it.
+		{Cmd: sel("isOpaque"), Fn: func(self objc.ID, _ objc.SEL) bool {
 			st := stateOf(self)
-			if st == nil {
-				return
-			}
-			st.effectiveAppearanceChanged(isDark(self))
-			b := objc.Send[CGRect](self, sel("bounds"))
-			st.ui.resize(b.Size.Width, b.Size.Height)
-			st.ui.setAppearance(st.th.appearance)
-			scene := st.ui.render()
-			ctx := uintptr(class("NSGraphicsContext").Send(sel("currentContext")).Send(sel("CGContext")))
-			scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
-			style := st.ui.frameCursorStyle()
-			p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, translucent: st.translucent, cellCaret: style}
-			p.presentation = st.ui.presentation()
-			st.ui.survive("Draw", func() { p.draw(st.ui.withTip(scene, p.presentation), b.Size.Width, b.Size.Height) })
-			switch {
-			case p.moving:
-				st.frameIn(fadeFrame)
-			case p.animated:
-				st.frameIn(animateFrame)
-			case p.tipWait > 0:
-				st.frameIn(p.tipWait) // a resting pointer's tooltip is due
-			}
-			if c := st.ui.frameCursor(); c != nil {
-				p.clip = layout.PointRect{W: b.Size.Width, H: b.Size.Height}
-				p.caretAt(float64(c.X)*st.m.Column, float64(c.Y)*st.m.Line, st.m.Line, st.th.font(fontKey{mono: true}))
-			}
-			if p.caretOK || len(p.extra) > 0 {
-				now := time.Now()
-				if !st.caretOK || p.caret != st.caret || !slices.Equal(p.extra, st.extra) {
-					st.caretMoved = now // a moved caret shows at once
-				}
-				if style != nil && !style.Blink {
-					p.paintCaret() // steady
-				} else {
-					if caretOn(now.Sub(st.caretMoved)) {
-						p.paintCaret()
-					}
-					st.blinkIn(caretBlink - now.Sub(st.caretMoved)%caretBlink)
-				}
-			}
-			st.caret, st.caretOK, st.extra = p.caret, p.caretOK, p.extra
-			st.setTitle(st.ui.frameTitle())
-			st.reapplyPointer() // whatever reset it since
-			if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
-				post(func() { st.setTranslucent(on) }) // not while drawing
-			}
-			if a := st.ui.frameAppearance(); st.follow && a != st.asked {
-				st.asked = a
-				post(func() { st.fixAppearance(a) })
-			}
+			return st != nil && !st.translucent
 		}},
 		{Cmd: sel("keyDown:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			st := stateOf(self)
