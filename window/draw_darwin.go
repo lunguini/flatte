@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -291,8 +292,13 @@ type textLine struct {
 	width float64
 }
 
+// linesShaped counts the CoreText lines shape has made, for tests and the
+// frame benchmarks.
+var linesShaped atomic.Int64
+
 // shape lays out text in f; color comes from the context fill at draw time.
 func shape(text string, f font) textLine {
+	linesShaped.Add(1)
 	var l textLine
 	withPool(func() {
 		attrs := class("NSMutableDictionary").Send(sel("dictionary"))
