@@ -1143,16 +1143,18 @@ flatui/kit package kit
   type Popover struct
   field Popover.ID string [order=0]
   field Popover.Anchor string [order=1]
-  field Popover.Width layout.Size [order=2]
-  field Popover.Children []layout.Node [order=3]
-  field Popover.Field layout.Node [order=4]
-  field Popover.Rows []ListRow [order=5]
-  field Popover.Empty string [order=6]
-  field Popover.Footer string [order=7]
-  field Popover.Header []layout.Node [order=8]
-  field Popover.ListRows int [order=9]
-  field Popover.Preview layout.Node [order=10]
-  struct Popover fields=11 comparable=false
+  field Popover.Beside bool [order=2]
+  field Popover.Width layout.Size [order=3]
+  field Popover.Height layout.Size [order=4]
+  field Popover.Children []layout.Node [order=5]
+  field Popover.Field layout.Node [order=6]
+  field Popover.Rows []ListRow [order=7]
+  field Popover.Empty string [order=8]
+  field Popover.Footer string [order=9]
+  field Popover.Header []layout.Node [order=10]
+  field Popover.ListRows int [order=11]
+  field Popover.Preview layout.Node [order=12]
+  struct Popover fields=13 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]
@@ -1801,11 +1803,12 @@ flatui/layout package layout
   field NodeBase.Box Box [order=12]
   field NodeBase.Tooltip string [order=13]
   field NodeBase.Anchor string [order=14]
-  field NodeBase.NoPadding bool [order=15]
-  field NodeBase.ItemPadding bool [order=16]
-  field NodeBase.PanePadding bool [order=17]
-  field NodeBase.At *Point [order=18]
-  struct NodeBase fields=19 comparable=false
+  field NodeBase.Beside bool [order=15]
+  field NodeBase.NoPadding bool [order=16]
+  field NodeBase.ItemPadding bool [order=17]
+  field NodeBase.PanePadding bool [order=18]
+  field NodeBase.At *Point [order=19]
+  struct NodeBase fields=20 comparable=false
   type Op interface
   interface Op method isOp()
   type Point struct
