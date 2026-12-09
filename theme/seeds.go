@@ -32,6 +32,9 @@ type Seeds struct {
 	Accent    *Pair
 	Density   Density
 	Roundness Roundness
+	// Controls draws fields, secondary buttons and switches filled (the
+	// zero value) or outlined.
+	Controls ControlStyle
 }
 
 var (
@@ -43,9 +46,9 @@ var (
 	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, Popover: 520}
 	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16, Popover: 600}
 
-	subtleRadii = Radii{Sm: 4, Md: 6, Lg: 10}
+	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}
-	roundRadii  = Radii{Sm: 8, Md: 10, Lg: 16}
+	roundRadii  = Radii{Sm: 10, Md: 12, Lg: 18}
 )
 
 // With is t with the seeds applied.
@@ -61,6 +64,9 @@ func (t Theme) With(s Seeds) Theme {
 		t.Radius = squareRadii
 	case Round:
 		t.Radius = roundRadii
+	}
+	if s.Controls != ControlsFilled {
+		t.Controls = s.Controls
 	}
 	if s.Accent != nil {
 		t.Light = withAccent(t.Light, s.Accent.Light, false)

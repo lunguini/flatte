@@ -303,7 +303,10 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 		if hasBG {
 			p.fillRounded(in, rad, bg)
 		}
-		border := p.theme.Border
+		var border color.Color = p.theme.Border
+		if lk := p.theme.look(); raised && lk.filled && hasBG { // a popover's edge is a hairline
+			border = colorFromRGBA(lk.edge.over(rgbaOf(bg)))
+		}
 		if op.Box.BorderColor != nil {
 			border = op.Box.BorderColor
 		}
@@ -462,12 +465,17 @@ func (p *canvasPainter) input(op layout.InputOp) {
 	if !op.Bare {
 		lk := p.theme.look()
 		rad := min(lk.radius, field.H/2)
-		p.fillRounded(field, rad, colorFromRGBA(lk.field))
-		border, width := lk.border, lk.control
-		if op.Focused {
-			border, width = lk.focus, lk.focusWidth
+		fill, border, width := lk.fieldLook(op.Focused, false, rgbaOf(p.theme.Text))
+		p.fillRounded(field, rad, colorFromRGBA(fill))
+		if op.Focused && lk.filled {
+			halo := lk.focus
+			halo.A *= haloAlpha
+			o := haloWidth / 2
+			p.strokeRounded(layout.PointRect{X: field.X - o, Y: field.Y - o, W: field.W + 2*o, H: field.H + 2*o}, rad+o, haloWidth, colorFromRGBA(halo))
 		}
-		p.strokeRounded(field, rad, width, colorFromRGBA(border))
+		if width > 0 {
+			p.strokeRounded(field, rad, width, colorFromRGBA(border))
+		}
 	}
 	p.withClip(intersect(op.Rect, op.Clip), func() { p.inputText(op) })
 }
@@ -687,10 +695,14 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		}
 		p.fillRounded(bez, radius, colorFromRGBA(p.dim(lk.wash(down, down).over(fill), op.Disabled)))
 	} else {
-		if w := lk.wash(hot, down); w.A > 0 {
-			p.fillRounded(bez, radius, colorFromRGBA(w))
+		w := lk.wash(hot, down)
+		if !op.Plain && lk.filled {
+			w = w.over(lk.tint)
 		}
-		if !op.Plain {
+		if w.A > 0 {
+			p.fillRounded(bez, radius, colorFromRGBA(p.dim(w, op.Disabled)))
+		}
+		if !op.Plain && !lk.filled {
 			p.strokeRounded(bez, radius, lk.control, colorFromRGBA(p.dim(lk.border, op.Disabled)))
 		}
 	}
@@ -754,9 +766,9 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	wash := lk.wash(b2f(hot), b2f(down))
 	var ind layout.PointRect
 	var rad float64
-	box := func(fill rgba) {
+	box := func(fill rgba, outline bool) {
 		p.fillRounded(ind, rad, colorFromRGBA(p.dim(wash.over(fill), op.Disabled)))
-		if !op.Checked {
+		if !op.Checked && outline {
 			border := lk.border
 			if hot {
 				border = mix(border, lk.accent, 0.6)
@@ -772,11 +784,18 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		if op.Checked {
 			track, thumb = lk.accent, lk.onAccent
 		}
-		box(track)
-		knob := h - 6
-		kx := ind.X + 3
+		inset := 3.0
+		if lk.filled {
+			inset = switchKnobInset
+			if !op.Checked {
+				track = lk.switchTrack()
+			}
+		}
+		box(track, !lk.filled)
+		knob := h - 2*inset
+		kx := ind.X + inset
 		if op.Checked {
-			kx = ind.X + w - 3 - knob
+			kx = ind.X + w - inset - knob
 		}
 		p.fillRounded(layout.PointRect{X: kx, Y: cy - knob/2, W: knob, H: knob}, knob/2, colorFromRGBA(p.dim(thumb, op.Disabled)))
 	case layout.ControlRadio:
@@ -785,7 +804,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		if op.Checked {
 			fill = lk.accent
 		}
-		box(fill)
+		box(fill, true)
 		if op.Checked {
 			p.fillRounded(layout.PointRect{X: ind.X + 4.5, Y: ind.Y + 4.5, W: 5, H: 5}, 2.5, colorFromRGBA(p.dim(lk.onAccent, op.Disabled)))
 		}
@@ -795,7 +814,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		if op.Checked {
 			fill = lk.accent
 		}
-		box(fill)
+		box(fill, true)
 		if op.Checked {
 			p.ctx.Call("beginPath")
 			p.ctx.Call("moveTo", ind.X+3.5, ind.Y+7.2)

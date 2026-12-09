@@ -2,8 +2,11 @@ package layout
 
 import (
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/lunguini/flatte/theme"
 )
@@ -28,7 +31,7 @@ func TestThemedCellsResolveRoles(t *testing.T) {
 	}
 	// A fill paints its background in cells.
 	content, _ := SolveAndCompose(Row{NodeBase: NodeBase{W: Fixed(4), H: Fixed(1), Box: Box{Fill: FillChrome}}, Children: []Node{Label{Text: "ab"}}}, 4, 1)
-	if !strings.Contains(content, "48;2;28;27;24") { // Chrome #1c1b18
+	if !strings.Contains(content, "48;2;22;21;19") { // Chrome #161513
 		t.Fatalf("chrome fill: %q", content)
 	}
 	// A translucent fill composes over the content surface.
@@ -52,7 +55,7 @@ func TestUnthemedCellsKeepTheTerminalsColors(t *testing.T) {
 
 func TestFillColorCoversEveryRole(t *testing.T) {
 	d := theme.Default()
-	for f := FillSurface; f <= FillShade; f++ {
+	for f := FillSurface; f <= FillTint; f++ {
 		if _, ok := FillColor(&d.Light, f); !ok {
 			t.Errorf("fill %d has no color", f)
 		}
@@ -75,7 +78,8 @@ func TestUnthemedCellsKeepColorRoles(t *testing.T) {
 	}
 }
 
-// FillShade is black thin enough that text still reads on chrome under it.
+// FillShade lifts the chrome under it toward white, and text still reads
+// on the island it makes.
 func TestFillShadeKeepsTextReadable(t *testing.T) {
 	d := theme.Default()
 	for name, c := range map[string]struct {
@@ -83,14 +87,40 @@ func TestFillShadeKeepsTextReadable(t *testing.T) {
 		a uint8
 	}{"light": {&d.Light, ShadeLight}, "dark": {&d.Dark, ShadeDark}} {
 		got, ok := FillColor(c.p, FillShade)
-		if !ok || got != (color.NRGBA{A: c.a}) {
+		if !ok || got != (color.NRGBA{0xff, 0xff, 0xff, c.a}) {
 			t.Fatalf("%s: %v %v", name, got, ok)
 		}
-		on := theme.Mix(c.p.Chrome, color.NRGBA{A: 0xff}, float64(c.a)/255)
+		on := theme.Mix(c.p.Chrome, color.NRGBA{0xff, 0xff, 0xff, 0xff}, float64(c.a)/255)
+		black := color.NRGBA{A: 0xff}
+		if theme.Contrast(on, black) <= theme.Contrast(c.p.Chrome, black) {
+			t.Errorf("%s: the island is no lighter than the ground", name)
+		}
 		for what, fg := range map[string]color.NRGBA{"text": c.p.Text, "secondary": c.p.TextSecondary, "muted": c.p.TextMuted, "accent": c.p.Accent} {
 			if r := theme.Contrast(fg, on); r < 4.5 {
 				t.Errorf("%s %s: contrast %.2f", name, what, r)
 			}
 		}
+	}
+}
+
+// A caption is upper case in cells, where it cannot be set smaller, and as
+// written where type has sizes: a point scene measures and draws "Files".
+func TestCaptionCaseByHost(t *testing.T) {
+	caption := TextStyle{Role: TextCaption}
+	root := Col{Children: []Node{
+		Label{NodeBase: NodeBase{ID: "plain"}, Text: "Files", Style: caption},
+		Label{NodeBase: NodeBase{ID: "runs"}, Runs: []Run{{Text: "Open "}, {Text: "editors"}}, Style: caption},
+	}}
+	if frame := ansi.Strip(Compose(root, 20, 2).Frame); !strings.Contains(frame, "FILES") || !strings.Contains(frame, "OPEN EDITORS") {
+		t.Fatalf("cells:\n%s", frame)
+	}
+	var texts []string
+	for _, op := range LayoutScene(root, 200, 40, Metrics{Column: 8, Line: 16, Step: 8}).Ops {
+		if op, ok := op.(TextOp); ok {
+			texts = append(texts, op.Text)
+		}
+	}
+	if !slices.Equal(texts, []string{"Files", "Open editors"}) {
+		t.Fatalf("points: %q", texts)
 	}
 }

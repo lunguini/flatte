@@ -824,6 +824,9 @@ func (p *painter) box(op layout.BoxOp) {
 		p.roundedPath(in, rad, func() { cgContextFillPath(p.ctx) })
 	}
 	c := p.th.border
+	if raised && p.th.lk.filled { // a popover's edge is a hairline, its shadow the elevation
+		c = p.th.lk.edge.over(bg)
+	}
 	if op.Box.BorderColor != nil {
 		c = rgbaOf(op.Box.BorderColor)
 	}
@@ -1102,10 +1105,11 @@ func (rt richText) nearest(sp span, x float64) int {
 	return sp.end
 }
 
-// input draws a text field: an outlined, filled rounded rect (outlined in
-// the focus color when focused; none for a Bare one) with its text laid
-// out by field — rows, scroll, selection, input-method text — and the
-// caret when focused.
+// input draws a text field: a filled rounded rect — the Tint wash
+// with no outline (filled controls), or the Field color outlined in the
+// control border — that turns the Field color in a focus ring when
+// focused (none for a Bare one), with its text laid out by field — rows,
+// scroll, selection, input-method text — and the caret when focused.
 func (p *painter) input(op layout.InputOp) {
 	r := op.Rect
 	if !op.Bare {
@@ -1120,24 +1124,35 @@ func (p *painter) input(op layout.InputOp) {
 			}
 			lk := p.th.lk
 			rad := min(lk.radius, field.Size.Height/2)
-			p.fill(lk.field)
+			hot := p.hovered == op.ID || p.hovered == clearHoverID(op.ID)
+			fill, outline, width := lk.fieldLook(op.Focused, hot, p.th.text)
+			p.fill(fill)
 			p.roundedPath(field, rad, func() { cgContextFillPath(p.ctx) })
-			outline, width := lk.border, lk.control
-			if p.hovered == op.ID || p.hovered == clearHoverID(op.ID) {
-				outline = mix(outline, p.th.text, 0.22)
+			if op.Focused && lk.filled {
+				p.halo(field, rad)
 			}
-			if op.Focused { // the outline turns focus at the focus width
-				outline, width = lk.focus, lk.focusWidth
+			if width > 0 {
+				p.stroke(outline)
+				cgContextSetLineWidth(p.ctx, width)
+				p.roundedPath(field, rad, func() { cgContextStrokePath(p.ctx) })
 			}
-			p.stroke(outline)
-			cgContextSetLineWidth(p.ctx, width)
-			p.roundedPath(field, rad, func() { cgContextStrokePath(p.ctx) })
 		})
 	}
 	p.clipped(intersect(inputTextRect(op), op.Clip), func() { p.inputText(op) })
 	if clear, ok := inputClearRect(op); ok {
 		p.clipped(op.Clip, func() { p.inputClear(op, clear) })
 	}
+}
+
+// halo is a focused field's soft ring: the focus color, faint, spread
+// round the field outside its edge stroke.
+func (p *painter) halo(r CGRect, rad float64) {
+	c := p.th.lk.focus
+	c.A *= haloAlpha
+	p.stroke(c)
+	cgContextSetLineWidth(p.ctx, haloWidth)
+	o := haloWidth / 2
+	p.roundedPath(cgRect(r.Origin.X-o, r.Origin.Y-o, r.Size.Width+2*o, r.Size.Height+2*o), rad+o, func() { cgContextStrokePath(p.ctx) })
 }
 
 func (p *painter) inputClear(op layout.InputOp, r layout.PointRect) {

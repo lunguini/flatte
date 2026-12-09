@@ -1,6 +1,8 @@
 package window
 
 import (
+	ds "github.com/lunguini/flatte/theme"
+
 	"image/color"
 	"testing"
 
@@ -51,8 +53,8 @@ func TestSnapshotControls(t *testing.T) {
 	if c := at(on.X+(swW-switchW)/2+3, on.Y+on.H/2); !near(c, accent, 30) {
 		t.Errorf("switch on %v, want the accent track", c)
 	}
-	if c := at(off.X+(swW-switchW)/2+switchW-4, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.field), 12) {
-		t.Errorf("switch off %v, want the field track", c)
+	if c := at(off.X+(swW-switchW)/2+switchW-3, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.switchTrack().over(darkTheme.bg)), 12) {
+		t.Errorf("switch off %v, want the tinted track", c)
 	}
 	vol := s.Rects["vol"]
 	if c := at(vol.X+knobSize, vol.Y+vol.H/2); !near(c, accent, 30) {
@@ -106,9 +108,11 @@ func TestControlHoverAndPress(t *testing.T) {
 	}
 }
 
-// Controls draw the design recipe: a secondary button is outlined with no
-// fill, focus is a ring in the theme's focus color, a focused field's
-// outline turns the focus color.
+// Controls draw the design recipe: filled (the default), a secondary
+// button sits on the control tint with no outline and a focused field
+// turns its own color in a focus stroke; outlined, a secondary button is
+// outlined with no fill and a focused field's outline turns the focus
+// color. Focus is a ring in the theme's focus color either way.
 func TestControlRecipe(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
@@ -117,23 +121,39 @@ func TestControlRecipe(t *testing.T) {
 	root := layout.Col{NodeBase: layout.NodeBase{Pad: 1}, Children: []layout.Node{
 		layout.Row{Children: []layout.Node{layout.Button{NodeBase: layout.NodeBase{ID: "b"}, Label: "Button", Focused: true}, layout.NewSpacer()}},
 		layout.Row{Children: []layout.Node{layout.Input{NodeBase: layout.NodeBase{ID: "in", W: layout.Fixed(12)}, Value: "x", Focused: true}, layout.NewSpacer()}},
+		layout.Row{Children: []layout.Node{layout.Input{NodeBase: layout.NodeBase{ID: "rest", W: layout.Fixed(12)}, Value: "x"}, layout.NewSpacer()}},
 	}}
 	scene := layout.LayoutScene(root, 30*m.Column, 6*m.Line, m)
-	img := renderImage(scene, darkTheme, m, 30*m.Column, 6*m.Line, 2, nil, presentation{})
-	at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
-	b, in := scene.Rects["b"], scene.Rects["in"]
-	if c := at(b.X+b.W/2, b.Y+b.H/2+5); !near(c, toColor(darkTheme.bg), 6) {
-		t.Errorf("secondary button inside %v, want no fill", c)
-	}
-	if c := at(b.X+b.W/2, b.Y+1.5); !near(c, toColor(darkTheme.lk.border), 30) {
-		t.Errorf("secondary button edge %v, want the control border", c)
-	}
-	focus := toColor(darkTheme.lk.focus)
-	if c := at(b.X+b.W/2, b.Y); !near(c, focus, 40) {
-		t.Errorf("button focus ring %v, want %v", c, focus)
-	}
-	if c := at(in.X+in.W/2, in.Y+1.5); !near(c, focus, 40) {
-		t.Errorf("focused field outline %v, want %v", c, focus)
+	outlined := ds.Default().With(ds.Seeds{Controls: ds.ControlsOutlined})
+	for name, th := range map[string]theme{"filled": darkTheme, "outlined": newTheme(fromDesign(&outlined, true))} {
+		img := renderImage(scene, th, m, 30*m.Column, 6*m.Line, 2, nil, presentation{})
+		at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
+		b, in, rest := scene.Rects["b"], scene.Rects["in"], scene.Rects["rest"]
+		inside, edge := toColor(th.bg), toColor(th.lk.border)
+		restInside := toColor(th.lk.field)
+		if th.lk.filled {
+			inside = toColor(th.lk.tint.over(th.bg))
+			edge, restInside = inside, inside
+		}
+		if c := at(b.X+b.W/2, b.Y+b.H/2+5); !near(c, inside, 6) {
+			t.Errorf("%s: secondary button inside %v, want %v", name, c, inside)
+		}
+		if c := at(b.X+b.W/2, b.Y+1.5); !near(c, edge, 30) {
+			t.Errorf("%s: secondary button edge %v, want %v", name, c, edge)
+		}
+		if c := at(rest.X+rest.W/2, rest.Y+1.6); !near(c, edge, 30) {
+			t.Errorf("%s: field edge at rest %v, want %v", name, c, edge)
+		}
+		if c := at(rest.X+rest.W-4, rest.Y+rest.H/2); !near(c, restInside, 6) {
+			t.Errorf("%s: field at rest %v, want %v", name, c, restInside)
+		}
+		focus := toColor(th.lk.focus)
+		if c := at(b.X+b.W/2, b.Y); !near(c, focus, 40) {
+			t.Errorf("%s: button focus ring %v, want %v", name, c, focus)
+		}
+		if c := at(in.X+in.W/2, in.Y+1.5); !near(c, focus, 40) {
+			t.Errorf("%s: focused field outline %v, want %v", name, c, focus)
+		}
 	}
 }
 

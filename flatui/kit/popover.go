@@ -33,7 +33,9 @@ type Popover struct {
 	Children []layout.Node
 	// Field heads the popover (under a Header): the query a quick open filters by (an
 	// Input with a Grow width). It spans the panel in a window, a cell in
-	// from the border in a terminal.
+	// from the border in a terminal. An Input is drawn Bare, a bar tall,
+	// its text in line with the rows' and a hairline under it: the panel
+	// is its field, as a command palette's is.
 	Field layout.Node
 	// Rows is the list: their details line up in one column (ListRow.Detail),
 	// and each Group's caption stands over its first row.
@@ -64,9 +66,24 @@ func (p Popover) Layout() layout.Node {
 	}
 	if p.Field != nil {
 		edge := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(0).Cells(1), NoPadding: true}}
-		kids = append(kids,
-			layout.Row{NodeBase: layout.NodeBase{H: layout.ControlSize(), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{edge, p.Field, edge}},
-			layout.Col{NodeBase: layout.NodeBase{H: layout.Points(0).Cells(1), NoPadding: true}}) // the list's inset in a window
+		field, h := p.Field, layout.ControlSize()
+		bare := false
+		if in, ok := field.(layout.Input); ok && !in.Multiline {
+			// The panel is the field: no bezel, a bar tall, its text a
+			// step in from the list's inset, where a row's starts (in a
+			// terminal the same cell as before: the step replaces the edge).
+			in.Bare = true
+			if in.PadLeft == 0 && in.PadRight == 0 {
+				in.PadLeft, in.PadRight = 1, 1
+			}
+			field, h, bare = in, layout.BarSize(), true
+			edge = layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
+		}
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: h, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{edge, field, edge}})
+		if bare { // a hairline under it in a window, a blank line in a terminal
+			kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed}}})
+		}
+		kids = append(kids, layout.Col{NodeBase: layout.NodeBase{H: layout.Points(0).Cells(1), NoPadding: true}}) // the list's inset in a window
 	}
 	kids = append(kids, p.Children...)
 	if list := p.list(); list != nil {

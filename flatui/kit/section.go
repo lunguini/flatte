@@ -9,9 +9,10 @@ type Section struct {
 	ID       string
 	Title    string
 	Children []layout.Node
-	// Card sets the rows on a rounded raised surface with a hairline
-	// between them, as a settings form groups its rows (a GUI; a terminal
-	// keeps the blank line between them).
+	// Card sets the rows on a rounded group (the Tint wash, so it reads
+	// on any surface without an outline) with a hairline between them, as
+	// a settings form groups its rows (a GUI; a terminal keeps the blank
+	// line between them).
 	Card bool
 	// Gutter keeps a column at the right of a Card, inside its surface,
 	// for what each row puts there: a Setting's reset. Setting rows always
@@ -85,15 +86,15 @@ func (s Section) Layout() layout.Node {
 	for i, c := range s.Children {
 		if i > 0 {
 			rows = append(rows, space(cardInset, 0),
-				// The canvas, not the divider: the divider is near the
-				// raised fill in a dark palette.
-				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillCanvas, InsetRight: inset}}},
+				// A wash, as a Rule's: it reads on the tinted card in
+				// either palette, where a solid divider vanishes in one.
+				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed, InsetRight: inset}}},
 				space(cardInset, 1))
 		}
 		rows = append(rows, c)
 	}
 	rows = append(rows, space(cardInset, 0))
-	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }
@@ -105,11 +106,11 @@ func (s Section) flush(kids []layout.Node) layout.Node {
 	for i, c := range s.Children {
 		if i > 0 {
 			rows = append(rows, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true,
-				Box: layout.Box{Fill: layout.FillCanvas, InsetX: cardRowInset}}})
+				Box: layout.Box{Fill: layout.FillPressed, InsetX: cardRowInset}}})
 		}
 		rows = append(rows, c)
 	}
-	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillRaised, Round: true}}, Children: rows}
+	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
 }

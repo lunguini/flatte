@@ -1274,6 +1274,7 @@ flatui/layout package layout
   const FillShade Fill = 26
   const FillSuccessTint Fill = 13
   const FillSurface Fill = 1
+  const FillTint Fill = 29
   const FillWarningTint Fill = 14
   const GlassDark untyped int = 20
   const GlassLight untyped int = 204
@@ -1352,8 +1353,8 @@ flatui/layout package layout
   const ResizeColumns Resize = 1
   const ResizeNone Resize = 0
   const ResizeRows Resize = 2
-  const ShadeDark untyped int = 128
-  const ShadeLight untyped int = 13
+  const ShadeDark untyped int = 13
+  const ShadeLight untyped int = 217
   const SideBottom Side = 2
   const SideLeft Side = 3
   const SideNone Side = 0
@@ -1965,6 +1966,8 @@ flatui/layout package layout
 theme package theme
   const Comfortable Density = 2
   const Compact Density = 1
+  const ControlsFilled ControlStyle = 0
+  const ControlsOutlined ControlStyle = 1
   const Regular Density = 0
   const Round Roundness = 2
   const Square Roundness = 1
@@ -1981,6 +1984,7 @@ theme package theme
   method Scheme.Theme() Theme
   method Theme.Check()[]Problem
   method Theme.With(s Seeds) Theme
+  type ControlStyle int
   type Density int
   type DiffColors struct
   field DiffColors.Add color.NRGBA [order=0]
@@ -2035,7 +2039,8 @@ theme package theme
   field Palette.Shadow color.NRGBA [order=32]
   field Palette.ANSI [16] color.NRGBA [order=33]
   field Palette.Inactive color.NRGBA [order=34]
-  struct Palette fields=35 comparable=true
+  field Palette.Tint color.NRGBA [order=35]
+  struct Palette fields=36 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]
@@ -2082,7 +2087,8 @@ theme package theme
   field Seeds.Accent *Pair [order=0]
   field Seeds.Density Density [order=1]
   field Seeds.Roundness Roundness [order=2]
-  struct Seeds fields=3 comparable=true
+  field Seeds.Controls ControlStyle [order=3]
+  struct Seeds fields=4 comparable=true
   type Sizes struct
   field Sizes.Row float64 [order=0]
   field Sizes.Control float64 [order=1]
@@ -2144,7 +2150,8 @@ theme package theme
   field Theme.Font string [order=7]
   field Theme.MonoFont string [order=8]
   field Theme.TerminalFont string [order=9]
-  struct Theme fields=10 comparable=true
+  field Theme.Controls ControlStyle [order=10]
+  struct Theme fields=11 comparable=true
   type TypeScale struct
   field TypeScale.PageTitle TextSpec [order=0]
   field TypeScale.Title TextSpec [order=1]

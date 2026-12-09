@@ -198,11 +198,11 @@ func TestSectionCardInsets(t *testing.T) {
 	}
 }
 
-// The chosen option is filled with the accent on any surface (a canvas
-// page, a raised card), as a toggle that is on is, in the accent's own text
-// color; the others sit on the track and take hover. The control's focus
-// lands on the chosen option alone.
-func TestSegmentedChosenIsTheAccent(t *testing.T) {
+// The chosen option is the selection on any surface (a canvas page, a
+// raised card), as a chosen row is, in strong primary text; the others sit
+// on the track and take hover. The control's focus lands on the chosen
+// option alone.
+func TestSegmentedChosenIsTheSelection(t *testing.T) {
 	seg := Segmented{ID: "seg", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}.Layout().(layout.Fit)
 	track := seg.Preferred.(layout.Row)
 	for i, o := range track.Children {
@@ -214,10 +214,10 @@ func TestSegmentedChosenIsTheAccent(t *testing.T) {
 		if b.Focused != chosen || b.Box.Selected {
 			t.Errorf("option %d: focused %v selected %v", i, b.Focused, b.Box.Selected)
 		}
-		if fill := b.Box.Fill == layout.FillAccent; fill != chosen || b.Box.Interactive == chosen {
+		if fill := b.Box.Fill == layout.FillSelection; fill != chosen || b.Box.Interactive == chosen {
 			t.Errorf("option %d: fill %v interactive %v", i, b.Box.Fill, b.Box.Interactive)
 		}
-		if onAccent := b.Style.Color == layout.ColorOnAccent; onAccent != chosen {
+		if primary := b.Style.Color == layout.ColorPrimary; primary != chosen {
 			t.Errorf("option %d: text color %v", i, b.Style.Color)
 		}
 	}
@@ -1063,7 +1063,7 @@ func TestSettingResetInsideTheCard(t *testing.T) {
 	for _, op := range sc.Ops {
 		if b, ok := op.(layout.BoxOp); ok {
 			switch {
-			case b.Box.Fill == layout.FillRaised:
+			case b.Box.Fill == layout.FillTint:
 				card = b.Rect
 			case b.ID == "a.reset":
 				reset = &b
@@ -1112,9 +1112,9 @@ func TestSectionCard(t *testing.T) {
 	for _, op := range sc.Ops {
 		if b, ok := op.(layout.BoxOp); ok {
 			switch b.Box.Fill {
-			case layout.FillRaised:
+			case layout.FillTint:
 				raised++
-			case layout.FillCanvas:
+			case layout.FillPressed:
 				if b.Rect.H == 1 {
 					lines++
 				}
@@ -1122,7 +1122,7 @@ func TestSectionCard(t *testing.T) {
 		}
 	}
 	if raised != 1 || lines != 1 {
-		t.Fatalf("window: %d raised boxes, %d hairlines", raised, lines)
+		t.Fatalf("window: %d tinted cards, %d hairlines", raised, lines)
 	}
 }
 

@@ -728,7 +728,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 			return w, h
 		}
 		tw, th := p.label(l, 0)
-		for _, r := range l.reserved() {
+		for _, r := range l.reservedIn(false) {
 			rw, _ := p.text(r.Text, r.Style, 0)
 			tw = max(tw, rw)
 		}
@@ -754,7 +754,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		return p.content(l.NodeBase, tw, th)
 	case Icon:
 		// Columns, not the GUI font: an icon lines up with the terminal.
-		cw, ch := measureString(l.Style.Render(cased(l.Text, l.Style)))
+		cw, ch := measureString(l.Style.Render(cased(l.Text, l.Style, true)))
 		return p.content(l.NodeBase, p.cols(cw), p.lines(ch))
 	case Meter:
 		w, h = p.content(l.NodeBase, 0, p.Line)
@@ -799,15 +799,15 @@ func (p pointMetric) content(nb NodeBase, w, h float64) (sw, sh sized[float64]) 
 // label measures a Label's text (see text).
 func (p pointMetric) label(l Label, maxWidth float64) (float64, float64) {
 	if len(l.Runs) == 0 {
-		return p.text(cased(l.Text, l.Style), l.Style, maxWidth)
+		return p.text(cased(l.Text, l.Style, false), l.Style, maxWidth)
 	}
 	if p.MeasureRuns != nil {
-		return p.MeasureRuns(l.runs(), maxWidth)
+		return p.MeasureRuns(l.runsIn(false), maxWidth)
 	}
 	if p.MeasureText != nil {
-		return p.MeasureText(l.plain(), l.Style, maxWidth)
+		return p.MeasureText(l.plainIn(false), l.Style, maxWidth)
 	}
-	text := l.plain()
+	text := l.plainIn(false)
 	if maxWidth > 0 {
 		text = wrapCells(text, max(int(maxWidth/p.Column), 1))
 	}
@@ -956,9 +956,9 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	case Label:
 		p.box(r, clip, l.box())
 		content := p.content(n, r)
-		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg, Align: l.Align}
+		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style, false), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg, Align: l.Align}
 		if len(l.Runs) > 0 {
-			op.Text, op.Runs = l.plain(), l.runs()
+			op.Text, op.Runs = l.plainIn(false), l.runsIn(false)
 			hits = p.runHits(l, content, clip)
 		}
 		p.ops = append(p.ops, op)
@@ -1053,7 +1053,7 @@ func (p *scenePainter) runHits(l Label, content PointRect, clip rect[float64]) [
 	}
 	areas := map[string][]PointRect{}
 	if p.m.RunRects != nil {
-		areas = p.m.RunRects(l.runs(), content.W, l.Wrap, l.Align)
+		areas = p.m.RunRects(l.runsIn(false), content.W, l.Wrap, l.Align)
 	} else {
 		column, line := p.m.Column, p.m.Line
 		if column <= 0 || math.IsNaN(column) {

@@ -13,7 +13,7 @@ func TestLookFollowsDesign(t *testing.T) {
 	for _, tc := range []struct {
 		r            ds.Roundness
 		radius, chck float64
-	}{{ds.Subtle, 6, 4}, {ds.Square, 0, 0}, {ds.Round, 10, 4}} {
+	}{{ds.Subtle, 8, 4}, {ds.Square, 0, 0}, {ds.Round, 12, 4}} {
 		d := ds.Default().With(ds.Seeds{Roundness: tc.r})
 		l := fromDesign(&d, true).look()
 		if l.radius != tc.radius || l.check != tc.chck {

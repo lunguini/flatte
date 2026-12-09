@@ -139,11 +139,13 @@ func TestNativeButtonAndFieldPaintAlignedBezels(t *testing.T) {
 	}
 	m := metrics()
 	s := layout.LayoutScene(root(), 40*m.Column, 4*m.Line, m)
+	// The first pixel row that is the control's, not the ground: a filled
+	// bezel's edge.
 	firstBorder := func(id string) int {
 		r := s.Rects[id]
 		x := int((r.X + r.W/2) * 2)
 		for y := 0; y < int(r.H*2); y++ {
-			if near(img.At(x, int(r.Y*2)+y), toColor(darkTheme.border), 40) {
+			if !near(img.At(x, int(r.Y*2)+y), toColor(darkTheme.bg), 3) {
 				return y
 			}
 		}

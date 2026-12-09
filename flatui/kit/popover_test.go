@@ -181,12 +181,19 @@ func TestPopoverGroupsFieldAndEmpty(t *testing.T) {
 	if r := c.Rects["c1"]; !strings.Contains(lines[r.Y-1], "COMMANDS") || strings.Count(frame, "FILES") != 1 {
 		t.Fatalf("groups:\n%s", frame)
 	}
-	if q, pop := c.Rects["q"], c.Rects["pop"]; q.X != pop.X+2 || q.W != pop.W-4 {
+	// The field is bare, a step in from its own edges: in a terminal its
+	// text starts where it did with an edge cell, inside the border.
+	if q, pop := c.Rects["q"], c.Rects["pop"]; q.X != pop.X+1 || q.W != pop.W-2 {
 		t.Errorf("terminal field %+v in %+v", q, pop)
 	}
 	s := layout.LayoutScene(p.Layout(), 600, 400, points)
-	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > points.Border || q.W < pop.W-2*points.Border || q.Y-pop.Y > 4 {
+	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > points.Border+4 || q.W < pop.W-2*(points.Border+4) || q.Y-pop.Y > 12 {
 		t.Errorf("window field %+v in %+v", q, pop)
+	}
+	for _, op := range s.Ops {
+		if in, ok := op.(layout.InputOp); ok && in.ID == "q" && !in.Bare {
+			t.Errorf("the popover's field is not bare: %+v", in)
+		}
 	}
 	empty := stripANSI(layout.Compose(Popover{ID: "pop", Width: layout.Fixed(30), Field: field, Empty: "No matching files"}.Layout(), 60, 20).Frame)
 	if !strings.Contains(empty, "No matching files") {

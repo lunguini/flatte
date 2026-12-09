@@ -69,9 +69,10 @@ const (
 	// FillBorder is a control's border color: a neutral mark that does not
 	// read as focus (an unfocused pane's active tab edge).
 	FillBorder
-	// FillShade is a wash of black for a pane's body, so the pane and the
-	// header on it stand out from the window ground: it darkens what is
-	// under it, a translucent window's blur too, by ShadeLight or ShadeDark.
+	// FillShade is a wash of white for a pane's body, so the pane and the
+	// header on it rise off the window ground as an island: it lifts what
+	// is under it, a translucent window's blur too, by ShadeLight (nearly
+	// opaque, a light palette's content white) or ShadeDark (a faint lift).
 	FillShade
 	// FillInactive is a wash that sets back what is not current, over any
 	// surface: a tab strip's background tabs, so the shown tab alone keeps
@@ -82,6 +83,10 @@ const (
 	// and on a card (Raised, lighter in a dark palette) it all but
 	// vanishes. The focused selection (FillSelection) reads on both.
 	FillSelectionRaised
+	// FillTint is the palette's Tint: a quiet wash that shapes a group
+	// (a card of settings, of sessions) on any surface without an outline,
+	// darker than what is under it in light and lighter in dark.
+	FillTint
 )
 
 // selectionRaisedMix is how far FillSelectionRaised moves the card's
@@ -95,10 +100,10 @@ const (
 	GlassDark  = 0x14
 )
 
-// FillShade's black opacities: 5% on a light palette, 50% on a dark one.
+// FillShade's white opacities: 85% on a light palette, 5% on a dark one.
 const (
-	ShadeLight = 0x0d
-	ShadeDark  = 0x80
+	ShadeLight = 0xd9
+	ShadeDark  = 0x0d
 )
 
 // FillColor is f's color in p; ok is false for FillNone and unknown fills.
@@ -129,6 +134,8 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.Pressed, true
 	case FillInactive:
 		return p.Inactive, true
+	case FillTint:
+		return p.Tint, true
 	case FillInfoTint:
 		return p.InfoTint, true
 	case FillSuccessTint:
@@ -157,9 +164,9 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.ControlBorder, true
 	case FillShade:
 		if isDark(p) {
-			return color.NRGBA{A: ShadeDark}, true
+			return color.NRGBA{0xff, 0xff, 0xff, ShadeDark}, true
 		}
-		return color.NRGBA{A: ShadeLight}, true
+		return color.NRGBA{0xff, 0xff, 0xff, ShadeLight}, true
 	case FillGlass:
 		if isDark(p) {
 			return color.NRGBA{0xff, 0xff, 0xff, GlassDark}, true

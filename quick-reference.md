@@ -585,8 +585,9 @@ family by name in a window ("": the role's; a family the system lacks falls
 back), as a font picker shows each family in itself; terminals ignore it. `TextStyle.Render(s)` is the terminal look, and `flatui.Title` /
 `flatui.Subtle` are those roles for string frames, so both paths match.
 
-The design-system roles add `TextCaption` (small, semibold, upper case,
-muted), `TextMeta` (paths, counts, a row's second line), `TextStrong`,
+The design-system roles add `TextCaption` (small, semibold, muted; in
+sentence case as written in a window or canvas, upper case in a terminal,
+which cannot set it smaller), `TextMeta` (paths, counts, a row's second line), `TextStrong`,
 `TextPageTitle` and `TextCode` (code outside an editor — a completion's
 names and signatures: a window sets it in the theme's code font,
 `window.Theme.MonoFont`, at the code size; a terminal as body text), and `TextStyle.Color` names a color by role
@@ -601,9 +602,13 @@ all but vanishes), `FillPressed`, the status tints,
 glass for controls on a translucent window's chrome (side bar buttons, a
 title bar field): 80% white on a light palette (`GlassLight`), an 8% white
 wash on a dark one (`GlassDark`). `FillBorder` is the control border, a
-neutral mark that does not read as focus. `FillShade` is a wash of black for
-a pane's body (5% on a light palette, `ShadeLight`; 50% on a dark one,
-`ShadeDark`), so the pane and its header stand out from the window ground.
+neutral mark that does not read as focus. `FillShade` is a wash of white for
+a pane's body (85% on a light palette, `ShadeLight`; 5% on a dark one,
+`ShadeDark`), so the pane and its header rise off the window ground as an
+island, a translucent window's blur too. `FillTint` (the palette's `Tint`)
+is a quiet wash that shapes a group on any surface without an outline —
+darker than what is under it in light, lighter in dark: `kit.Section`'s
+cards, and filled controls at rest.
 `FillInactive` (the palette's `Inactive`) is a wash that sets back what is
 not current, over any surface: gray on a light palette, a lighter gray on a
 dark one. Lay a wash over a box's own fill with `Box.Wash`: a second box of
@@ -621,8 +626,8 @@ built by hand follows it too.
 `theme.Default()` is Flatte's design system as data: a light and a dark
 `theme.Palette` (surfaces, text levels, accent, focus, selection, status,
 diff, syntax and ANSI colors) and the shared scales — `Type`, `Space`
-(4…32pt), `Size` (row 24, control 28, bar 36, header 44), `Radius`,
-`Stroke`. Seeds change the identity in one step and keep every pair
+(4…32pt), `Size` (row 24, control 28, bar 36, header 44), `Radius`
+(6, 8, 12), `Stroke`, and `Controls` (filled, the default, or outlined). Seeds change the identity in one step and keep every pair
 readable:
 
 ```go
@@ -653,6 +658,32 @@ th, ok := theme.ByName(settings.Theme) // or theme.Scheme{Light: …, Dark: …}
 if !ok { th = theme.Default() }
 s.theme = th.With(s.seeds) // an app accent is reported by Check, not corrected
 ```
+
+#### Visual language
+
+The default theme follows a few rules that keep apps quiet and modern;
+follow them when composing beyond the kit:
+
+- **Surfaces rise by tint, not outlines.** Ground (`FillCanvas`/`FillChrome`)
+  → island (`FillContent`, or `FillShade` over a translucent ground) →
+  group (`FillTint`) → popover (`FillRaised` + shadow). A border marks an
+  input's focus, never a container.
+- **A hairline only parts things on one surface** (a field from its
+  results, rows of one card); use `layout.Rule{Hairline: true}` or a
+  `FillPressed` line, never `ControlBorder`.
+- **Controls are filled**: fields, secondary buttons and switch tracks sit
+  on `Tint` and deepen under the pointer; `Default` buttons and on-switches
+  take the accent. Focus is a ring in `Focus`.
+- **One accent per view at full strength**: the primary action, the caret,
+  matches and the active tab's edge. Chosen options and selected rows take
+  the accent's tint (`FillSelection`), not the accent.
+- **Type carries hierarchy**: page title 22/28 semibold, title 15/22, body
+  13/19, meta 12/16 secondary, captions 12/16 semibold muted in sentence
+  case. Two weights (400, 600).
+- **Spacing on a 4/8 grid** (`Space`), radii by size: 6 rows and badges, 8
+  controls, tabs and panes, 12 popovers and cards.
+- **Motion answers the user**: hover fades over 140 ms and press over
+  80 ms; nothing moves on its own.
 
 #### Grid faces
 
@@ -823,17 +854,17 @@ a terminal), `Segmented`
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
 to the control, and option IDs stay `kit.OptionID(id, i)`; the chosen option is
-filled with the accent in the accent's text color (`FillAccent`,
-`ColorOnAccent`), as a switch that is on, on a canvas page and on a
-raised card alike, and the control's focus ring lands on it), `ToggleButton` (an on/off
+the selection (`FillSelection`) in strong primary text, as a chosen row is,
+on a canvas page and on a card alike, leaving the full accent to the one
+primary action, and the control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a raised rounded surface with hairlines between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room — `Height` (zero: its content's), `Width`
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room — `Height` (zero: its content's), `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the
 top a `Header` line — a mode switch, a status, actions, a cell apart —
-an optional `Field` — a quick open's query, spanning the panel —
+an optional `Field` — a quick open's query, spanning the panel; an `Input` is drawn bare, a bar tall, its text in line with the rows' and a hairline under it, so the panel is the field —
 `Children` (past a hairline from a list under them), then `Rows
 []kit.ListRow` as a menu: a step in from the
 panel's edges in a window so the selection's rounded fill floats inside
@@ -1227,8 +1258,10 @@ err := flatte.Run(ctx, app, window.Options{Title: "My App", Width: 80, Height: 2
 `window.Supported()` reports whether this build supports the GUI host: macOS
 and js/wasm. A selected native window must be started from the main goroutine.
 The GUI draws `Label`s in the theme's font by role, `Box` borders as rounded strokes
-(an overlay's box as a raised surface; a `Title` in the stroke), `Input`s as
-outlined text fields with input-method support (multi-line ones as text
+(an overlay's box as a raised surface edged by a faint hairline, its shadow
+the elevation; a `Title` in the stroke), `Input`s as text fields — filled
+with the theme's tint and no outline, a focus stroke and soft halo when
+focused (`theme.ControlsOutlined`: outlined) — with input-method support (multi-line ones as text
 areas), and `ScrollBar`s as thin thumbs; ANSI `Text`, `Chrome`, and string frames show as
 a monospace cell grid with line-drawing, block, and Powerline characters
 drawn as shapes (underlines keep their SGR style, curly, double, dotted or

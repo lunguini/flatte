@@ -4,13 +4,16 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/lunguini/flatte"
 	ds "github.com/lunguini/flatte/theme"
 )
 
 // look is the design system's control recipe in a theme, shared by the
 // AppKit and canvas painters: buttons, fields and toggles take the medium
 // radius, hover and press are the palette's translucent washes, and focus
-// is a ring in the Focus color at the focus stroke width.
+// is a ring in the Focus color at the focus stroke width. Filled controls
+// (theme.ControlsFilled, the default) sit on the Tint wash with no
+// outline; outlined ones on the Field color in the control border.
 //
 // Colors an app set on its window.Theme (Accent, Field, Border) win over
 // the palette's, so a Theme built field by field keeps drawing in its own
@@ -30,7 +33,21 @@ type look struct {
 	field, border     rgba // a field's or toggle's fill and outline
 	knob              rgba // an unchecked switch's thumb
 	disabled          rgba // a disabled control's text and marks
+	// filled draws fields, secondary buttons and switch tracks on
+	// tint (a wash over whatever is below) with no outline.
+	filled bool
+	tint   rgba
+	// edge is a raised panel's hairline: the text color faint enough to
+	// read as the panel's edge, not a border.
+	edge rgba
 }
+
+// raisedEdge is how much of the text color a raised panel's hairline
+// takes over its surface, light and dark.
+const (
+	raisedEdgeLight = 0.10
+	raisedEdgeDark  = 0.14
+)
 
 // look is t's control recipe.
 func (t Theme) look() look {
@@ -47,6 +64,16 @@ func (t Theme) look() look {
 		accent: rgbaOf(p.Accent), accentHot: rgbaOf(p.AccentHover), onAccent: rgbaOf(p.OnAccent),
 		field: rgbaOf(p.Field), border: rgbaOf(p.ControlBorder),
 		knob: rgbaOf(p.TextSecondary), disabled: rgbaOf(p.TextDisabled),
+		filled: d.Controls == ds.ControlsFilled, tint: rgbaOf(p.Tint),
+	}
+	l.edge = rgbaOf(p.Text)
+	l.edge.A = raisedEdgeLight
+	if t.appearance() == flatte.AppearanceDark {
+		l.edge.A = raisedEdgeDark
+	}
+	if l.tint.A == 0 { // a palette from before the token: the hover wash, a little deeper
+		l.tint = rgbaOf(p.Hover)
+		l.tint.A *= 1.2
 	}
 	if !same(t.Accent, p.Accent) { // the app's own accent
 		a := rgbaOf(t.Accent)
@@ -56,8 +83,11 @@ func (t Theme) look() look {
 	if !same(t.Field, p.Field) {
 		l.field = rgbaOf(t.Field)
 	}
-	if !same(t.Border, p.ControlBorder) {
-		l.border = rgbaOf(t.Border)
+	if !same(t.Border, p.ControlBorder) { // the app's own outline: drawn, so outlined
+		l.border, l.filled = rgbaOf(t.Border), false
+	}
+	if l.filled {
+		l.knob = rgba{1, 1, 1, 1} // a white thumb on the tinted track, as macOS's
 	}
 	switch {
 	case t.Radius < 0:
@@ -131,4 +161,44 @@ func b2f(b bool) float64 {
 		return 1
 	}
 	return 0
+}
+
+// A focused filled field's halo: its stroke width in points and how much
+// of the focus color it takes.
+const (
+	haloWidth = 3.0
+	haloAlpha = 0.28
+)
+
+// fieldLook is a field's fill and its outline color and width (zero: no
+// outline) at rest, under the pointer (hot) and focused, text being the
+// theme's text color an outline brightens toward under the pointer.
+func (l look) fieldLook(focused, hot bool, text rgba) (fill, outline rgba, width float64) {
+	if l.filled {
+		switch {
+		case focused: // the field comes forward: its own color in the focus stroke
+			return l.field, l.focus, l.control
+		case hot:
+			return l.hover.over(l.tint), rgba{}, 0
+		}
+		return l.tint, rgba{}, 0
+	}
+	outline, width = l.border, l.control
+	if hot {
+		outline = mix(outline, text, 0.22)
+	}
+	if focused { // the outline turns focus at the focus width
+		outline, width = l.focus, l.focusWidth
+	}
+	return l.field, outline, width
+}
+
+// switchKnobInset is how far a filled switch's thumb stands in from its
+// track, in points: a thumb nearly as tall as the track, as macOS's.
+const switchKnobInset = 2.0
+
+// switchTrack is a filled switch's track while off: the control tint
+// twice over, so the white thumb reads on it.
+func (l look) switchTrack() rgba {
+	return l.tint.over(l.tint.over(l.tint))
 }

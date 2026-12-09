@@ -347,8 +347,14 @@ func TestSnapshotOverlayIsRaised(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := layout.LayoutScene(root(), 40*m.Column, 12*m.Line, m).Rects["modal"]
-	if c := img.At(int((r.X+r.W-strokeWidth-2)*2), int((r.Y+r.H-strokeWidth-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
+	if c := img.At(int((r.X+r.W/2)*2), int((r.Y+r.H-strokeWidth-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
 		t.Errorf("inside the modal: %v, want the surface color", c)
+	}
+	// Its edge is a faint hairline, not the control border: the shadow is
+	// the elevation.
+	hairline := toColor(darkTheme.lk.edge.over(darkTheme.surface))
+	if c := img.At(int((r.X+r.W/2)*2), int((math.Floor(r.Y+strokeWidth/2)+0.5)*2)); !near(c, hairline, 8) {
+		t.Errorf("the modal's edge: %v, want the hairline %v", c, hairline)
 	}
 	if c := img.At(int((r.X+1)*2), int((r.Y+1)*2)); !near(c, toColor(darkTheme.bg), 2) {
 		t.Errorf("outside the modal's stroke: %v, want the window background", c)

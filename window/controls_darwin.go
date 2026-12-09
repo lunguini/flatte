@@ -90,8 +90,9 @@ func controlBezel(r layout.PointRect) CGRect {
 
 // button draws the design's button recipe: Default is primary (accent
 // fill, AccentHover under the pointer), Plain is quiet (no bezel until
-// hover), anything else secondary (outlined); hover and press are the
-// theme's washes, focus a ring.
+// hover), anything else secondary (on the Tint wash when controls
+// are filled, else outlined); hover and press are the theme's washes,
+// focus a ring.
 func (p *painter) button(op layout.ControlOp, hot, down float64) {
 	r := op.Rect
 	lk := p.th.lk
@@ -121,11 +122,15 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 		p.fill(p.dim(fill, op.Disabled))
 		path(func() { cgContextFillPath(p.ctx) })
 	} else {
-		if w := lk.wash(hot, down); w.A > 0 {
-			p.fill(w)
+		w := lk.wash(hot, down)
+		if !op.Plain && lk.filled {
+			w = w.over(lk.tint)
+		}
+		if w.A > 0 {
+			p.fill(p.dim(w, op.Disabled))
 			path(func() { cgContextFillPath(p.ctx) })
 		}
-		if !op.Plain {
+		if !op.Plain && !lk.filled {
 			p.stroke(p.dim(lk.border, op.Disabled))
 			cgContextSetLineWidth(p.ctx, lk.control)
 			path(func() { cgContextStrokePath(p.ctx) })
@@ -199,17 +204,24 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 		if op.Checked {
 			track, thumb = lk.accent, lk.onAccent
 		}
+		inset := 3.0
+		if lk.filled && !op.Checked {
+			track = lk.switchTrack()
+		}
+		if lk.filled {
+			inset = switchKnobInset
+		}
 		p.fill(p.dim(lk.wash(b2f(hot), b2f(down)).over(track), op.Disabled))
 		p.roundedPath(ind, rad, func() { cgContextFillPath(p.ctx) })
-		if !op.Checked {
+		if !op.Checked && !lk.filled {
 			p.stroke(p.dim(lk.border, op.Disabled))
 			cgContextSetLineWidth(p.ctx, lk.control)
 			p.roundedPath(cgRect(ind.Origin.X+0.5, ind.Origin.Y+0.5, switchW-1, switchH-1), rad-0.5, func() { cgContextStrokePath(p.ctx) })
 		}
-		knob := switchH - 6
-		kx := ind.Origin.X + 3
+		knob := switchH - 2*inset
+		kx := ind.Origin.X + inset
 		if op.Checked {
-			kx = ind.Origin.X + switchW - 3 - knob
+			kx = ind.Origin.X + switchW - inset - knob
 		}
 		p.fill(p.dim(thumb, op.Disabled))
 		cgContextAddEllipseInRect(p.ctx, cgRect(kx, cy-knob/2, knob, knob))

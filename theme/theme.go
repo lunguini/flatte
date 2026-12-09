@@ -33,7 +33,24 @@ type Theme struct {
 	// TerminalFont is embedded terminals' family (layout.FaceTerminal;
 	// "": MonoFont).
 	TerminalFont string
+	// Controls is how fields, secondary buttons and switches are drawn:
+	// filled with the Tint wash and no outline (the default), or
+	// outlined in ControlBorder.
+	Controls ControlStyle
 }
+
+// ControlStyle is how a window draws fields, secondary buttons and
+// switches at rest.
+type ControlStyle int
+
+const (
+	// ControlsFilled sets them on the palette's Tint wash with no
+	// outline: the shape reads from the tint, hover deepens it, and focus
+	// is a ring.
+	ControlsFilled ControlStyle = iota
+	// ControlsOutlined strokes them in ControlBorder on the Field color.
+	ControlsOutlined
+)
 
 // Palette is one appearance's colors. Surfaces hold content; Text* read on
 // every surface unless noted; washes (Hover, Pressed, Inactive) are translucent and
@@ -93,6 +110,11 @@ type Palette struct {
 	// over any surface: a tab strip's background tabs. (Last, so the
 	// fields before it keep their order.)
 	Inactive color.NRGBA
+	// Tint is a quiet translucent tint over any surface — darker than
+	// the surface in light, lighter in dark — that shapes without an
+	// outline: filled controls at rest (a text field, a secondary button,
+	// a switch's track) and grouped cards (layout.FillTint).
+	Tint color.NRGBA
 }
 
 // DiffColors are a diff's line and word backgrounds.
@@ -183,20 +205,23 @@ func (t *Theme) Palette(dark bool) *Palette {
 	return &t.Light
 }
 
-// Default is Flatte's theme: warm stone-grey surfaces, a vivid modern
-// blue accent (#245ADB on light, #58A6FF on dark, its hover, focus,
-// selection and info derived from it as an app's own accent seed would
-// be), regular density and subtly rounded corners.
+// Default is Flatte's theme: warm stone-grey surfaces that rise toward the
+// work by lightness in both appearances (the window ground darkest,
+// panes, groups and popovers each a step lighter), a vivid modern blue
+// accent (#245ADB on light,
+// #58A6FF on dark, its hover, focus, selection and info derived from it
+// as an app's own accent seed would be), filled controls, regular
+// density and subtly rounded corners.
 func Default() Theme {
 	return Theme{
 		Light: light(),
 		Dark:  dark(),
 		Type: TypeScale{
-			PageTitle: TextSpec{Size: 20, Line: 26, Weight: 600},
+			PageTitle: TextSpec{Size: 22, Line: 28, Weight: 600},
 			Title:     TextSpec{Size: 15, Line: 22, Weight: 600},
 			Body:      TextSpec{Size: 13, Line: 19, Weight: 400},
 			Meta:      TextSpec{Size: 12, Line: 16, Weight: 400},
-			Caption:   TextSpec{Size: 11, Line: 16, Weight: 600, Tracking: 0.04},
+			Caption:   TextSpec{Size: 12, Line: 16, Weight: 600},
 			Code:      TextSpec{Size: 13, Line: 19, Weight: 400},
 		},
 		Space:  regularSpace,
@@ -226,7 +251,7 @@ type paletteTable struct {
 	Canvas, Chrome, Content, Field, Raised                                         paletteColorPair
 	Text, TextSecondary, TextMuted, TextDisabled, OnAccent                         paletteColorPair
 	Accent, AccentHover, Focus                                                     paletteColorPair
-	Hover, Pressed, Inactive                                                       paletteColorPair
+	Hover, Pressed, Inactive, Tint                                                 paletteColorPair
 	SelectionActive, SelectionInactive, TextSelection                              paletteColorPair
 	Match, CurrentLine                                                             paletteColorPair
 	Divider, ControlBorder                                                         paletteColorPair
@@ -247,11 +272,12 @@ type paletteTable struct {
 }
 
 var defaultPalette = paletteTable{
-	Canvas: paletteHexPair("#ebe9e5", "#141311"), Chrome: paletteHexPair("#f6f5f2", "#1c1b18"), Content: paletteHexPair("#fefdfb", "#21201d"), Field: paletteHexPair("#ffffff", "#2a2825"), Raised: paletteHexPair("#ffffff", "#2f2d29"),
+	Canvas: paletteHexPair("#e4e2dd", "#0f0e0d"), Chrome: paletteHexPair("#eeede9", "#161513"), Content: paletteHexPair("#fefdfb", "#21201d"), Field: paletteHexPair("#ffffff", "#2a2825"), Raised: paletteHexPair("#ffffff", "#2f2d29"),
 	Text: paletteHexPair("#1f1d1a", "#ece9e3"), TextSecondary: paletteHexPair("#57534c", "#b1aba1"), TextMuted: paletteHexPair("#6b665e", "#999288"), TextDisabled: paletteHexPair("#aaa49b", "#645f57"), OnAccent: paletteHexPair("#ffffff", "#0b1220"),
 	Accent: paletteHexPair("#245adb", "#58a6ff"), AccentHover: paletteHexPair("#1a52b5", "#8bb5ff"), Focus: paletteHexPair("#1f5fd1", "#8bb5ff"),
 	Hover: paletteColorPair{light: color.NRGBA{40, 32, 24, 13}, dark: color.NRGBA{255, 246, 232, 15}}, Pressed: paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{255, 246, 232, 26}},
 	Inactive:        paletteColorPair{light: color.NRGBA{40, 32, 24, 30}, dark: color.NRGBA{255, 246, 232, 28}},
+	Tint:            paletteColorPair{light: color.NRGBA{40, 32, 24, 15}, dark: color.NRGBA{255, 246, 232, 18}},
 	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), SelectionInactive: paletteHexPair("#dcd8d0", "#34312c"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
 	Match: paletteHexPair("#f8e39b", "#5a4812"), CurrentLine: paletteHexPair("#f7f4ee", "#292723"),
 	Divider: paletteHexPair("#e3dfd8", "#322f2a"), ControlBorder: paletteHexPair("#8a8378", "#7a7469"),
@@ -291,7 +317,7 @@ func (t paletteTable) build(dark bool) Palette {
 		Canvas: t.Canvas.forAppearance(dark), Chrome: t.Chrome.forAppearance(dark), Content: t.Content.forAppearance(dark), Field: t.Field.forAppearance(dark), Raised: t.Raised.forAppearance(dark),
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
-		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark),
+		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark), Tint: t.Tint.forAppearance(dark),
 		SelectionActive: t.SelectionActive.forAppearance(dark), SelectionInactive: t.SelectionInactive.forAppearance(dark), TextSelection: t.TextSelection.forAppearance(dark),
 		Match: t.Match.forAppearance(dark), CurrentLine: t.CurrentLine.forAppearance(dark),
 		Divider: t.Divider.forAppearance(dark), ControlBorder: t.ControlBorder.forAppearance(dark),

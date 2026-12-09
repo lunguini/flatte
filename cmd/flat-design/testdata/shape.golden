@@ -24,9 +24,9 @@
                                                                                                                         
                            RADIUS AND STROKES                                                                           
                                                                                                                         
-                           radius-sm       4pt        rows, tabs, badges                                                
-                           radius-md       6pt        controls                                                          
-                           radius-lg       10pt        popovers                                                         
+                           radius-sm       6pt        rows, tabs, badges                                                
+                           radius-md       8pt         controls                                                         
+                           radius-lg       12pt         popovers                                                        
                            divider         1pt        separators                                                        
                            focus           2pt        the focus ring                                                    
                                                                                                                         
