@@ -49,6 +49,9 @@ type painter struct {
 	// next op, is a raised surface.
 	layer   layout.PointRect
 	inLayer bool
+	// covers are the opaque overlay layers painted so far: a caret placed
+	// before one, painted after the frame, is clipped out from under it.
+	covers []layout.PointRect
 	// dirty is the part of the frame being repainted (nil: all of it); ops
 	// outside it are not drawn.
 	dirty []layout.PointRect
@@ -134,6 +137,9 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 				cgContextFillRect(p.ctx, rectOf(op.Rect))
 			}
 			p.layer, p.inLayer = op.Rect, true
+			if !op.SeeThrough {
+				p.cover(op.Rect)
+			}
 		case layout.BoxOp:
 			p.clipped(op.Clip, func() { p.box(op) })
 		case layout.TextOp:
@@ -162,6 +168,31 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 			p.extraClip = append(p.extraClip, op.Clip)
 		}
 	}
+}
+
+// cover records an opaque overlay layer at r and clips the carets placed
+// so far out from under it: they are painted after the frame (to blink),
+// so the layer's own paint does not hide them.
+func (p *painter) cover(r layout.PointRect) {
+	p.covers = append(p.covers, r)
+	if p.caretOK {
+		p.caretClip = uncovered(p.caretClip, pointRect(p.caret), r)
+	}
+	for i, c := range p.extra {
+		p.extraClip[i] = uncovered(p.extraClip[i], pointRect(c), r)
+	}
+}
+
+// coverCaret clips the primary caret out from under every overlay painted:
+// a caret placed after the frame (Frame.Cursor) is under them all.
+func (p *painter) coverCaret() {
+	for _, r := range p.covers {
+		p.caretClip = uncovered(p.caretClip, pointRect(p.caret), r)
+	}
+}
+
+func pointRect(r CGRect) layout.PointRect {
+	return layout.PointRect{X: r.Origin.X, Y: r.Origin.Y, W: r.Size.Width, H: r.Size.Height}
 }
 
 func (p *painter) roundedPath(r CGRect, rad float64, f func()) {

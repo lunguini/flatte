@@ -686,6 +686,7 @@ func renderScene(scene layout.Scene, th theme, m layout.Metrics, width, height, 
 		if cursor != nil {
 			p.clip = layout.PointRect{W: width, H: height}
 			p.caretAt(float64(cursor.X)*m.Column, float64(cursor.Y)*m.Line, m.Line, th.font(fontKey{mono: true}))
+			p.coverCaret()
 		}
 		p.paintCaret() // a snapshot shows the caret, unblinking
 	})

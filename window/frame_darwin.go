@@ -82,6 +82,7 @@ func (st *windowState) drawView() {
 	if c := st.ui.frameCursor(); c != nil {
 		p.clip = layout.PointRect{W: f.width, H: f.height}
 		p.caretAt(float64(c.X)*st.m.Column, float64(c.Y)*st.m.Line, st.m.Line, st.th.font(fontKey{mono: true}))
+		p.coverCaret()
 	}
 	if p.caretOK || len(p.extra) > 0 {
 		now := time.Now()

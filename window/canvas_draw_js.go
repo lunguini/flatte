@@ -49,6 +49,9 @@ type canvasPainter struct {
 	gen        uint64
 	images     map[image.Image]*canvasImage
 	invalidate func()
+	// covers are the opaque overlay layers of the frame drawn: the
+	// frame's cursor, drawn after it, stays under them.
+	covers []layout.PointRect
 }
 
 func newCanvasPainter(ctx js.Value, th Theme) *canvasPainter {
@@ -65,6 +68,7 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 	p.ctx.Set("filter", "none")
 	p.ctx.Call("clearRect", 0, 0, width, height)
 	p.fillRect(layout.PointRect{W: width, H: height}, p.theme.Background)
+	p.covers = p.covers[:0]
 	for i, item := range scene.Ops {
 		switch op := item.(type) {
 		case layout.LayerOp:
@@ -78,6 +82,9 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 				p.fillRect(op.Rect, p.theme.Background)
 			}
 			p.layer, p.inLayer = op.Rect, true
+			if !op.SeeThrough {
+				p.covers = append(p.covers, op.Rect)
+			}
 		case layout.BoxOp:
 			p.withClip(op.Clip, func() { p.box(op) })
 		case layout.TextOp:
@@ -124,16 +131,23 @@ func (p *canvasPainter) drawCursor(cursor flatte.Cursor) {
 			c = cursor.Style.Color
 		}
 	}
+	r, alpha := layout.PointRect{X: x, Y: y, W: w, H: h}, 0.45
 	switch shape {
 	case flatte.CursorShapeBar:
-		p.fillRect(layout.PointRect{X: x, Y: y, W: 2, H: h}, c)
+		r, alpha = layout.PointRect{X: x, Y: y, W: 2, H: h}, 1
 	case flatte.CursorShapeUnderline:
-		p.fillRect(layout.PointRect{X: x, Y: y + h - 2, W: w, H: 2}, c)
-	default:
-		p.ctx.Set("globalAlpha", 0.45)
-		p.fillRect(layout.PointRect{X: x, Y: y, W: w, H: h}, c)
-		p.ctx.Set("globalAlpha", 1)
+		r, alpha = layout.PointRect{X: x, Y: y + h - 2, W: w, H: 2}, 1
 	}
+	// Under the overlays drawn over the frame, as a darwin window's caret.
+	clip := r
+	for _, cover := range p.covers {
+		clip = uncovered(clip, r, cover)
+	}
+	p.withClip(clip, func() {
+		p.ctx.Set("globalAlpha", alpha)
+		p.fillRect(r, c)
+		p.ctx.Set("globalAlpha", 1)
+	})
 }
 
 func (p *canvasPainter) close() {
