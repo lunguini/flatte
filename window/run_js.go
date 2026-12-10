@@ -528,7 +528,7 @@ func (p *canvasPage) draw() {
 		p.win.Call("setTimeout", fn, pres.tipWait.Milliseconds()+1)
 	}
 	if cursor := p.host.surface.frameCursor(); cursor != nil {
-		p.painter.drawCursor(*cursor)
+		p.host.survive("Draw", func() { p.painter.drawCursor(*cursor) })
 	}
 	title := p.host.surface.frameTitle()
 	if title == "" {

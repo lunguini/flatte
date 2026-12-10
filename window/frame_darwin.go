@@ -7,6 +7,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -28,7 +29,7 @@ func (st *windowState) renderFrame() (layout.Scene, presentation, CGSize) {
 func (st *windowState) showFrame() {
 	scene, pres, size := st.renderFrame()
 	scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
-	rects, full := frameDamage(st.drawn, scene, pres, size.Width, size.Height, scale, st.marked)
+	rects, full := st.damage(scene, pres, size, scale)
 	switch {
 	case full:
 		st.view.Send(sel("setNeedsDisplay:"), true)
@@ -79,6 +80,38 @@ func (st *windowState) drawView() {
 	case p.tipWait > 0:
 		st.frameIn(p.tipWait) // a resting pointer's tooltip is due
 	}
+	st.afterPaint(p, f, style)
+}
+
+// damage is what to repaint to show scene over the frame drawn: a panic
+// finding it (reported as "Draw") repaints everything.
+func (st *windowState) damage(scene layout.Scene, pres presentation, size CGSize, scale float64) (rects []layout.PointRect, full bool) {
+	full = true
+	st.ui.survive("Draw", func() { rects, full = damageOf(st.drawn, scene, pres, size.Width, size.Height, scale, st.marked) })
+	return rects, full
+}
+
+// damageOf is frameDamage, a seam for tests.
+var damageOf = frameDamage
+
+// afterPaint is what drawView does once the frame is painted: the carets
+// over it, what the window now shows, and what the frame asks of the
+// window. Each part runs under survive, so a panic in one reaches
+// App.Panic ("Draw") and the app keeps running.
+func (st *windowState) afterPaint(p *painter, f *drawnFrame, style *flatte.CursorStyle) {
+	st.ui.survive("Draw", func() { st.paintCarets(p, f, style) })
+	carets := slices.Clone(p.extra)
+	if p.caretOK {
+		carets = append(carets, p.caret)
+	}
+	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated || p.moving}
+	st.ui.survive("Draw", st.accessFrameDrawn)
+	st.applyFrame()
+}
+
+// paintCarets places and paints the frame cursor and the carets, and keeps
+// them for the next frame's blink.
+func (st *windowState) paintCarets(p *painter, f *drawnFrame, style *flatte.CursorStyle) {
 	if c := st.ui.frameCursor(); c != nil {
 		p.clip = layout.PointRect{W: f.width, H: f.height}
 		p.caretAt(float64(c.X)*st.m.Column, float64(c.Y)*st.m.Line, st.m.Line, st.th.font(fontKey{mono: true}))
@@ -99,18 +132,14 @@ func (st *windowState) drawView() {
 		}
 	}
 	st.caret, st.caretOK, st.extra = p.caret, p.caretOK, p.extra
-	carets := slices.Clone(p.extra)
-	if p.caretOK {
-		carets = append(carets, p.caret)
-	}
-	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated || p.moving}
-	st.accessFrameDrawn()
-	st.applyFrame()
 }
 
 // applyFrame applies what the last frame asks of the window besides its
-// pixels: title, pointer, translucency, appearance.
-func (st *windowState) applyFrame() {
+// pixels, under survive.
+func (st *windowState) applyFrame() { st.ui.survive("Draw", st.applyFrameNow) }
+
+// applyFrameNow is applyFrame: title, pointer, translucency, appearance.
+func (st *windowState) applyFrameNow() {
 	st.setTitle(st.ui.frameTitle())
 	st.followPointer() // whatever reset it or moved under it since
 	if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
