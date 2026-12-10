@@ -73,6 +73,9 @@ type Popover struct {
 	// Select's rows, which keep their own IDs and scrolling), set where
 	// Rows go and inset as they are; Rows wins when both are set.
 	List layout.Node
+	// Tight keeps Rows at a list's row height (layout.RowSize) rather than
+	// a menu's: an editor's completion list, which shows more at once.
+	Tight bool
 }
 
 func (p Popover) Layout() layout.Node {
@@ -97,7 +100,7 @@ func (p Popover) Layout() layout.Node {
 			if p.Over { // the anchor's height: the field it opened from, in place
 				h = layout.ControlSize()
 			}
-			edge = layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
+			edge = layout.Col{NodeBase: layout.NodeBase{W: layout.MenuInsetSize(), NoPadding: true}}
 		}
 		row := []layout.Node{edge, field, edge}
 		if bare && p.FieldIcon != layout.IconNone {
@@ -136,16 +139,18 @@ func (p Popover) Layout() layout.Node {
 	}
 }
 
-// list is the rows, the empty text (both held ListRows tall) and the
-// footer, inset by menuInset in
-// a window; nil when there is none of them.
+// list is the rows (a menu's height unless Tight), the empty text (both
+// held ListRows tall) and the footer, inset by the menu inset in a window;
+// nil when there is none of them.
 func (p Popover) list() layout.Node {
-	rows := p.Rows
-	if p.Width.Kind == layout.SizeAuto { // as wide as the titles
-		rows = slices.Clone(rows)
-		for i := range rows {
-			rows[i].natural = true
-		}
+	rows := slices.Clone(p.Rows)
+	for i := range rows {
+		rows[i].natural = p.Width.Kind == layout.SizeAuto // as wide as the titles
+		rows[i].Menu = rows[i].Menu || !p.Tight
+	}
+	rowH := layout.MenuRowSize()
+	if p.Tight {
+		rowH = layout.RowSize()
 	}
 	items := listRows(rows)
 	shown := len(p.Rows)
@@ -153,15 +158,15 @@ func (p Popover) list() layout.Node {
 		items, shown = []layout.Node{p.List}, max(p.ListRows, 1)
 	}
 	if shown == 0 && p.Empty != "" {
-		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: layout.RowSize(), PadLeft: 1, PadRight: 1}, Text: p.Empty,
+		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: rowH, PadLeft: 1, PadRight: 1}, Text: p.Empty,
 			Style: layout.TextStyle{Color: layout.ColorSecondary}, Truncate: true})
 		shown++
 	}
 	for ; shown < p.ListRows; shown++ {
-		items = append(items, layout.Col{NodeBase: layout.NodeBase{H: layout.RowSize(), NoPadding: true}})
+		items = append(items, layout.Col{NodeBase: layout.NodeBase{H: rowH, NoPadding: true}})
 	}
 	if p.Footer != "" {
-		gap := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(menuInset).Cells(0), NoPadding: true}}
+		gap := layout.Col{NodeBase: layout.NodeBase{H: layout.MenuInsetSize(), NoPadding: true}}
 		items = append(items, gap, layout.Rule{Hairline: true}, gap,
 			layout.Label{NodeBase: layout.NodeBase{PadLeft: 1, PadRight: 1}, Text: p.Footer, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true})
 	}
@@ -174,8 +179,8 @@ func (p Popover) list() layout.Node {
 	if p.Width.Kind == layout.SizeAuto {
 		w = layout.Auto()
 	}
-	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
-	edge := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(menuInset).Cells(0), NoPadding: true}}
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.MenuInsetSize(), NoPadding: true}}
+	edge := layout.Col{NodeBase: layout.NodeBase{H: layout.MenuInsetSize(), NoPadding: true}}
 	return layout.Col{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
 		edge,
 		layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
@@ -195,15 +200,11 @@ func insetChild(n layout.Node) layout.Node {
 		c.Child = insetChild(c.Child)
 		return c
 	}
-	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.MenuInsetSize(), NoPadding: true}}
 	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{
 		side, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, NoPadding: true}, Children: []layout.Node{n}}, side,
 	}}
 }
-
-// menuInset is how far a popover's list stands in from its edges in a
-// window, in points: a selection floats inside the panel.
-const menuInset = 4
 
 // listRows lays rows out as a list: each Group's caption over its first
 // row, and the details in one column, past the widest titles.

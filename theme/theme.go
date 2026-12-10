@@ -202,6 +202,14 @@ type Sizes struct {
 	Bar     float64 // pane headers, tab strips, toolbars
 	Header  float64 // the window header strip
 	Icon    float64 // icons in rows, tabs and buttons (layout.IconSize)
+	// MenuRow is a popover's or menu's row (a quick open's, a dropdown's,
+	// a branch list's): roomier than Row, as a menu's rows are, so a
+	// pointer and the eye pick one out easily (layout.MenuRowSize).
+	MenuRow float64
+	// MenuInset is how far a popover's list stands in from its edges, so
+	// a highlighted row's rounded fill floats inside the panel
+	// (layout.MenuInsetSize).
+	MenuInset float64
 }
 
 // Radii are corner radii in points.

@@ -206,7 +206,9 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 			marker.Name = layout.IconCheck
 		}
 		marker.W = layout.Points(22).Cells(2) // the check and a space before the name (a terminal: "> ")
-		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
+		// A menu's row: its height the design's (layout.MenuRowSize), as
+		// every popover's rows are.
+		return layout.Row{NodeBase: layout.NodeBase{H: layout.MenuRowSize(), ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
 	})
 	// The popover recipe (kit.Popover), as every menu's: a raised panel,
 	// its rows a step in from its edges, the query bare at its top over a

@@ -134,8 +134,8 @@ func TestSelectNativeOptionsHavePaddingAndFitMeasuredLabels(t *testing.T) {
 	scene := layout.LayoutScene(layout.Col{Children: []layout.Node{s.Layout("choice", true)}}, 500, 350, m)
 	for _, id := range []string{"choice:option:0", "choice:option:1"} {
 		row := scene.Rects[id]
-		if row.H != 28 {
-			t.Fatalf("option lacks vertical padding: %s %v", id, row)
+		if row.H != 30 { // a menu row, the 20pt line well inside it
+			t.Fatalf("option is not a menu row tall: %s %v", id, row)
 		}
 		target, _ := scene.HitTest(row.X+1, row.Y+1)
 		if target != id {
@@ -146,7 +146,7 @@ func TestSelectNativeOptionsHavePaddingAndFitMeasuredLabels(t *testing.T) {
 	for _, raw := range scene.Ops {
 		if op, ok := raw.(layout.TextOp); ok && op.Text == "WWW WWW" {
 			row := scene.Rects["choice:option:1"]
-			if op.Rect.Y-row.Y != 4 || op.Rect.X-row.X < 8 || op.Rect.W < 140 || op.Rect.X+op.Rect.W > menu.X+menu.W {
+			if op.Rect.Y-row.Y != (row.H-op.Rect.H)/2 || op.Rect.X-row.X < 8 || op.Rect.W < 140 || op.Rect.X+op.Rect.W > menu.X+menu.W {
 				t.Fatalf("padded option clipped or misaligned: text %v row %v menu %v", op.Rect, row, menu)
 			}
 			return
@@ -160,10 +160,11 @@ func TestSelectHasCompactNativeOuterInsetsAndInteractiveOptions(t *testing.T) {
 	selectMenu.SetOptions([]string{"First", "Second"})
 	selectMenu.Open()
 	scene := layout.LayoutScene(layout.Col{Children: []layout.Node{selectMenu.Layout("sort", false)}}, 400, 250, layout.Metrics{Column: 8, Line: 20, Step: 4, Border: 1, DefaultPadding: true, ControlHeight: 32})
-	// A popover's rows: the border band, then the list's inset (4pt), so
-	// the highlight's rounded fill floats inside the panel.
+	// A popover's rows: the border band, then the list's inset (the
+	// design's, 6pt regular), so the highlight's rounded fill floats
+	// inside the panel; each a menu row tall (30pt regular).
 	menu, row := scene.Rects["sort:menu"], scene.Rects["sort:option:0"]
-	if row.X-menu.X != 5 || row.Y-menu.Y != 5 {
+	if row.X-menu.X != 7 || row.Y-menu.Y != 7 || row.H != 30 {
 		t.Fatalf("popup outerinset menu=%v row=%v", menu, row)
 	}
 	found := 0

@@ -125,11 +125,13 @@ const (
 type Token int
 
 const (
-	TokenRow     Token = iota + 1 // list, tree and tab rows (24pt regular)
-	TokenControl                  // buttons, fields, segmented controls (28)
-	TokenBar                      // pane headers, tab strips, toolbars (36)
-	TokenHeader                   // the window header strip (44)
-	TokenIcon                     // an icon's width in rows, tabs and buttons (16)
+	TokenRow       Token = iota + 1 // list, tree and tab rows (24pt regular)
+	TokenControl                    // buttons, fields, segmented controls (28)
+	TokenBar                        // pane headers, tab strips, toolbars (36)
+	TokenHeader                     // the window header strip (44)
+	TokenIcon                       // an icon's width in rows, tabs and buttons (16)
+	TokenMenuRow                    // popover and menu rows (30)
+	TokenMenuInset                  // a popover list's inset from its edges (6)
 	tokenEnd
 )
 
@@ -140,6 +142,15 @@ func ControlSize() Size { return Size{Kind: SizeToken, Value: int(TokenControl)}
 func BarSize() Size     { return Size{Kind: SizeToken, Value: int(TokenBar)} }
 func HeaderSize() Size  { return Size{Kind: SizeToken, Value: int(TokenHeader)} }
 func IconSize() Size    { return Size{Kind: SizeToken, Value: int(TokenIcon)} }
+
+// MenuRowSize is a popover's or menu's row height (theme.Sizes.MenuRow), a
+// line in a terminal.
+func MenuRowSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuRow)} }
+
+// MenuInsetSize is how far a popover's list stands in from its edges
+// (theme.Sizes.MenuInset), nothing in a terminal, whose rows keep to
+// the border.
+func MenuInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuInset)}.Cells(0) }
 
 // of is t's length in s (0: none).
 func (t Token) of(s theme.Sizes) float64 {
@@ -154,6 +165,10 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.Header
 	case TokenIcon:
 		return s.Icon
+	case TokenMenuRow:
+		return s.MenuRow
+	case TokenMenuInset:
+		return s.MenuInset
 	}
 	return 0
 }

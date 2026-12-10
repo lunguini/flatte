@@ -98,6 +98,10 @@ type ListRow struct {
 	// puts it as a caption over the first row of each run of rows with one
 	// Group.
 	Group string
+	// Menu sets the row at a menu's height (layout.MenuRowSize) rather
+	// than a list's: a picker's row in a popover's Children. Popover.Rows
+	// sets it on its rows itself.
+	Menu bool
 	// lineup is the widest titles of the rows this one lines up with: its
 	// title is as wide as they are (Popover.Rows sets it).
 	lineup []string
@@ -207,8 +211,12 @@ func (r ListRow) Layout() layout.Node {
 	case r.Selected:
 		box.Fill = layout.FillSelectionInactive
 	}
+	h := layout.RowSize()
+	if r.Menu {
+		h = layout.MenuRowSize()
+	}
 	return layout.Row{
-		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip,
+		NodeBase: layout.NodeBase{ID: r.ID, H: h, Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip,
 			Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}},
 		Align: layout.AlignCenter, Children: kids,
 	}

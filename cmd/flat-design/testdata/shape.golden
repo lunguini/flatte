@@ -21,6 +21,8 @@
                            bar             36pt               pane headers, tab strips                                  
                            header          44pt                 the window header                                       
                            icon            16pt          icons in rows                                                  
+                           menu-row        30pt             popover and menu rows                                       
+                           menu-inset      6pt        a popover's list inset                                            
                                                                                                                         
                            RADIUS AND STROKES                                                                           
                                                                                                                         
@@ -29,8 +31,6 @@
                            radius-lg       12pt         popovers                                                        
                            divider         1pt        separators                                                        
                            focus           2pt        the focus ring                                                    
-                                                                                                                        
-                                                                                                                        
                                                                                                                         
                                                                                                                         
                                                                                                                         

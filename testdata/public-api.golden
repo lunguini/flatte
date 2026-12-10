@@ -1142,9 +1142,10 @@ flatui/kit package kit
   field ListRow.Code bool [order=20]
   field ListRow.Tooltip string [order=21]
   field ListRow.Group string [order=22]
-  field ListRow.<unexported> []string [order=23]
-  field ListRow.<unexported> bool [order=24]
-  struct ListRow fields=25 comparable=false
+  field ListRow.Menu bool [order=23]
+  field ListRow.<unexported> []string [order=24]
+  field ListRow.<unexported> bool [order=25]
+  struct ListRow fields=26 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -1171,7 +1172,8 @@ flatui/kit package kit
   field Popover.Over bool [order=13]
   field Popover.FieldIcon layout.IconName [order=14]
   field Popover.List layout.Node [order=15]
-  struct Popover fields=16 comparable=false
+  field Popover.Tight bool [order=16]
+  struct Popover fields=17 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]
@@ -1422,6 +1424,8 @@ flatui/layout package layout
   const TokenControl Token = 2
   const TokenHeader Token = 4
   const TokenIcon Token = 5
+  const TokenMenuInset Token = 7
+  const TokenMenuRow Token = 6
   const TokenRow Token = 1
   func Auto() Size
   func BarSize() Size
@@ -1435,6 +1439,8 @@ flatui/layout package layout
   func HeaderSize() Size
   func IconSize() Size
   func LayoutScene(root Node, width float64, height float64, m Metrics) Scene
+  func MenuInsetSize() Size
+  func MenuRowSize() Size
   func NewLineScale(lines[]float64, from int) *LineScale
   func NewSpacer() *Spacer
   func Overlay(base string, layer string) string
@@ -2175,7 +2181,9 @@ theme package theme
   field Sizes.Bar float64 [order=2]
   field Sizes.Header float64 [order=3]
   field Sizes.Icon float64 [order=4]
-  struct Sizes fields=5 comparable=true
+  field Sizes.MenuRow float64 [order=5]
+  field Sizes.MenuInset float64 [order=6]
+  struct Sizes fields=7 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

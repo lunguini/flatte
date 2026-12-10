@@ -46,9 +46,12 @@ var (
 	compactSpace     = [6]float64{4, 6, 10, 12, 20, 28}
 	comfortableSpace = [6]float64{4, 10, 14, 20, 28, 36}
 
-	regularSizes     = Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16}
-	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14}
-	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16}
+	// Menu rows sit above list rows at every density, and Compact's still
+	// clear a 13pt line by a comfortable margin: IntelliJ's popups are
+	// 28px, macOS menus 22pt with far fewer items.
+	regularSizes     = Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6}
+	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, MenuRow: 26, MenuInset: 5}
+	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/lunguini/flatte/flatui/layout"
+	"github.com/lunguini/flatte/theme"
 )
 
 // proportional measures text as a window's UI font would: letters of
@@ -188,7 +189,8 @@ func TestPopoverGroupsFieldAndEmpty(t *testing.T) {
 		t.Errorf("terminal field %+v in %+v", q, pop)
 	}
 	s := layout.LayoutScene(p.Layout(), 600, 400, points)
-	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > points.Border+4 || q.W < pop.W-2*(points.Border+4) || q.Y-pop.Y > 12 {
+	in := points.Border + theme.Default().Size.MenuInset
+	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > in || q.W < pop.W-2*in || q.Y-pop.Y > 12 {
 		t.Errorf("window field %+v in %+v", q, pop)
 	}
 	for _, op := range s.Ops {
@@ -211,7 +213,7 @@ func TestPopoverLaterGroupsStandOff(t *testing.T) {
 	s := layout.LayoutScene(p.Layout(), 600, 400, points)
 	first := s.Rects["f1"].Y - s.Rects["pop"].Y
 	later := s.Rects["c1"].Y - (s.Rects["f1"].Y + s.Rects["f1"].H)
-	if later <= first-menuInset {
+	if later <= first-theme.Default().Size.MenuInset {
 		t.Fatalf("a later group's caption takes %v, the first %v", later, first)
 	}
 }
@@ -408,5 +410,53 @@ func TestListRowDetailKeepEndCutsInTheMiddle(t *testing.T) {
 	c = layout.Compose(Popover{ID: "pop", Width: layout.Fixed(22), Rows: []ListRow{row}}.Layout(), 60, 5)
 	if strings.Contains(stripANSI(c.Frame), "/penne") {
 		t.Fatalf("without DetailKeepEnd the detail kept its end:\n%s", stripANSI(c.Frame))
+	}
+}
+
+// A popover's rows are a menu's height at every density, roomier than a
+// list's, and its list stands the density's inset in from the panel; a
+// click and a hover anywhere on a row land on it. A Tight one (a
+// completion list) keeps a list's rows.
+func TestPopoverRowsTakeTheMenuMetricsOfTheDensity(t *testing.T) {
+	rows := []ListRow{{ID: "a", Title: "main.go", Group: "Files"}, {ID: "b", Title: "notes.md", Group: "Files"}}
+	for _, d := range []theme.Density{theme.Compact, theme.Regular, theme.Comfortable} {
+		sz := theme.Default().With(theme.Seeds{Density: d}).Size
+		m := points
+		m.Sizes = sz
+		s := layout.LayoutScene(Popover{ID: "pop", Width: layout.Points(300), Rows: rows}.Layout(), 600, 400, m)
+		a, b, pop := s.Rects["a"], s.Rects["b"], s.Rects["pop"]
+		if a.H != sz.MenuRow || b.H != sz.MenuRow || sz.MenuRow <= sz.Row {
+			t.Errorf("density %d: rows %v and %v tall, want the menu's %v (a list's %v)", d, a.H, b.H, sz.MenuRow, sz.Row)
+		}
+		if in := a.X - pop.X - m.Border; in != sz.MenuInset {
+			t.Errorf("density %d: the list stands %v in, want %v", d, in, sz.MenuInset)
+		}
+		if b.Y != a.Y+a.H {
+			t.Errorf("density %d: rows %+v and %+v do not follow on", d, a, b)
+		}
+		for _, y := range []float64{b.Y + 1, b.Y + b.H/2, b.Y + b.H - 1} {
+			if id, _ := s.HitTest(b.X+b.W/2, y); id != "b" {
+				t.Errorf("density %d: a click at %v of row b (%+v) hits %q", d, y, b, id)
+			}
+		}
+		tight := layout.LayoutScene(Popover{ID: "pop", Width: layout.Points(300), Rows: rows, Tight: true}.Layout(), 600, 400, m)
+		if h := tight.Rects["a"].H; h != sz.Row {
+			t.Errorf("density %d: a tight popover's row is %v tall, want a list's %v", d, h, sz.Row)
+		}
+	}
+	// A terminal keeps a row a line and the rows against the border.
+	c := layout.Compose(Popover{ID: "pop", Width: layout.Fixed(30), Rows: rows}.Layout(), 60, 20)
+	if a, pop := c.Rects["a"], c.Rects["pop"]; a.H != 1 || a.X != pop.X+1 {
+		t.Errorf("terminal row %+v in %+v", a, pop)
+	}
+}
+
+// Menu sets a row in a popover's Children at the menu's height too.
+func TestListRowMenuHeight(t *testing.T) {
+	m := points
+	m.Sizes = theme.Default().Size
+	s := layout.LayoutScene(layout.Col{Children: []layout.Node{ListRow{ID: "list", Title: "a"}.Layout(), ListRow{ID: "menu", Title: "b", Menu: true}.Layout()}}, 300, 200, m)
+	if l, mn := s.Rects["list"].H, s.Rects["menu"].H; l != m.Sizes.Row || mn != m.Sizes.MenuRow {
+		t.Fatalf("list row %v, menu row %v", l, mn)
 	}
 }
