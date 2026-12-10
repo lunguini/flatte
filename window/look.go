@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/layout"
 	ds "github.com/lunguini/flatte/theme"
 )
 
@@ -40,6 +41,7 @@ type look struct {
 	// edge is a raised panel's hairline: the text color faint enough to
 	// read as the panel's edge, not a border.
 	edge rgba
+	dark bool // the theme's appearance
 }
 
 // raisedEdge is how much of the text color a raised panel's hairline
@@ -68,7 +70,7 @@ func (t Theme) look() look {
 	}
 	l.edge = rgbaOf(p.Text)
 	l.edge.A = raisedEdgeLight
-	if t.appearance() == flatte.AppearanceDark {
+	if l.dark = t.appearance() == flatte.AppearanceDark; l.dark {
 		l.edge.A = raisedEdgeDark
 	}
 	if l.tint.A == 0 { // a palette from before the token: the hover wash, a little deeper
@@ -201,4 +203,39 @@ const switchKnobInset = 2.0
 // twice over, so the white thumb reads on it.
 func (l look) switchTrack() rgba {
 	return l.tint.over(l.tint.over(l.tint))
+}
+
+// sliderKnob is a slider's knob: white (the switch's thumb) when controls
+// are filled and the theme is light, a light grey on dark; the title
+// color nearly, as before, when outlined.
+func (l look) sliderKnob(title, bg rgba) rgba {
+	if l.filled && !l.dark {
+		return l.knob
+	}
+	return mix(title, bg, 0.05)
+}
+
+// disabledFade is how far a disabled control fades into its ground.
+const disabledFade = 0.55
+
+// dimmed is c faded for a disabled control over bg (see painter.dim).
+func dimmed(c, bg rgba, disabled bool) rgba {
+	switch {
+	case !disabled:
+		return c
+	case c.A < 1:
+		c.A *= 1 - disabledFade
+		return c
+	}
+	return mix(c, bg, disabledFade)
+}
+
+// secondaryFillOf is a filled secondary button's fill: the tint, or for a
+// destructive one (its label in ColorDanger) the danger tint, so it reads
+// as destructive before its label is read.
+func secondaryFillOf(l look, p *ds.Palette, st layout.TextStyle) rgba {
+	if st.Color == layout.ColorDanger && st.Fg == nil {
+		return rgbaOf(p.DangerTint)
+	}
+	return l.tint
 }

@@ -55,7 +55,8 @@ func TestIconShapes(t *testing.T) {
 	if len(ring.circles) != 1 || ring.circles[0].fill {
 		t.Fatalf("circle = %+v, want an outlined circle", ring)
 	}
-	// ▸ points right: its tip is its rightmost point, on the center line.
+	// ▸ is an open chevron pointing right: its tip is its rightmost point,
+	// on the center line.
 	closed, _ := iconShape(layout.IconDisclosureClosed, ix, iy, iw, ih, icol)
 	tip := closed.polys[0].pts[1]
 	for _, p := range closed.polys[0].pts {
@@ -63,12 +64,12 @@ func TestIconShapes(t *testing.T) {
 			t.Fatalf("▸ %+v: tip %+v is not rightmost", closed.polys[0].pts, tip)
 		}
 	}
-	if !closed.polys[0].fill || math.Abs(tip.Y-cy) > 1e-9 {
+	if closed.polys[0].fill || closed.polys[0].width <= 0 || math.Abs(tip.Y-cy) > 1e-9 {
 		t.Fatalf("▸ = %+v", closed.polys[0])
 	}
-	// ▾ points down.
+	// ▾ points down (the chevron turned: its tip still the middle point).
 	open, _ := iconShape(layout.IconDisclosureOpen, ix, iy, iw, ih, icol)
-	low := open.polys[0].pts[2]
+	low := open.polys[0].pts[1]
 	for _, p := range open.polys[0].pts {
 		if p.Y > low.Y {
 			t.Fatalf("▾ %+v: tip %+v is not lowest", open.polys[0].pts, low)

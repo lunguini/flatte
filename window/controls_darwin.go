@@ -64,13 +64,10 @@ func (p *painter) shade(c rgba, hot, down bool) rgba {
 	return c
 }
 
-// dim fades a disabled control's color into the background.
-func (p *painter) dim(c rgba, disabled bool) rgba {
-	if disabled {
-		return mix(c, p.th.bg, 0.55)
-	}
-	return c
-}
+// dim fades a disabled control's color into the background: an opaque
+// one mixed toward it, a translucent wash (a filled control's tint) made
+// fainter, so a disabled control is never heavier than an enabled one.
+func (p *painter) dim(c rgba, disabled bool) rgba { return dimmed(c, p.th.bg, disabled) }
 
 // ring strokes a focus ring around r: the theme's focus color and width,
 // a point clear of the control.
@@ -124,7 +121,7 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 	} else {
 		w := lk.wash(hot, down)
 		if !op.Plain && lk.filled {
-			w = w.over(lk.tint)
+			w = w.over(p.th.secondaryFill(op.Style))
 		}
 		if w.A > 0 {
 			p.fill(p.dim(w, op.Disabled))
@@ -170,7 +167,9 @@ func (p *painter) buttonText(c rgba, op layout.ControlOp) rgba {
 	switch {
 	case !op.Disabled:
 		return c
-	case op.Default:
+	case op.Default, p.th.lk.filled:
+		// A disabled control is its enabled self faded, so a filled
+		// button's label stays legible on its faded tint.
 		return p.dim(c, true)
 	}
 	return p.th.lk.disabled
@@ -203,6 +202,9 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
 			track, thumb = lk.accent, lk.onAccent
+		}
+		if lk.filled { // a white thumb either way, as macOS's
+			thumb = lk.knob
 		}
 		inset := 3.0
 		if lk.filled && !op.Checked {
@@ -304,10 +306,14 @@ func (p *painter) slider(op layout.ControlOp, hot, down bool) {
 	p.fill(p.dim(fill, op.Disabled))
 	p.roundedPath(cgRect(x0, cy-sliderTrack/2, max(kx-x0, 0), sliderTrack), sliderTrack/2, func() { cgContextFillPath(p.ctx) })
 	knob := cgRect(kx-knobSize/2, cy-knobSize/2, knobSize, knobSize)
-	p.fill(p.dim(p.shade(mix(p.th.title, p.th.bg, 0.05), hot, down), op.Disabled))
+	p.fill(p.dim(p.shade(p.th.lk.sliderKnob(p.th.title, p.th.bg), hot, down), op.Disabled))
 	cgContextAddEllipseInRect(p.ctx, knob)
 	cgContextFillPath(p.ctx)
-	p.stroke(p.dim(p.th.border, op.Disabled))
+	edge := p.th.border
+	if p.th.lk.filled {
+		edge = p.th.lk.edge.over(p.th.bg)
+	}
+	p.stroke(p.dim(edge, op.Disabled))
 	cgContextSetLineWidth(p.ctx, strokeWidth)
 	cgContextAddEllipseInRect(p.ctx, knob)
 	cgContextStrokePath(p.ctx)

@@ -72,3 +72,19 @@ func TestWash(t *testing.T) {
 		t.Errorf("white wash over dark %+v", got)
 	}
 }
+
+// A disabled control fades: an opaque color toward the ground, a
+// translucent wash by its opacity, so neither gets heavier.
+func TestDimmedFadesWashesByOpacity(t *testing.T) {
+	bg := rgba{1, 1, 1, 1}
+	wash := rgba{0, 0, 0, 0.06}
+	if got := dimmed(wash, bg, true); got.A >= wash.A || got.R != 0 {
+		t.Errorf("a disabled wash %+v, want fainter than %+v", got, wash)
+	}
+	if got := dimmed(rgba{0, 0, 0, 1}, bg, true); got.A != 1 || got.R <= 0 {
+		t.Errorf("a disabled opaque color %+v, want toward the ground", got)
+	}
+	if got := dimmed(wash, bg, false); got != wash {
+		t.Errorf("an enabled color changed: %+v", got)
+	}
+}

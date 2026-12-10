@@ -69,13 +69,12 @@ func (s *surface) withTip(scene layout.Scene, p presentation) layout.Scene {
 	}
 	y = max(y, tipMargin)
 	x = max(x, 0)
-	placed := layout.LayoutScene(layout.Col{Align: layout.AlignStart, Children: []layout.Node{
-		&layout.Spacer{NodeBase: layout.NodeBase{H: layout.Points(int(math.Round(y)))}},
-		layout.Row{Align: layout.AlignStart, Children: []layout.Node{
-			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(int(math.Round(x)))}},
-			label(bubble()),
-		}},
-	}}, s.width, s.height, m)
+	// A layer of its own at the place, so it is drawn as popovers are:
+	// raised, its edge a hairline and its shadow the elevation.
+	tip := label(bubble()).(layout.Col)
+	tip.Overlay = true
+	tip.At = &layout.Point{X: math.Round(x) / m.Column, Y: math.Round(y) / m.Line}
+	placed := layout.LayoutScene(layout.Col{Children: []layout.Node{tip}}, s.width, s.height, m)
 	out := scene
 	out.Ops = append(append([]layout.Op(nil), scene.Ops...), placed.Ops...)
 	return out

@@ -1745,3 +1745,6 @@ func (p *painter) cellsCaret(op layout.CellsOp) {
 	p.caret, p.caretAlpha = p.cellCaretRect(at.X, at.Y, at.W, at.H, p.th.font(g.font))
 	p.caretOK, p.caretClip, p.caretCell = true, p.clip, true
 }
+
+// secondaryFill is a filled secondary button's fill (secondaryFillOf).
+func (th theme) secondaryFill(st layout.TextStyle) rgba { return secondaryFillOf(th.lk, th.pal, st) }

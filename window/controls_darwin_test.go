@@ -3,6 +3,8 @@ package window
 import (
 	ds "github.com/lunguini/flatte/theme"
 
+	"github.com/lunguini/flatte"
+
 	"image/color"
 	"testing"
 
@@ -235,5 +237,61 @@ func TestEdgeFillIsNotTheAccent(t *testing.T) {
 	}
 	if near(c, toColor(darkTheme.lk.accent), 30) {
 		t.Errorf("quiet edge %v is the accent", c)
+	}
+}
+
+// Filled controls' states: a switch's thumb is white on and off, a light
+// slider's knob is white, and a disabled secondary button's label is its
+// enabled label faded (legible on its faded tint), not the disabled gray.
+func TestFilledControlStates(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	root := func() layout.Node {
+		return layout.Col{Children: []layout.Node{
+			layout.Toggle{NodeBase: layout.NodeBase{ID: "on"}, Kind: layout.ToggleSwitch, Checked: true},
+			layout.Slider{NodeBase: layout.NodeBase{ID: "vol", W: layout.Fixed(20)}, Value: 0.5},
+		}}
+	}
+	m := metrics()
+	for _, look := range []flatte.Appearance{flatte.AppearanceDark, flatte.AppearanceLight} {
+		img, err := Snapshot(snapApp(root), Options{Width: 30, Height: 4, Appearance: look}, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := layout.LayoutScene(root(), 30*m.Column, 4*m.Line, m)
+		at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
+		on := s.Rects["on"]
+		swW := float64(indicatorCols(layout.ControlSwitch)) * m.Column
+		knob := switchH - 2*switchKnobInset
+		cx := on.X + (swW-switchW)/2 + switchW - switchKnobInset - knob/2
+		if c := at(cx, on.Y+on.H/2); !near(c, color.White, 12) {
+			t.Errorf("appearance %v: the on switch's thumb %v, want white", look, c)
+		}
+		vol := s.Rects["vol"]
+		if c := at(vol.X+vol.W/2, vol.Y+vol.H/2); look == flatte.AppearanceLight && !near(c, color.White, 12) {
+			t.Errorf("light slider knob %v, want white", c)
+		}
+	}
+	l := darkTheme.lk
+	if !l.filled || l.sliderKnob(darkTheme.title, darkTheme.bg) == l.knob {
+		t.Errorf("a dark slider knob is the white thumb: %+v", l.sliderKnob(darkTheme.title, darkTheme.bg))
+	}
+}
+
+// A destructive secondary button (its label in ColorDanger) sits on the
+// danger tint, not the neutral one.
+func TestDestructiveButtonTakesTheDangerTint(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	m := metrics()
+	root := layout.Row{Children: []layout.Node{layout.Button{NodeBase: layout.NodeBase{ID: "del"}, Label: "Delete", Style: layout.TextStyle{Color: layout.ColorDanger}}, layout.NewSpacer()}}
+	scene := layout.LayoutScene(root, 20*m.Column, m.Line, m)
+	img := renderImage(scene, darkTheme, m, 20*m.Column, m.Line, 2, nil, presentation{})
+	r := scene.Rects["del"]
+	want := toColor(rgbaOf(darkTheme.pal.DangerTint))
+	if c := img.At(int((r.X+3)*2), int((r.Y+r.H/2)*2)); !near(c, want, 8) {
+		t.Errorf("destructive button %v, want the danger tint %v", c, want)
 	}
 }

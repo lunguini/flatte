@@ -553,6 +553,39 @@ func componentsPage(s *State) layout.Node {
 		group("Badges", badges),
 		group("Settings", settings.Layout()),
 		group("Settings on a card", card.Layout()),
+		group("Text area", layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(48), H: layout.Fixed(3)}, Multiline: true, Wrap: true,
+			Value: "A commit message:\nthe first line a summary, then the why."}),
+		group("Keys, chips and actions", layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+			kit.Keys{Chords: []string{"⌘K", "⌘S"}}.Layout(),
+			kit.Keys{Chords: []string{"⌥F12"}, Disabled: true}.Layout(),
+			kit.Chip{ID: "chip:open", Text: "Open", Icon: layout.IconFile}.Layout(),
+			kit.Chip{ID: "chip:retry", Text: "Retry", Tone: kit.ToneWarning}.Layout(),
+			kit.Action{ID: "act:reveal", Icon: layout.IconSearch, Tooltip: "Reveal"}.Layout(),
+			kit.Action{ID: "act:close", Icon: layout.IconClose, Tooltip: "Close"}.Layout(),
+		}}),
+		group("Tree", layout.Col{Children: []layout.Node{
+			kit.ListRow{ID: "tree:0", Icon: layout.IconFolder, Title: "flatui", Disclosure: kit.DisclosureOpen}.Layout(),
+			kit.ListRow{ID: "tree:1", Icon: layout.IconFolder, Title: "kit", Disclosure: kit.DisclosureClosed, Indent: 1}.Layout(),
+			kit.ListRow{ID: "tree:2", Icon: layout.IconGo, Title: "select.go", Disclosure: kit.DisclosureLeaf, Indent: 1, Selected: true}.Layout(),
+			kit.ListRow{ID: "tree:3", Icon: layout.IconGo, Title: "table.go", Disclosure: kit.DisclosureLeaf, Indent: 1}.Layout(),
+		}}),
+		group("Table", galleryTable()),
+		group("Cards of rows (picked)", kit.Section{Card: true, Flush: true, Children: []layout.Node{
+			kit.CardRow{ID: "card:0", Selected: true, Active: true, Children: []layout.Node{layout.Label{Text: "port the terminal tabs", Style: layout.TextStyle{Role: layout.TextStrong}}, layout.Label{Text: "Running the app tests", Style: layout.TextStyle{Role: layout.TextMeta}}}}.Layout(),
+			kit.CardRow{ID: "card:1", Children: []layout.Node{layout.Label{Text: "fix the split bug", Style: layout.TextStyle{Role: layout.TextStrong}}, layout.Label{Text: "Editing splitdrag.go", Style: layout.TextStyle{Role: layout.TextMeta}}}}.Layout(),
+		}}.Layout()),
+		group("Progress, meter and rule", layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
+			galleryProgress(),
+			layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+				layout.Label{Text: "Indexing", Style: layout.TextStyle{Color: layout.ColorSecondary}},
+				layout.Meter{NodeBase: layout.NodeBase{W: layout.Fixed(24)}, Value: 0.35},
+			}},
+			layout.Rule{Hairline: true},
+		}}),
+		group("Scroll bar", layout.Row{NodeBase: layout.NodeBase{H: layout.Fixed(4)}, Children: []layout.Node{
+			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(30)}, Text: "line 12\nline 13\nline 14\nline 15"},
+			layout.ScrollBar{NodeBase: layout.NodeBase{H: layout.Grow(1)}, Offset: 11, Visible: 4, Total: 40},
+		}}),
 		group("Popover", layout.Row{Children: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: idOpen}, Label: "Open popover"},
 		}}),
@@ -787,4 +820,22 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// galleryTable is a small table: a header and two rows, the first selected.
+func galleryTable() layout.Node {
+	var t flatui.Table
+	t.SetColumns([]flatui.Column{{Title: "Name", Width: 14}, {Title: "Status", Width: 10}, {Title: "Size", Width: 6}})
+	t.SetRows([][]string{{"main.go", "modified", "4 KB"}, {"theme.go", "", "12 KB"}, {"kit.go", "added", "2 KB"}})
+	t.SetHeight(3)
+	head := t.HeaderLayout(layout.TextStyle{Role: layout.TextCaption})
+	rows := t.Rows("table", func(cells []string, _ bool) layout.Node { return t.Cells(cells, layout.TextStyle{}) })
+	return layout.Col{Children: []layout.Node{head, rows}}
+}
+
+// galleryProgress is a determinate progress bar at 62%.
+func galleryProgress() layout.Node {
+	p := flatui.NewProgress(30)
+	p.SetPercent(62)
+	return p.Layout()
 }

@@ -55,8 +55,12 @@ func TestHostDrawsTooltipAfterARest(t *testing.T) {
 	if op.Rect.Y <= y || op.Rect.X < 0 || op.Rect.X+op.Rect.W > 400 {
 		t.Errorf("tooltip at %+v, want below the pointer and inside the window", op.Rect)
 	}
-	if _, ok := drawn.Ops[n].(layout.BoxOp); !ok {
-		t.Errorf("tooltip has no surface under its text: %T", drawn.Ops[n])
+	// A layer of its own (raised: a hairline edge and the shadow), its
+	// surface first in it.
+	if _, ok := drawn.Ops[n].(layout.LayerOp); !ok {
+		t.Errorf("tooltip is not a raised layer: %T", drawn.Ops[n])
+	} else if _, ok := drawn.Ops[n+1].(layout.BoxOp); !ok {
+		t.Errorf("tooltip has no surface under its text: %T", drawn.Ops[n+1])
 	}
 	if len(h.scene.Ops) != n {
 		t.Error("withTip changed the hit-tested scene")

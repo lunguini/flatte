@@ -108,7 +108,10 @@ func (t Table) HeaderLayout(style layout.TextStyle) layout.Row {
 // proportional font too; it composes to the aligned text View renders.
 // Missing cells are blank.
 func (t Table) Cells(cells []string, style layout.TextStyle) layout.Row {
-	row := layout.Row{NodeBase: layout.NodeBase{Gap: 1}}
+	// A GUI insets the cells as a list row's (ItemPadding), so a
+	// selected row's fill stands clear of its text; a terminal's cells
+	// are unchanged.
+	row := layout.Row{NodeBase: layout.NodeBase{Gap: 1, ItemPadding: true}}
 	for i, c := range t.cols {
 		text := ""
 		if i < len(cells) {

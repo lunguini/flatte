@@ -25,10 +25,14 @@ func iconShape(name layout.IconName, x, y, w, h, column float64) (cellShape, boo
 	case layout.IconChevronLeft, layout.IconChevronDown, layout.IconChevronUp:
 		turns := map[layout.IconName]int{layout.IconChevronDown: 1, layout.IconChevronLeft: 2, layout.IconChevronUp: 3}[name]
 		return cellShape{polys: []poly{{pts: rotated(chevron, point{cx, cy}, turns), width: 1.5}}}, true
-	case layout.IconDisclosureClosed:
-		return cellShape{polys: []poly{{pts: []point{{cx - s*0.3, cy - s*0.4}, {cx + s*0.4, cy}, {cx - s*0.3, cy + s*0.4}}, fill: true}}}, true
-	case layout.IconDisclosureOpen:
-		return cellShape{polys: []poly{{pts: []point{{cx - s*0.4, cy - s*0.3}, {cx + s*0.4, cy - s*0.3}, {cx, cy + s*0.4}}, fill: true}}}, true
+	case layout.IconDisclosureClosed, layout.IconDisclosureOpen:
+		// A small open chevron, as Finder's and Xcode's outlines turn,
+		// not a filled triangle: right while closed, down while open.
+		d := []point{{cx - s*0.18, cy - s*0.36}, {cx + s*0.18, cy}, {cx - s*0.18, cy + s*0.36}}
+		if name == layout.IconDisclosureOpen {
+			d = rotated(d, point{cx, cy}, 1)
+		}
+		return cellShape{polys: []poly{{pts: d, width: 1.4, round: true}}}, true
 	case layout.IconDot:
 		return cellShape{circles: []circle{{c: point{cx, cy}, r: s * 0.35, fill: true}}}, true
 	case layout.IconCircle:

@@ -233,9 +233,9 @@ func TestShellRowsInsideTheirPanes(t *testing.T) {
 }
 
 func TestComponentsDemoClicks(t *testing.T) {
-	d := flatest.StartWith(app(), flatest.Options{Width: 120, Height: 84}) // all of the page on screen
+	d := flatest.StartWith(app(), flatest.Options{Width: 120, Height: 200}) // all of the page on screen
 	t.Cleanup(d.Close)
-	press := func(id string) { pressAt(t, d, id, 84) }
+	press := func(id string) { pressAt(t, d, id, 200) }
 	press(pageID(pageComponents))
 	press(rowPrefix + "2")
 	press(tabPrefix + "1")

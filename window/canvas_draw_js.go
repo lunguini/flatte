@@ -664,10 +664,7 @@ func (p *canvasPainter) control(op layout.ControlOp) {
 }
 
 func (p *canvasPainter) dim(c rgba, disabled bool) rgba {
-	if disabled {
-		return mix(c, rgbaOf(p.theme.Background), 0.55)
-	}
-	return c
+	return dimmed(c, rgbaOf(p.theme.Background), disabled)
 }
 
 func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
@@ -697,7 +694,7 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 	} else {
 		w := lk.wash(hot, down)
 		if !op.Plain && lk.filled {
-			w = w.over(lk.tint)
+			w = w.over(p.secondaryFill(op.Style))
 		}
 		if w.A > 0 {
 			p.fillRounded(bez, radius, colorFromRGBA(p.dim(w, op.Disabled)))
@@ -710,7 +707,7 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		text = mix(text, rgbaOf(p.theme.Title), hot)
 	}
 	switch {
-	case op.Disabled && op.Default:
+	case op.Disabled && (op.Default || lk.filled):
 		text = p.dim(text, true)
 	case op.Disabled:
 		text = lk.disabled
@@ -791,6 +788,9 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 				track = lk.switchTrack()
 			}
 		}
+		if lk.filled { // a white thumb either way
+			thumb = lk.knob
+		}
 		box(track, !lk.filled)
 		knob := h - 2*inset
 		kx := ind.X + inset
@@ -860,7 +860,11 @@ func (p *canvasPainter) slider(op layout.ControlOp, hot, down bool) {
 	}
 	p.fillRounded(layout.PointRect{X: r.X, Y: cy - 2, W: r.W * v, H: 4}, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(fill), hot, down), op.Disabled)))
 	knobX := r.X + r.W*v
-	p.fillRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, colorFromRGBA(p.dim(rgbaOf(color.White), op.Disabled)))
+	lk := p.theme.look()
+	p.fillRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, colorFromRGBA(p.dim(lk.sliderKnob(rgbaOf(p.theme.Title), rgbaOf(p.theme.Background)), op.Disabled)))
+	if lk.filled {
+		p.strokeRounded(layout.PointRect{X: knobX - 6.5, Y: cy - 6.5, W: 13, H: 13}, 6.5, 1, colorFromRGBA(lk.edge.over(rgbaOf(p.theme.Background))))
+	}
 	if hot || down {
 		p.strokeRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, 1, p.theme.Accent)
 	}
@@ -1164,4 +1168,9 @@ func (p *canvasPainter) cellsCaret(op layout.CellsOp) {
 	at, _ := op.Cell(c.X, c.Y, cell)
 	p.fill(p.theme.Accent)
 	p.ctx.Call("fillRect", at.X, at.Y, 1.5, at.H)
+}
+
+// secondaryFill is a filled secondary button's fill (see theme.secondaryFill).
+func (p *canvasPainter) secondaryFill(st layout.TextStyle) rgba {
+	return secondaryFillOf(p.theme.look(), p.theme.palette(), st)
 }

@@ -690,6 +690,12 @@ follow them when composing beyond the kit:
   edge, rows a step in, sentence-case group captions, a bare search field
   over a hairline. A title bar field opens *into* its results (`Over`),
   never a box under a box.
+- **States fade, they never get heavier**: a disabled control is its
+  enabled self at about half strength (a tint fainter, its label faded);
+  a destructive secondary button (`Style.Color: ColorDanger`) sits on the
+  danger tint. Tooltips are raised layers like popovers. Outline
+  disclosures are small chevrons; a table's cells sit inset like a list
+  row's in a window.
 - **Motion answers the user**: hover fades over 140 ms and press over
   80 ms; nothing moves on its own.
 
