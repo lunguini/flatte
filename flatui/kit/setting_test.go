@@ -43,3 +43,49 @@ func TestSettingResetIsTheCallers(t *testing.T) {
 		}
 	}
 }
+
+// A control wider than the ControlW column neither draws over the name and
+// description nor gets squeezed: the column widens to the control's own
+// width while the text still has its minimum beside it, and the row stacks
+// when it has not.
+func TestSettingWiderControlNeverOverlapsTheText(t *testing.T) {
+	row := Setting{ID: "set", Name: "Words per minute", Description: "How fast the reader moves.",
+		Control: layout.Row{NodeBase: layout.NodeBase{ID: "wide", W: layout.Points(360).Cells(45), H: layout.ControlSize()}, Children: []layout.Node{layout.NewSpacer()}}}
+	for _, width := range []float64{900, 700, 560, 440} {
+		s := layout.LayoutScene(row.Layout(), width, 300, points)
+		ctl, ok := s.Rects["wide"]
+		if !ok || ctl.W < 360 {
+			t.Fatalf("width %v: control %+v, %v", width, ctl, ok)
+		}
+		if ctl.X < 0 || ctl.X+ctl.W > width {
+			t.Errorf("width %v: control %+v leaves the row", width, ctl)
+		}
+		for _, op := range s.Ops {
+			text, ok := op.(layout.TextOp)
+			if !ok || (text.Text != "Words per minute" && text.Text != "How fast the reader moves.") {
+				continue
+			}
+			r := text.Rect
+			if r.X < ctl.X+ctl.W && ctl.X < r.X+r.W && r.Y < ctl.Y+ctl.H && ctl.Y < r.Y+r.H {
+				t.Errorf("width %v: control %+v over %q %+v", width, ctl, text.Text, r)
+			}
+		}
+	}
+	// Room to share: beside the text. None: under it.
+	textBottom := func(s layout.Scene) (bottom float64) {
+		for _, op := range s.Ops {
+			if text, ok := op.(layout.TextOp); ok && text.Text == "How fast the reader moves." {
+				bottom = text.Rect.Y + text.Rect.H
+			}
+		}
+		return bottom
+	}
+	side := layout.LayoutScene(row.Layout(), 900, 300, points)
+	if ctl := side.Rects["wide"]; ctl.Y >= textBottom(side) {
+		t.Errorf("at 900 the control %+v is not beside the text", ctl)
+	}
+	under := layout.LayoutScene(row.Layout(), 440, 300, points)
+	if ctl := under.Rects["wide"]; ctl.Y < textBottom(under) {
+		t.Errorf("at 440 the control %+v is not under the text", ctl)
+	}
+}

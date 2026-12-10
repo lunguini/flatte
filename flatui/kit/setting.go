@@ -32,9 +32,9 @@ type Setting struct {
 	// default back is the app's.
 	Reset layout.Node
 	// ControlW is the control column's width beside the text, in points
-	// (a terminal: a cell per 8; zero: SettingControlW). A row narrower
-	// than the column and settingTextMin of text stacks; Stacked rows
-	// ignore it.
+	// (a terminal: a cell per 8; zero: SettingControlW). A control wider
+	// than the column widens it; a row too narrow for the column and
+	// settingTextMin of text stacks. Stacked rows ignore it.
 	ControlW int
 }
 
@@ -85,15 +85,30 @@ func (s Setting) Layout() layout.Node {
 		w = SettingControlW
 	}
 	cells := func(points int) int { return (points + 7) / 8 }
-	side := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: layout.AlignCenter, Children: []layout.Node{
-		layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2, PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter, Children: []layout.Node{
-			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Children: text},
-			layout.Row{NodeBase: layout.NodeBase{W: layout.Points(w).Cells(cells(w)), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{layout.NewSpacer(), s.Control}},
-		}},
-		gutter,
+	// The control column is ControlW wide, or the control's own width when
+	// that is more: a column holding an invisible ControlW-wide strip over
+	// the control is as wide as the larger, and rows whose controls fit
+	// still end their text at one edge.
+	column := layout.Col{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
+		&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(w).Cells(cells(w)), H: layout.Points(0).Cells(0)}},
+		layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{layout.NewSpacer(), s.Control}},
 	}}
-	least := w + settingTextMin + settingGutterW + 32 // the gap and the row's padding
-	return layout.Fit{Preferred: side, Fallback: stacked(), MinWidth: layout.Points(least).Cells(cells(least))}
+	beside := func(text layout.Node, gutter layout.Node) layout.Node {
+		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: layout.AlignCenter, Children: []layout.Node{
+			layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2, PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter, Children: []layout.Node{text, column}},
+			gutter,
+		}}
+	}
+	side := beside(layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Children: text}, gutter)
+	// What the row needs to share: the least text, the column at its
+	// width, the gutter, and the gap and padding between.
+	least := settingTextMin + 32
+	need := layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
+		&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(least).Cells(cells(least))}},
+		column,
+		&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW).Cells(3)}},
+	}}
+	return layout.Fit{Preferred: side, Fallback: stacked(), Measure: need}
 }
 
 // access groups a setting's controls under its name, which is what a
