@@ -1435,6 +1435,7 @@ flatui/layout package layout
   method *Spacer.Render(r Rect) string
   method *Spacer.WithBackground(c color.Color) *Spacer
   method AccessRole.Group() bool
+  method AccessRole.Pressable() bool
   method Button.Render(r Rect) string
   method Button.Size()(Size, Size)
   method CellSize.Cells(r PointRect) Rect

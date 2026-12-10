@@ -1016,8 +1016,11 @@ a `Meter` a progress indicator, and a container with an `ID` and an
 is a row, `Tabs` a tab group of tabs, `Segmented` a group of radio
 buttons, a `Setting` a group named by its name. A row, a tab or a button
 reads the text inside it as its label; buttons inside it (a tab's close)
-stay buttons of their own. Pressing an element clicks its middle, so the
-app sees an ordinary `MouseEvent` on the node.
+stay buttons of their own. Pressing an element (a button, a toggle, a
+row, a tab or a menu item with an `ID`: `AccessRole.Pressable`) delivers
+a press and release on that node at its middle, so the app sees an
+ordinary `MouseEvent` targeting it even where a child covers the middle;
+a list or a group offers no press of its own.
 
 Say what a node is when its kind does not:
 

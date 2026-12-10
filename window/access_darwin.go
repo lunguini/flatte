@@ -8,7 +8,6 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 
-	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -380,21 +379,21 @@ func accessElementMethods() []objc.MethodDef {
 			}
 			return 0
 		}},
-		{Cmd: sel("accessibilityPerformPress"), Fn: func(self objc.ID, _ objc.SEL) bool {
-			t, _, n, ok := elementOf(self)
-			if !ok || n.Disabled || states[t.st.view] != t.st {
-				return false
+		// Only a pressable element offers a press, and it reaches the
+		// element's own node: a list or a group is not pressed, nor one
+		// of the rows or options under its middle.
+		{Cmd: sel("isAccessibilitySelectorAllowed:"), Fn: func(self objc.ID, _ objc.SEL, s objc.SEL) bool {
+			if s == sel("accessibilityPerformPress") {
+				return axPressable(node(self))
 			}
-			t.st.axPress(n)
 			return true
 		}},
+		{Cmd: sel("accessibilityPerformPress"), Fn: func(self objc.ID, _ objc.SEL) bool {
+			t, _, n, ok := elementOf(self)
+			if !ok || !axPressable(n) || states[t.st.view] != t.st {
+				return false
+			}
+			return t.st.ui.press(n.ID)
+		}},
 	}
-}
-
-// axPress clicks n's middle, as a pointer would: the app sees the press
-// and release on the node under it.
-func (st *windowState) axPress(n layout.AccessNode) {
-	x, y := n.Rect.X+n.Rect.W/2, n.Rect.Y+n.Rect.H/2
-	st.ui.mouseClicks(x, y, flatte.MouseLeft, flatte.MousePress, 0, 1)
-	st.ui.mouseClicks(x, y, flatte.MouseLeft, flatte.MouseRelease, 0, 1)
 }

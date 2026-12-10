@@ -64,6 +64,12 @@ func axText(r layout.AccessRole) bool {
 	return r == layout.AccessTextField || r == layout.AccessTextArea
 }
 
+// axPressable reports whether n takes a press: an enabled element of a
+// pressable role with a node to deliver it to.
+func axPressable(n layout.AccessNode) bool {
+	return n.Role.Pressable() && !n.Disabled && n.ID != ""
+}
+
 // axLabel is what an element is read as when its label is empty: a static
 // text's own words are its value.
 func axLabel(n layout.AccessNode) string {

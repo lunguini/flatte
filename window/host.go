@@ -188,6 +188,9 @@ type ui interface {
 	mouseClicks(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod, clicks int)
 	// hit is the ID of the node at (x, y) in a fresh scene ("": none).
 	hit(x, y float64) string
+	// press clicks the node id itself, as assistive technology presses
+	// an element (false: no such node).
+	press(id string) bool
 	wheel(x, y float64, button flatte.MouseButton, notches int, mod flatte.Mod)
 	// scrollPoints is a scroll of delta points at (x, y), positive toward
 	// the start (a wheel turned up): fractional lines for an app run
@@ -1187,6 +1190,26 @@ func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action fl
 func (s *surface) hit(x, y float64) string {
 	id, _ := s.fresh().HitTest(x, y)
 	return id
+}
+
+// press delivers a left press and release targeting id at its middle,
+// without a hit test: a node inside it there (a list's row, a group's
+// option) does not take the press.
+func (s *surface) press(id string) bool {
+	if id == "" {
+		return false
+	}
+	r, ok := s.fresh().Rects[id]
+	if !ok {
+		return false
+	}
+	x, y := r.X+r.W/2, r.Y+r.H/2
+	for _, action := range []flatte.MouseAction{flatte.MousePress, flatte.MouseRelease} {
+		ev := s.pointerAt(x, y, id, r)
+		ev.Button, ev.Action, ev.Clicks = flatte.MouseLeft, action, 1
+		s.h.handle(ev)
+	}
+	return true
 }
 
 // wheel delivers notches wheel presses at (x, y), all hit-tested against

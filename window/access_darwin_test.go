@@ -114,3 +114,76 @@ func TestAccessElementsInAppKit(t *testing.T) {
 		}
 	})
 }
+
+// VoiceOver presses a row, an option or a button itself, though another
+// node covers its middle; a list or a group offers no press, so it cannot
+// press whatever row or option sits under its middle.
+func TestAccessPressReachesTheElement(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	s := pressState()
+	m := metrics()
+	b := &fakeBackend{}
+	h := newHost(context.Background(), testApp(s), m, b.post, func() {}, func() {})
+	t.Cleanup(func() { h.cancel(); h.session.Cancel() })
+	h.start(400, 400)
+	h.render()
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		cls, err := registerViewClass()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		win, view := makeWindow(cls, m, "a11y", 40, 10, 50, 50, "", chrome{})
+		defer win.Send(sel("release"))
+		defer view.Send(sel("release"))
+		st := &windowState{view: view, window: win, ui: h.surface, m: m}
+		register(st)
+		defer unregister(st)
+		st.drawn = &drawnFrame{scene: h.scene}
+
+		els := map[string]objc.ID{}
+		var walk func(objc.ID)
+		walk = func(parent objc.ID) {
+			kids := parent.Send(sel("accessibilityChildren"))
+			for i := range int(objc.Send[uint](kids, sel("count"))) {
+				e := kids.Send(sel("objectAtIndex:"), uint(i))
+				if id := plainString(e.Send(sel("accessibilityIdentifier"))); id != "" {
+					els[id] = e
+				}
+				walk(e)
+			}
+		}
+		walk(view)
+		allowed := func(e objc.ID) bool {
+			return objc.Send[bool](e, sel("isAccessibilitySelectorAllowed:"), sel("accessibilityPerformPress"))
+		}
+		for _, id := range []string{"row", "b", "seg:1"} {
+			e := els[id]
+			if e == 0 {
+				t.Errorf("%s: no element", id)
+				continue
+			}
+			s.events = nil
+			if !allowed(e) || !objc.Send[bool](e, sel("accessibilityPerformPress")) {
+				t.Errorf("%s: press refused", id)
+			}
+			if got := pressTargets(s.events); len(got) != 2 || got[0] != id || got[1] != id {
+				t.Errorf("%s: the press reached %v", id, got)
+			}
+		}
+		for _, id := range []string{"seg", "set"} {
+			e := els[id]
+			if e == 0 {
+				t.Errorf("%s: no element", id)
+				continue
+			}
+			s.events = nil
+			if allowed(e) || objc.Send[bool](e, sel("accessibilityPerformPress")) || len(pressTargets(s.events)) != 0 {
+				t.Errorf("%s: a group pressed %v", id, pressTargets(s.events))
+			}
+		}
+	})
+}

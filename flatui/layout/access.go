@@ -88,16 +88,22 @@ func (r AccessRole) Group() bool {
 	return false
 }
 
-// absorbs reports whether an element of the role reads the plain text
-// inside it as its own label (a row, a tab), instead of that text being
-// elements of its own.
-func (r AccessRole) absorbs() bool {
+// Pressable reports whether assistive technology can press an element of
+// the role (a button, a toggle, a row, a tab, a menu item): a host
+// delivers the press to the element's own node. A group, a list, a field
+// or text is not pressed; the elements inside it are.
+func (r AccessRole) Pressable() bool {
 	switch r {
 	case AccessButton, AccessCheckbox, AccessSwitch, AccessRadio, AccessRow, AccessTab, AccessMenuItem:
 		return true
 	}
 	return false
 }
+
+// absorbs reports whether an element of the role reads the plain text
+// inside it as its own label (a row, a tab), instead of that text being
+// elements of its own: the pressable roles.
+func (r AccessRole) absorbs() bool { return r.Pressable() }
 
 func (n NodeBase) access() Access { return n.Access }
 
