@@ -1027,6 +1027,15 @@ func TestSettingStacksWhenNarrow(t *testing.T) {
 	}
 }
 
+// resetIf is a reset action while on, as an app shows one for a changed
+// value.
+func resetIf(on bool, id string) layout.Node {
+	if !on {
+		return nil
+	}
+	return ResetAction(id, "Reset to default")
+}
+
 // A change to a setting moves nothing: its text wraps as before, its
 // control stays put and only the reset shows in its gutter; and every row's
 // control ends at the same edge, whatever its width and whether or not it
@@ -1035,7 +1044,7 @@ func TestSettingModifiedMovesNothing(t *testing.T) {
 	long := "A description long enough to wrap onto a second line beside its control, and further."
 	rows := func(modified bool) map[string]layout.Rect {
 		col := layout.Col{Children: []layout.Node{
-			Setting{ID: "a", Name: "Wrap", Description: long, Modified: modified, ResetID: "a.reset",
+			Setting{ID: "a", Name: "Wrap", Description: long, Modified: modified, Reset: resetIf(modified, "a.reset"),
 				Control: layout.Toggle{NodeBase: layout.NodeBase{ID: "a.ctl"}, Kind: layout.ToggleSwitch}}.Layout(),
 			Setting{ID: "b", Name: "Width", Description: "Columns.", Modified: modified,
 				Control: layout.Button{NodeBase: layout.NodeBase{ID: "b.ctl"}, Label: "Pick a value"}}.Layout(),
@@ -1067,7 +1076,7 @@ func TestSettingModifiedMovesNothing(t *testing.T) {
 // it.
 func TestSettingResetInsideTheCard(t *testing.T) {
 	row := func(id string, modified, stacked bool) layout.Node {
-		return Setting{ID: id, Name: "Name", Description: "What it does.", Modified: modified, ResetID: id + ".reset", Stacked: stacked,
+		return Setting{ID: id, Name: "Name", Description: "What it does.", Modified: modified, Reset: resetIf(modified, id+".reset"), Stacked: stacked,
 			Control: layout.Button{NodeBase: layout.NodeBase{ID: id + ".ctl", W: layout.Points(60), H: layout.ControlSize()}, Label: "Pick"}}.Layout()
 	}
 	tree := WithGutter(layout.Label{NodeBase: layout.NodeBase{ID: "tree", W: layout.Grow(1)}, Text: "tree"})

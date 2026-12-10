@@ -10,12 +10,11 @@ import (
 // Beside the text the control sits right-aligned in a column of fixed
 // width (ControlW), so every row's text ends at the same edge and a
 // control that grows or shrinks moves nothing else. The row ends in a
-// gutter for the reset, a small round button, kept empty while the value
-// is the default (and on a row with no ResetID): a change shows the reset
-// without rewrapping the description or moving anything, and every row's
+// gutter for Reset (a ResetAction), kept empty while there is none: a
+// reset that comes and goes rewraps and moves nothing, and every row's
 // control ends at the same edge. In a kit.Section with Gutter the gutter
-// lies outside the card, beside the row. A changed value also draws the
-// name in the accent.
+// lies inside the card's margin, beside the row. A Modified value draws
+// the name in the accent.
 type Setting struct {
 	ID          string
 	Name        string
@@ -24,12 +23,14 @@ type Setting struct {
 	// Stacked puts the control under the name and description instead of
 	// beside them, for a column too narrow to share.
 	Stacked bool
-	// Modified: the value differs from its default. The name is drawn in
-	// the accent and, with a ResetID, the reset action shows in its slot.
+	// Modified: the value differs from its default; the name is drawn in
+	// the accent, NameTip its tooltip (the app's words for what changed).
 	Modified bool
-	// ResetID is the reset action's node ID ("": the row has none). Clicks
-	// arrive on it; putting the default back is the app's.
-	ResetID string
+	NameTip  string
+	// Reset is what the gutter shows (nil: nothing): a ResetAction while
+	// the value is not its default. Clicks arrive on its ID; putting the
+	// default back is the app's.
+	Reset layout.Node
 	// ControlW is the control column's width beside the text, in points
 	// (a terminal: a cell per 8; zero: SettingControlW). A row narrower
 	// than the column and settingTextMin of text stacks; Stacked rows
@@ -50,7 +51,7 @@ func (s Setting) Layout() layout.Node {
 	name := layout.TextStyle{Role: layout.TextStrong}
 	tip := ""
 	if s.Modified {
-		name.Color, tip = layout.ColorAccent, "Changed from the default"
+		name.Color, tip = layout.ColorAccent, s.NameTip
 	}
 	text := []layout.Node{layout.Label{NodeBase: layout.NodeBase{Tooltip: tip}, Text: s.Name, Style: name, Wrap: true}}
 	if s.Description != "" {
@@ -60,9 +61,9 @@ func (s Setting) Layout() layout.Node {
 	// is the control's height, level with the control: beside it on a row
 	// that stacks.
 	gutter := emptyGutter()
-	if s.Modified && s.ResetID != "" {
+	if s.Reset != nil {
 		gutter.Children = []layout.Node{
-			layout.NewSpacer(), resetButton(s.ResetID), layout.NewSpacer(),
+			layout.NewSpacer(), s.Reset, layout.NewSpacer(),
 			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW - settingResetCol).Cells(1)}},
 		}
 	}
@@ -122,10 +123,11 @@ func WithGutter(n layout.Node) layout.Node {
 	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Align: layout.AlignStart, Children: []layout.Node{n, emptyGutter()}}
 }
 
-// resetButton is a Setting's reset: a small round button with the reset
-// icon, a wash at rest so it reads as a button in the card's margin.
-func resetButton(id string) layout.Node {
-	b := Action{ID: id, Icon: layout.IconReset, Glyph: "↺", Tooltip: "Reset to default"}.Layout().(layout.Row)
+// ResetAction is a Setting's reset (Setting.Reset): a small round button
+// with the reset icon, a wash at rest so it reads as a button in the
+// card's margin, tooltip the app's words ("Reset to default").
+func ResetAction(id, tooltip string) layout.Node {
+	b := Action{ID: id, Icon: layout.IconReset, Glyph: "↺", Tooltip: tooltip}.Layout().(layout.Row)
 	b.W, b.H = layout.Points(settingResetPoints).Cells(2), layout.Points(settingResetPoints).Cells(1)
 	b.Box.Pill, b.Box.Fill = true, layout.FillPressed
 	return b

@@ -1040,6 +1040,7 @@ flatui/kit package kit
   func Icon(name layout.IconName, c layout.TextColor) layout.Node
   func NameEnd(name string) int
   func OptionID(id string, i int) string
+  func ResetAction(id string, tooltip string) layout.Node
   func WithGutter(n layout.Node) layout.Node
   method Action.Layout() layout.Node
   method Badge.Layout() layout.Node
@@ -1183,9 +1184,10 @@ flatui/kit package kit
   field Setting.Control layout.Node [order=3]
   field Setting.Stacked bool [order=4]
   field Setting.Modified bool [order=5]
-  field Setting.ResetID string [order=6]
-  field Setting.ControlW int [order=7]
-  struct Setting fields=8 comparable=true
+  field Setting.NameTip string [order=6]
+  field Setting.Reset layout.Node [order=7]
+  field Setting.ControlW int [order=8]
+  struct Setting fields=9 comparable=true
   type Tab struct
   field Tab.ID string [order=0]
   field Tab.Label string [order=1]
