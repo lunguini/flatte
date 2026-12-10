@@ -31,6 +31,12 @@ type Popover struct {
 	// Children is anything, edge to edge; over a list, a hairline parts
 	// them from it (a dialog's fields from its results).
 	Children []layout.Node
+	// Inset sets each of Children where the rows' and the Footer's text
+	// start, a step in from the panel's sides (a cell in a terminal):
+	// prose and forms (a commit's message, a form's fields) with no
+	// padding of their own. A Scroll keeps its bar at the edge, its
+	// content inset instead; a Rule still spans the panel.
+	Inset bool
 	// Field heads the popover (under a Header): the query a quick open filters by (an
 	// Input with a Grow width). It spans the panel in a window, a cell in
 	// from the border in a terminal. An Input is drawn Bare, a bar tall,
@@ -106,7 +112,13 @@ func (p Popover) Layout() layout.Node {
 		}
 		kids = append(kids, layout.Col{NodeBase: layout.NodeBase{H: layout.Points(0).Cells(1), NoPadding: true}}) // the list's inset in a window
 	}
-	kids = append(kids, p.Children...)
+	if p.Inset {
+		for _, c := range p.Children {
+			kids = append(kids, insetChild(c))
+		}
+	} else {
+		kids = append(kids, p.Children...)
+	}
 	if list := p.list(); list != nil {
 		if len(p.Children) > 0 {
 			kids = append(kids, layout.Rule{Hairline: true})
@@ -170,6 +182,22 @@ func (p Popover) list() layout.Node {
 			side, layout.Col{NodeBase: layout.NodeBase{W: w, NoPadding: true, Access: layout.Access{Role: layout.AccessList}}, Children: items}, side,
 		}},
 		edge,
+	}}
+}
+
+// insetChild is n where a list row's text starts: menuInset and a step
+// in from either side (a Scroll's content, so its bar stays at the edge).
+func insetChild(n layout.Node) layout.Node {
+	switch c := n.(type) {
+	case layout.Rule:
+		return c
+	case layout.Scroll:
+		c.Child = insetChild(c.Child)
+		return c
+	}
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
+	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{
+		side, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, NoPadding: true}, Children: []layout.Node{n}}, side,
 	}}
 }
 

@@ -899,7 +899,11 @@ groups),
 wide or, zero, as wide as its rows' titles in the host's font: from the
 top a `Header` line — a mode switch, a status, actions, a cell apart —
 an optional `Field` — a quick open's query, spanning the panel; an `Input` is drawn bare, a bar tall, its text in line with the rows' and a hairline under it, so the panel is the field, `FieldIcon` (a search glass) before it in the rows' icon column —
-`Children` (past a hairline from a list under them), then `Rows
+`Children` (edge to edge, past a hairline from a list under them; with
+`Inset` each starts where the rows' text does, a step in from the sides
+and a cell in a terminal, so prose and form rows need no padding of
+their own — a `Scroll`'s content is inset rather than the `Scroll`, and a
+`Rule` still spans the panel), then `Rows
 []kit.ListRow` (or `List`, a list the caller builds — a `flatui.Select`'s
 rows — inset as rows are) as a menu: a step in from the
 panel's edges in a window so the selection's rounded fill floats inside

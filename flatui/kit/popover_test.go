@@ -361,3 +361,41 @@ func TestPopoverOverItsFieldWithIcon(t *testing.T) {
 		t.Errorf("the query %+v is not where the field %+v was", q, a)
 	}
 }
+
+// Inset sets Children where the rows' text starts, a step in from the
+// panel's sides (a cell in a terminal); a Scroll keeps its bar at the
+// edge, its content inset instead, and a rule still spans the panel.
+func TestPopoverInsetChildren(t *testing.T) {
+	note := "Fixes the parser."
+	p := Popover{ID: "pop", Width: layout.Fixed(30), Inset: true, Rows: completionRows(), Children: []layout.Node{
+		layout.Label{NodeBase: layout.NodeBase{ID: "head"}, Text: "abc123  Ada"},
+		layout.Rule{Hairline: true},
+		layout.Scroll{NodeBase: layout.NodeBase{ID: "sc", W: layout.Grow(1)}, Child: layout.Label{NodeBase: layout.NodeBase{ID: "body"}, Text: note, Wrap: true}},
+	}}
+	s := layout.LayoutScene(p.Layout(), 600, 400, points)
+	var row layout.TextOp
+	for _, op := range s.Ops {
+		if op, ok := op.(layout.TextOp); ok && op.Text == "Print" {
+			row = op
+		}
+	}
+	pop, head, body, sc := s.Rects["pop"], s.Rects["head"], s.Rects["body"], s.Rects["sc"]
+	if head.X != row.Rect.X || body.X != row.Rect.X {
+		t.Errorf("children at x %v and %v, a row's text at %v", head.X, body.X, row.Rect.X)
+	}
+	if right := pop.X + pop.W - (head.X + head.W); right != head.X-pop.X {
+		t.Errorf("child %+v not inset alike on both sides of %+v", head, pop)
+	}
+	if sc.X != pop.X+points.Border || sc.W != pop.W-2*points.Border {
+		t.Errorf("scroll %+v not edge to edge in %+v", sc, pop)
+	}
+	c := layout.Compose(p.Layout(), 60, 20)
+	if cp, ch := c.Rects["pop"], c.Rects["head"]; ch.X != cp.X+2 || ch.W != cp.W-4 {
+		t.Errorf("terminal child %+v in popover %+v", ch, cp)
+	}
+	// Without it they stay edge to edge.
+	p.Inset = false
+	if h := layout.LayoutScene(p.Layout(), 600, 400, points).Rects["head"]; h.X != pop.X+points.Border {
+		t.Errorf("edge-to-edge child at %+v", h)
+	}
+}
