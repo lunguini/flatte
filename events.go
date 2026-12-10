@@ -101,7 +101,11 @@ type ClipboardEvent struct{ Text string }
 type FocusEvent struct{ Focused bool }
 
 // ModifiersEvent reports a change to the held modifier keys in a window.
-// Terminal hosts report modifiers on MouseEvent instead.
+// A modifier pressed and released on its own arrives as two of them (Mod
+// with it held, then without), with no KeyEvent: that is how an app sees a
+// lone Shift tap, and what a double tap means is up to the app. Terminal
+// hosts do not report a lone modifier; they carry modifiers on KeyEvent and
+// MouseEvent only.
 type ModifiersEvent struct {
 	Mod    Mod
 	Window string

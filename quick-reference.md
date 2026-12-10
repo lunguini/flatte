@@ -287,6 +287,7 @@ Use these names for every app:
 | Keyboard | type switch to `flatte.KeyEvent` |
 | Mouse | `flatte.WithMouse(...)` plus `flatte.MouseEvent` |
 | Held modifiers in a window | `flatte.ModifiersEvent`; terminals report them on `MouseEvent` |
+| A lone modifier tap (⇧⇧ and the like) in a window | `flatte.ModifiersEvent` with the modifier held, then without, and no `KeyEvent` or `MouseEvent` between; timing and meaning are app code. Terminals do not report it: give such commands a key binding too |
 | App pointer cursor | `Frame.Pointer: flatte.PointerShapeHand` for a native hand cursor; `PointerShapeGrab` / `PointerShapeGrabbing` (open / closed hand) for dragging |
 | Solved layout of a `Frame.Root` | handle `flatte.LayoutEvent` |
 | Inline (non-fullscreen) mode | `flatte.WithInline()` |
