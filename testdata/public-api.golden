@@ -1354,6 +1354,7 @@ flatui/layout package layout
   const IconPlay IconName = 26
   const IconPlus IconName = 9
   const IconPrevious IconName = 28
+  const IconPuzzle IconName = 67
   const IconPython IconName = 51
   const IconRepeat IconName = 31
   const IconRepeatOne IconName = 39
