@@ -56,14 +56,6 @@ type theme struct {
 
 // fill is th's color for a Box.Fill role, and whether the role has one.
 func (th theme) fill(f layout.Fill) (rgba, bool) {
-	switch f {
-	case layout.FillSurface:
-		return th.surface, true
-	case layout.FillField:
-		return th.field, true
-	case layout.FillSeparator:
-		return rgbaOf(th.pal.Divider), true
-	}
 	if c, ok := layout.FillColor(th.pal, f); ok {
 		return rgbaOf(c), true
 	}

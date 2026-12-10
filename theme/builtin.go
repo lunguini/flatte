@@ -100,15 +100,15 @@ func neon() Theme {
 		Info: Hex("#00707e"), Success: Hex("#0a7a4c"), Warning: Hex("#8a5a00"), Danger: Hex("#c0153f"),
 		Keyword: Hex("#941063"), Type: Hex("#005864"), Function: Hex("#642cb4"), String: Hex("#6b4a00"), Number: Hex("#8d2e00"), Constant: Hex("#8d2e00"),
 		Comment: Hex("#564874"), Operator: Hex("#3f3160"), Tag: Hex("#9d1133"), Attribute: Hex("#0a5a44"),
+		Glow: Hex("#95106438"), AccentEnd: Hex("#8a2fd0"),
 	}, Dark: SchemeColors{
 		Canvas: Hex("#0a0612"), Chrome: Hex("#110a1d"), Content: Hex("#160e26"), Field: Hex("#211736"), Raised: Hex("#1d1430"),
 		Text: Hex("#f3ecff"), TextSecondary: Hex("#d2c5ec"), TextMuted: Hex("#ae9fcf"), Accent: Hex("#ff72d6"),
 		Info: Hex("#3ee6ff"), Success: Hex("#5af5a8"), Warning: Hex("#ffd65c"), Danger: Hex("#ff5c7a"),
 		Keyword: Hex("#ff8ade"), Type: Hex("#4deeea"), Function: Hex("#c6a4ff"), String: Hex("#ffe36e"), Number: Hex("#ffa066"), Constant: Hex("#ffa066"),
 		Comment: Hex("#ab9bd0"), Operator: Hex("#d2c5ec"), Tag: Hex("#ff7a9b"), Attribute: Hex("#7cf0c8"),
+		Glow: Hex("#ff72d666"), AccentEnd: Hex("#c86bff"),
 	}}.Theme()
-	t.Light.Glow, t.Light.AccentEnd = Hex("#95106438"), Hex("#8a2fd0")
-	t.Dark.Glow, t.Dark.AccentEnd = Hex("#ff72d666"), Hex("#c86bff")
 	// Disabled is faint but still read (3:1), as the default's.
 	t.Light.TextDisabled, t.Dark.TextDisabled = Mix(t.Light.Text, t.Light.Content, 0.5), Mix(t.Dark.Text, t.Dark.Content, 0.55)
 	t.Dark.ANSI = [16]color.NRGBA{

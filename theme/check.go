@@ -58,30 +58,40 @@ func (t Theme) Check() []Problem {
 			check(s.name, s.fg, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, s.name + "Tint": s.tint})
 		}
 		code := map[string]c{"Content": p.Content, "CurrentLine": p.CurrentLine, "Diff.Add": p.Diff.Add, "Diff.Del": p.Diff.Del}
-		y := p.Syntax
-		for _, s := range []struct {
-			name string
-			fg   c
-			need float64
-		}{
-			{"Syntax.Keyword", y.Keyword, 4.5}, {"Syntax.Control", y.Control, 4.5},
-			{"Syntax.Type", y.Type, 4.5}, {"Syntax.Func", y.Func, 4.5}, {"Syntax.Method", y.Method, 4.5},
-			{"Syntax.Variable", y.Variable, 4.5}, {"Syntax.Parameter", y.Parameter, 4.5}, {"Syntax.Property", y.Property, 4.5},
-			{"Syntax.Builtin", y.Builtin, 4.5}, {"Syntax.Constant", y.Constant, 4.5}, {"Syntax.Number", y.Number, 4.5},
-			{"Syntax.String", y.String, 4.5}, {"Syntax.Escape", y.Escape, 4.5},
-			{"Syntax.Comment", y.Comment, 3}, {"Syntax.DocComment", y.DocComment, 3},
-			{"Syntax.Operator", y.Operator, 4.5}, {"Syntax.Punctuation", y.Punctuation, 3},
-			{"Syntax.Tag", y.Tag, 4.5}, {"Syntax.Attribute", y.Attribute, 4.5},
-			{"Syntax.Preprocessor", y.Preprocessor, 4.5}, {"Syntax.Annotation", y.Annotation, 4.5},
-			{"Syntax.Heading", y.Heading, 4.5}, {"Syntax.Link", y.Link, 4.5},
-			{"Syntax.Namespace", y.Namespace, 4.5}, {"Syntax.Todo", y.Todo, 4.5},
-			{"Syntax.Label", y.Label, 4.5}, {"Syntax.FormatVerb", y.FormatVerb, 4.5},
-			{"Syntax.StructTag", y.StructTag, 4.5}, {"Syntax.TypeParameter", y.TypeParameter, 4.5},
-		} {
-			check(s.name, s.fg, s.need, code)
+		for _, s := range syntaxChecks(&p.Syntax) {
+			check("Syntax."+s.name, *s.fg, s.need, code)
 		}
 	}
 	return out
+}
+
+// syntaxCheck is a syntax role and the contrast it needs on code's
+// grounds (Content, CurrentLine and the diff lines).
+type syntaxCheck struct {
+	name string
+	fg   *color.NRGBA
+	need float64
+}
+
+// syntaxChecks are y's roles with their floors: 3:1 for comments and
+// punctuation, 4.5:1 for the rest. Check reports them and a Scheme's
+// Theme conforms them, so the two cannot drift apart.
+func syntaxChecks(y *SyntaxColors) []syntaxCheck {
+	return []syntaxCheck{
+		{"Keyword", &y.Keyword, 4.5}, {"Control", &y.Control, 4.5},
+		{"Type", &y.Type, 4.5}, {"Func", &y.Func, 4.5}, {"Method", &y.Method, 4.5},
+		{"Variable", &y.Variable, 4.5}, {"Parameter", &y.Parameter, 4.5}, {"Property", &y.Property, 4.5},
+		{"Builtin", &y.Builtin, 4.5}, {"Constant", &y.Constant, 4.5}, {"Number", &y.Number, 4.5},
+		{"String", &y.String, 4.5}, {"Escape", &y.Escape, 4.5},
+		{"Comment", &y.Comment, 3}, {"DocComment", &y.DocComment, 3},
+		{"Operator", &y.Operator, 4.5}, {"Punctuation", &y.Punctuation, 3},
+		{"Tag", &y.Tag, 4.5}, {"Attribute", &y.Attribute, 4.5},
+		{"Preprocessor", &y.Preprocessor, 4.5}, {"Annotation", &y.Annotation, 4.5},
+		{"Heading", &y.Heading, 4.5}, {"Link", &y.Link, 4.5},
+		{"Namespace", &y.Namespace, 4.5}, {"Todo", &y.Todo, 4.5},
+		{"Label", &y.Label, 4.5}, {"FormatVerb", &y.FormatVerb, 4.5},
+		{"StructTag", &y.StructTag, 4.5}, {"TypeParameter", &y.TypeParameter, 4.5},
+	}
 }
 
 func merge[K comparable, V any](a, b map[K]V) map[K]V {

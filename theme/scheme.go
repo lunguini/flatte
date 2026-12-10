@@ -30,6 +30,11 @@ type SchemeColors struct {
 
 	Keyword, Type, Function, String, Number, Constant color.NRGBA
 	Comment, Operator, Tag, Attribute                 color.NRGBA
+
+	// Glow and AccentEnd are the window effects (Palette.Glow and
+	// AccentEnd; zero: none). The accent's label is conformed to read
+	// along the fade.
+	Glow, AccentEnd color.NRGBA
 }
 
 // Theme is the scheme as a Theme: the default's type, space, sizes, radii
@@ -91,6 +96,7 @@ func (c SchemeColors) derive(dark bool) Palette {
 		p.Lift, p.Inset = wash(c.Text, 0x18), color.NRGBA{0, 0, 0, 0x48}
 	}
 	p = withAccent(p, c.Accent, dark)
+	p.Glow, p.AccentEnd = c.Glow, c.AccentEnd
 	p.Success, p.Warning, p.Danger = c.Success, c.Warning, c.Danger
 	if c.Info != (color.NRGBA{}) { // withAccent made it the accent
 		p.Info = c.Info
@@ -173,21 +179,14 @@ func conform(p *Palette, dark bool) {
 		p.OnAccent = Hex("#0b1220")
 	}
 	p.AccentHover = ensure(p.AccentHover, p.OnAccent, 4.5) // the label reads on the hover too
+	if p.AccentEnd.A != 0 {
+		p.AccentEnd = ensure(p.AccentEnd, p.OnAccent, 4.5) // and along the fade
+	}
 	for _, s := range []struct{ fg, tint *color.NRGBA }{{&p.Info, &p.InfoTint}, {&p.Success, &p.SuccessTint}, {&p.Warning, &p.WarningTint}, {&p.Danger, &p.DangerTint}} {
 		ensureAll(s.fg, 4.5, p.Chrome, p.Content, *s.tint)
 	}
 	ensureAll(&p.ControlBorder, 3, p.Field, p.Content, p.Chrome)
-	y := &p.Syntax
-	ensureAll(&y.Func, 4.5, p.Content, p.CurrentLine, p.Diff.Add, p.Diff.Del)
-	for _, s := range []struct {
-		fg   *color.NRGBA
-		need float64
-	}{
-		{&y.Keyword, 4.5}, {&y.Control, 4.5}, {&y.Type, 4.5}, {&y.Method, 4.5}, {&y.Variable, 4.5}, {&y.Parameter, 4.5},
-		{&y.Property, 4.5}, {&y.Builtin, 4.5}, {&y.Constant, 4.5}, {&y.Number, 4.5}, {&y.String, 4.5}, {&y.Escape, 4.5},
-		{&y.Comment, 3}, {&y.DocComment, 3}, {&y.Operator, 4.5}, {&y.Punctuation, 3}, {&y.Tag, 4.5}, {&y.Attribute, 4.5},
-		{&y.Preprocessor, 4.5}, {&y.Annotation, 4.5}, {&y.Heading, 4.5}, {&y.Link, 4.5},
-	} {
+	for _, s := range syntaxChecks(&p.Syntax) {
 		ensureAll(s.fg, s.need, p.Content, p.CurrentLine, p.Diff.Add, p.Diff.Del)
 	}
 }

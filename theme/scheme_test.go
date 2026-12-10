@@ -114,3 +114,32 @@ func TestByName(t *testing.T) {
 		t.Error("an unknown name was found")
 	}
 }
+
+// A scheme and seeds set the window effects themselves: a glow and an
+// accent fade, conformed so the accent's label reads along the fade.
+func TestSchemeAndSeedsSetEffects(t *testing.T) {
+	c := Default().Dark
+	dark := SchemeColors{Canvas: c.Canvas, Chrome: c.Chrome, Content: c.Content, Field: c.Field, Raised: c.Raised,
+		Text: c.Text, TextSecondary: c.TextSecondary, TextMuted: c.TextMuted, Accent: c.Accent,
+		Success: c.Success, Warning: c.Warning, Danger: c.Danger,
+		Glow: Hex("#ff00ff66"), AccentEnd: c.OnAccent} // a fade the label cannot read on
+	th := Scheme{Dark: dark}.Theme()
+	if th.Dark.Glow != Hex("#ff00ff66") || th.Dark.AccentEnd.A == 0 {
+		t.Fatalf("glow %v, accent end %v", th.Dark.Glow, th.Dark.AccentEnd)
+	}
+	for _, p := range th.Check() {
+		if p.Fg == "OnAccent" {
+			t.Errorf("not conformed: %v", p)
+		}
+	}
+	if th := (Scheme{Dark: SchemeColors{Content: c.Content, Text: c.Text, Accent: c.Accent}}).Theme(); th.Dark.Glow.A != 0 || th.Dark.AccentEnd.A != 0 {
+		t.Error("a scheme without effects has some")
+	}
+
+	glow, end := Pair{Light: Hex("#0000ff33"), Dark: Hex("#00ffff55")}, Pair{Light: Hex("#5020a0"), Dark: Hex("#a070ff")}
+	teal := Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}
+	s := Default().With(Seeds{Accent: &teal, Glow: &glow, AccentEnd: &end})
+	if s.Light.Glow != glow.Light || s.Dark.Glow != glow.Dark || s.Light.AccentEnd != end.Light || s.Dark.AccentEnd != end.Dark {
+		t.Errorf("seeded effects: light %v %v, dark %v %v", s.Light.Glow, s.Light.AccentEnd, s.Dark.Glow, s.Dark.AccentEnd)
+	}
+}

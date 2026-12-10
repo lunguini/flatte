@@ -652,7 +652,10 @@ never over text), and `Palette.AccentEnd`, where a primary button and an
 accent `Box.Edge` fade to from `Accent` along their length (CoreGraphics
 and canvas gradients; a terminal draws the solid accent). `Check` reads
 `OnAccent` on `AccentEnd`; seeding an accent with `With` turns the glow
-into it and the fills solid.
+into it and the fills solid. A scheme sets them with `SchemeColors.Glow`
+and `AccentEnd` (the fade shifted until `OnAccent` reads along it), and
+seeds with `Seeds{Glow: &pair, AccentEnd: &pair}` (applied after
+`Accent`; a zero color turns one off).
 A long list of choices reads best as a searchable dropdown:
 `flatui.Select.SetSearchable(true)` puts a query field atop its popup
 (`Edit(key)` types into it; the highlight, `Confirm` and clicks work on

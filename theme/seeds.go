@@ -35,6 +35,10 @@ type Seeds struct {
 	// Controls draws fields, secondary buttons and switches filled (the
 	// zero value) or outlined.
 	Controls ControlStyle
+	// Glow and AccentEnd set the window effects per appearance
+	// (Palette.Glow and AccentEnd), after Accent: a zero color turns one
+	// off.
+	Glow, AccentEnd *Pair
 }
 
 var (
@@ -71,6 +75,12 @@ func (t Theme) With(s Seeds) Theme {
 	if s.Accent != nil {
 		t.Light = withAccent(t.Light, s.Accent.Light, false)
 		t.Dark = withAccent(t.Dark, s.Accent.Dark, true)
+	}
+	if s.Glow != nil {
+		t.Light.Glow, t.Dark.Glow = s.Glow.Light, s.Glow.Dark
+	}
+	if s.AccentEnd != nil {
+		t.Light.AccentEnd, t.Dark.AccentEnd = s.AccentEnd.Light, s.AccentEnd.Dark
 	}
 	return t
 }

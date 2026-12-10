@@ -121,12 +121,31 @@ func fromDesign(design *ds.Theme, dark bool) Theme {
 	}
 }
 
-// palette is the design palette t's roles resolve in.
+// palette is the design palette t's roles resolve in, with the raised
+// surface and the field t sets itself: every fill and control that names
+// them (FillSurface, FillRaised, FillField) draws the one color.
 func (t Theme) palette() *ds.Palette {
+	var p *ds.Palette
 	if t.design == nil {
-		return defaultDesign.Palette(t.appearance() == flatte.AppearanceDark)
+		p = defaultDesign.Palette(t.appearance() == flatte.AppearanceDark)
+	} else {
+		p = t.design.Palette(t.dark)
 	}
-	return t.design.Palette(t.dark)
+	surface, field := nrgbaOr(t.Surface, p.Raised), nrgbaOr(t.Field, p.Field)
+	if surface == p.Raised && field == p.Field {
+		return p
+	}
+	own := *p
+	own.Raised, own.Field = surface, field
+	return &own
+}
+
+// nrgbaOr is c as an NRGBA, or or for nil.
+func nrgbaOr(c color.Color, or color.NRGBA) color.NRGBA {
+	if c == nil {
+		return or
+	}
+	return color.NRGBAModel.Convert(c).(color.NRGBA)
 }
 
 // typeScale is the design type scale t's text roles are set in.
@@ -264,14 +283,6 @@ func themeFor(opts *Theme, dark bool, design *ds.Theme) Theme {
 // fillColor is t's color for a Box.Fill role; nil for FillNone and roles
 // it does not know.
 func (t Theme) fillColor(f layout.Fill) color.Color {
-	switch f {
-	case layout.FillSurface:
-		return t.Surface
-	case layout.FillField:
-		return t.Field
-	case layout.FillSeparator:
-		return t.palette().Divider
-	}
 	if c, ok := layout.FillColor(t.palette(), f); ok {
 		return c
 	}

@@ -101,9 +101,6 @@ func (t Theme) look() look {
 			l.glow = rgba{a.R, a.G, a.B, l.glow.A}
 		}
 	}
-	if !same(t.Field, p.Field) {
-		l.field = rgbaOf(t.Field)
-	}
 	if !same(t.Border, p.ControlBorder) { // the app's own outline: drawn, so outlined
 		l.border, l.filled = rgbaOf(t.Border), false
 	}

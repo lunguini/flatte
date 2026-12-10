@@ -7,13 +7,13 @@ import "github.com/lunguini/flatte/flatui/layout"
 // glowing runs draw with the theme's glow around what it paints (a
 // centered canvas shadow, glowBlur wide); without a glow it only draws.
 func (p *canvasPainter) glowing(draw func()) {
-	g := p.theme.look().glow
-	if g.A <= 0 {
+	lk := p.theme.look()
+	if !lk.glows() {
 		draw()
 		return
 	}
 	p.ctx.Call("save")
-	p.ctx.Set("shadowColor", canvasColor(colorFromRGBA(g)))
+	p.ctx.Set("shadowColor", canvasColor(colorFromRGBA(lk.glow)))
 	p.ctx.Set("shadowBlur", glowBlur)
 	draw()
 	p.ctx.Call("restore")

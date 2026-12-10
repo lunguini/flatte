@@ -12,6 +12,9 @@ package window
 // A focus ring's outer edge plus the glow stays inside damagePad.
 const glowBlur = 3.0
 
+// glows reports whether the theme lights the focus and the caret.
+func (l look) glows() bool { return l.glow.A > 0 }
+
 // fades reports whether accent fills fade to accentEnd.
 func (l look) fades() bool { return l.accentEnd.A > 0 }
 

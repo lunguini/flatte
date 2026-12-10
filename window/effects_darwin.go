@@ -12,9 +12,6 @@ import (
 // blink repaints that much around it.
 const caretReach = 2 + glowBlur
 
-// glows reports whether the theme lights the focus and the caret.
-func (l look) glows() bool { return l.glow.A > 0 }
-
 var (
 	gradientOnce sync.Once
 	gradientOK   bool

@@ -2141,13 +2141,17 @@ theme package theme
   field SchemeColors.Operator color.NRGBA [order=20]
   field SchemeColors.Tag color.NRGBA [order=21]
   field SchemeColors.Attribute color.NRGBA [order=22]
-  struct SchemeColors fields=23 comparable=true
+  field SchemeColors.Glow color.NRGBA [order=23]
+  field SchemeColors.AccentEnd color.NRGBA [order=24]
+  struct SchemeColors fields=25 comparable=true
   type Seeds struct
   field Seeds.Accent *Pair [order=0]
   field Seeds.Density Density [order=1]
   field Seeds.Roundness Roundness [order=2]
   field Seeds.Controls ControlStyle [order=3]
-  struct Seeds fields=4 comparable=true
+  field Seeds.Glow *Pair [order=4]
+  field Seeds.AccentEnd *Pair [order=5]
+  struct Seeds fields=6 comparable=true
   type Sizes struct
   field Sizes.Row float64 [order=0]
   field Sizes.Control float64 [order=1]
