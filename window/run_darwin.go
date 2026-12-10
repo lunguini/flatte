@@ -547,7 +547,7 @@ func newDelegate(stop func()) (objc.ID, error) {
 				// pointer may be over another app's window by now.
 				{Cmd: sel("windowDidResignKey:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
 					if st := byWindow[note.Send(sel("object"))]; st != nil {
-						st.inside = false
+						st.inside, st.moved = false, false
 					}
 				}},
 			})

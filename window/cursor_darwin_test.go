@@ -108,3 +108,75 @@ func TestViewOwnsTheCursor(t *testing.T) {
 		}
 	})
 }
+
+// restingUI answers the host's pointer query with a shape the test picks.
+type restingUI struct {
+	ui
+	shape pointer
+	asked int
+}
+
+func (r *restingUI) refreshPointer() (pointer, string) { r.asked++; return r.shape, "" }
+
+// AppKit may put the arrow back after the event that set a splitter's
+// resize pointer, and a layout can move a splitter under a still pointer:
+// the pointer is shown again when the event is done, and a drawn frame
+// shows what the pointer's place gives now.
+func TestResizePointerSurvivesAppKitResettingIt(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		cls, err := registerViewClass()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		win, view := makeWindow(cls, layout.Metrics{Column: 8, Line: 20}, "cursor", 40, 10, 20, 4, "", chrome{})
+		defer win.Send(sel("release"))
+		defer view.Send(sel("release"))
+		ui := &restingUI{shape: pointerResizeColumns}
+		st := &windowState{view: view, window: win, ui: ui, inside: true, moved: true}
+		register(st)
+		defer unregister(st)
+		cursor := func(name string) objc.ID { return class("NSCursor").Send(sel(name)) }
+		current := func() objc.ID { return class("NSCursor").Send(sel("currentCursor")) }
+
+		st.showPointer(pointerResizeColumns)
+		cursor("arrowCursor").Send(sel("set")) // AppKit, after the event
+		runPosted()
+		if current() != cursor("resizeLeftRightCursor") {
+			t.Error("the resize pointer was not shown again after the event")
+		}
+
+		// A frame drawn under a pointer that has not moved: the splitter went.
+		ui.shape = pointerArrow
+		st.followPointer()
+		if current() != cursor("arrowCursor") || st.cursor != pointerArrow {
+			t.Errorf("a frame without a splitter under the pointer left %v", st.cursor)
+		}
+		// And one that put it there.
+		ui.shape = pointerResizeRows
+		st.followPointer()
+		if current() != cursor("resizeUpDownCursor") {
+			t.Error("a splitter moved under the pointer did not show its resize pointer")
+		}
+
+		// Before the pointer has moved over the view, a frame only keeps the
+		// cursor it has, and outside the view it sets none.
+		asked := ui.asked
+		st.moved = false
+		cursor("arrowCursor").Send(sel("set"))
+		st.followPointer()
+		if ui.asked != asked || current() != cursor("resizeUpDownCursor") {
+			t.Errorf("an unmoved pointer was asked for (%d, was %d) or the cursor not kept", ui.asked, asked)
+		}
+		st.inside = false
+		cursor("arrowCursor").Send(sel("set"))
+		st.followPointer()
+		if current() != cursor("arrowCursor") {
+			t.Error("a frame set the cursor with the pointer outside")
+		}
+	})
+}

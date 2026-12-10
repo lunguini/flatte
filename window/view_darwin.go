@@ -72,6 +72,9 @@ type windowState struct {
 	// inside, that the pointer is over the view.
 	cursor pointer
 	inside bool
+	// moved: the pointer has moved over the view since it entered, so the
+	// host knows where it rests (followPointer).
+	moved bool
 }
 
 // The view owns the window's cursor. AppKit puts the cursor back to the
@@ -85,13 +88,23 @@ type windowState struct {
 
 // showPointer shows shape, and keeps it as the view's cursor. Tooltips are
 // drawn by the view (withTip): AppKit's view tooltip shows only on entering
-// the view, and the whole frame is one view.
+// the view, and the whole frame is one view. AppKit may still reset the
+// cursor after the event that set it returns (it applies its cursor rects
+// and cursor updates as the run loop turns), so the shape is shown once
+// more when this event is done.
 func (st *windowState) showPointer(shape pointer) {
 	if shape != st.cursor && st.window != 0 {
 		st.window.Send(sel("invalidateCursorRectsForView:"), st.view) // its rect's cursor changed
 	}
 	st.cursor = shape
 	nsCursor(shape).Send(sel("set"))
+	if shape != pointerArrow && st.window != 0 {
+		post(func() {
+			if states[st.view] == st {
+				st.reapplyPointer()
+			}
+		})
+	}
 }
 
 // reapplyPointer shows the view's cursor again while the pointer is over
@@ -100,6 +113,22 @@ func (st *windowState) reapplyPointer() {
 	if st.inside {
 		nsCursor(st.cursor).Send(sel("set"))
 	}
+}
+
+// followPointer shows the shape the frame just drawn gives the pointer
+// where it rests: a layout that moved under a still pointer (a splitter
+// dragged, a pane shown) changes the cursor without a mouse move. Before
+// the host knows where the pointer is, it shows the view's cursor again.
+func (st *windowState) followPointer() {
+	if !st.inside {
+		return
+	}
+	if st.moved {
+		shape, _ := st.ui.refreshPointer()
+		st.showPointer(shape)
+		return
+	}
+	st.reapplyPointer()
 }
 
 // nsCursor is shape's system cursor.
@@ -309,7 +338,7 @@ func eventMods(event objc.ID) flatte.Mod {
 // the view) and shows the pointer shape there.
 func pointerMoved(self objc.ID, _ objc.SEL, event objc.ID) {
 	if st := stateOf(self); st != nil {
-		st.inside = true
+		st.inside, st.moved = true, true
 		p := location(self, event)
 		st.ui.mouse(p.X, p.Y, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
 		shape, _ := st.ui.hover(p.X, p.Y)
@@ -485,7 +514,7 @@ func viewMethods() []objc.MethodDef {
 		}},
 		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			if st := stateOf(self); st != nil {
-				st.inside = false
+				st.inside, st.moved = false, false
 				st.ui.mouse(-1, -1, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
 				shape, _ := st.ui.hover(-1, -1)
 				st.showPointer(shape)

@@ -221,6 +221,45 @@ func TestHostResizeBoxShowsAResizePointer(t *testing.T) {
 	}
 }
 
+// A splitter that moves under a still pointer (a pane shown or dragged
+// wider) changes the pointer shape without a mouse move: asking the host
+// again where the pointer rests gives the new frame's answer, in a layout
+// of bordered panes and a splitter drawn as a hairline.
+func TestHostResizePointerFollowsASplitterMovedUnderAStillPointer(t *testing.T) {
+	state := &testState{}
+	var leftW int
+	state.root = func(*testState) layout.Node {
+		line := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(1), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillSeparator}}}
+		return layout.Row{Children: []layout.Node{
+			layout.Col{NodeBase: layout.NodeBase{ID: "left", W: layout.Points(leftW), H: layout.Grow(1), Box: layout.Box{Border: layout.BorderRounded}}},
+			layout.Row{NodeBase: layout.NodeBase{ID: "split", W: layout.Points(8), H: layout.Grow(1), Box: layout.Box{Resize: layout.ResizeColumns}},
+				Align: layout.AlignStretch, Children: []layout.Node{layout.NewSpacer(), line, layout.NewSpacer()}},
+			layout.Col{NodeBase: layout.NodeBase{ID: "right", W: layout.Grow(1), H: layout.Grow(1), Box: layout.Box{Border: layout.BorderRounded}}},
+		}}
+	}
+	host, _ := newTestHost(t, state)
+	host.start(300, 100)
+	leftW = 100
+	host.render()
+	r := host.scene.Rects["split"]
+	x, y := r.X+r.W/2, r.Y+r.H/2 // on the hairline itself
+	if shape, _ := host.hover(x, y); shape != pointerResizeColumns {
+		t.Fatalf("over the splitter's hairline: shape %v", shape)
+	}
+	leftW = 160 // the splitter moves right, away from the still pointer
+	host.invalidate()
+	host.render()
+	if shape, _ := host.refreshPointer(); shape == pointerResizeColumns {
+		t.Fatalf("a splitter moved from under the pointer still shows its pointer")
+	}
+	leftW = 100 // and back
+	host.invalidate()
+	host.render()
+	if shape, _ := host.refreshPointer(); shape != pointerResizeColumns {
+		t.Fatalf("a splitter moved under the pointer: shape %v", shape)
+	}
+}
+
 // An app's Frame.Pointer shows during a button drag too: AppKit sends a
 // drag no hover, so the host applies the frame's shape after each press
 // and drag event, and hovers again on the release.

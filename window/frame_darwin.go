@@ -112,7 +112,7 @@ func (st *windowState) drawView() {
 // pixels: title, pointer, translucency, appearance.
 func (st *windowState) applyFrame() {
 	st.setTitle(st.ui.frameTitle())
-	st.reapplyPointer() // whatever reset it since
+	st.followPointer() // whatever reset it or moved under it since
 	if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
 		post(func() { st.setTranslucent(on) }) // not while drawing
 	}
