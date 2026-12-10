@@ -88,3 +88,12 @@ func TestDimmedFadesWashesByOpacity(t *testing.T) {
 		t.Errorf("an enabled color changed: %+v", got)
 	}
 }
+
+// A label measured to its text's width is never cut, though the layout's
+// float sums may land its rect a few ulps under that width.
+func TestTextAtItsOwnWidthDoesNotOverflow(t *testing.T) {
+	w := 54.55242187499999
+	if overflows(w, 54.552421874999936) || !overflows(w, w-0.5) {
+		t.Fatal("overflows")
+	}
+}

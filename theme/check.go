@@ -37,6 +37,11 @@ func (t Theme) Check() []Problem {
 			}
 		}
 		check("Text", p.Text, 4.5, merge(surfaces, map[string]c{"SelectionActive": p.SelectionActive, "SelectionInactive": p.SelectionInactive, "CurrentLine": p.CurrentLine, "Diff.Add": p.Diff.Add, "Diff.Del": p.Diff.Del, "Diff.AddWord": p.Diff.AddWord, "Diff.DelWord": p.Diff.DelWord, "Match": p.Match}))
+		// A control's label on its lifted surface and on its inset (chosen,
+		// pressed, on) state, over the surfaces controls sit on.
+		for name, bg := range map[string]c{"Content": p.Content, "Raised": p.Raised, "Chrome": p.Chrome} {
+			check("Text", p.Text, 4.5, map[string]c{"Lift over " + name: Over(p.Lift, bg), "Inset over " + name: Over(p.Inset, bg)})
+		}
 		check("TextSecondary", p.TextSecondary, 4.5, merge(surfaces, map[string]c{"Diff.Fold": p.Diff.Fold, "SelectionActive": p.SelectionActive}))
 		check("TextMuted", p.TextMuted, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content})
 		check("Accent", p.Accent, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, "Raised": p.Raised})

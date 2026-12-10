@@ -78,6 +78,7 @@ func (c SchemeColors) derive(dark bool) Palette {
 		Text: c.Text, TextSecondary: c.TextSecondary, TextMuted: c.TextMuted,
 		TextDisabled: Mix(c.Text, content, 0.62),
 		Hover:        wash(c.Text, 0x0d), Pressed: wash(c.Text, 0x1a), Inactive: wash(c.Text, 0x1e), Tint: wash(c.Text, 0x10),
+		Lift: Hex("#ffffff"), Inset: wash(c.Text, 0x1a),
 		SelectionInactive: Mix(content, c.Text, 0.12),
 		Match:             tint(shift(c.Warning, 0.25), 0.55, 0.3),
 		CurrentLine:       Mix(content, c.Text, 0.035),
@@ -87,6 +88,7 @@ func (c SchemeColors) derive(dark bool) Palette {
 	}
 	if dark {
 		p.Shadow = color.NRGBA{0, 0, 0, 128}
+		p.Lift, p.Inset = wash(c.Text, 0x18), color.NRGBA{0, 0, 0, 0x48}
 	}
 	p = withAccent(p, c.Accent, dark)
 	p.Success, p.Warning, p.Danger = c.Success, c.Warning, c.Danger
@@ -154,7 +156,8 @@ func conform(p *Palette, dark bool) {
 			}
 		}
 	}
-	ensureAll(&p.Text, 4.5, append(surfaces, p.SelectionActive, p.SelectionInactive, p.CurrentLine, p.Diff.Add, p.Diff.Del, p.Diff.AddWord, p.Diff.DelWord, p.Match)...)
+	ensureAll(&p.Text, 4.5, append(surfaces, p.SelectionActive, p.SelectionInactive, p.CurrentLine, p.Diff.Add, p.Diff.Del, p.Diff.AddWord, p.Diff.DelWord, p.Match,
+		Over(p.Lift, p.Content), Over(p.Lift, p.Raised), Over(p.Lift, p.Chrome), Over(p.Inset, p.Content), Over(p.Inset, p.Raised), Over(p.Inset, p.Chrome))...)
 	ensureAll(&p.TextSecondary, 4.5, append(surfaces, p.Diff.Fold, p.SelectionActive)...)
 	ensureAll(&p.TextMuted, 4.5, p.Chrome, p.Content)
 	ensureAll(&p.Accent, 4.5, p.Chrome, p.Content, p.Raised)

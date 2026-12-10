@@ -48,7 +48,7 @@ var offsetsCache = &twoGen[[]float64]{limit: 2048}
 // len(s)+1 values, a byte inside a character at the character's start,
 // the last s's width. Shaped once per font and text.
 func (f font) offsets(s string) []float64 {
-	k := widthKey{f.ref, s}
+	k := widthKey{f.ref, f.kern, s}
 	if o, ok := offsetsCache.get(k); ok {
 		return o
 	}

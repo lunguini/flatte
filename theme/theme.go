@@ -115,6 +115,16 @@ type Palette struct {
 	// outline: filled controls at rest (a text field, a secondary button,
 	// a switch's track) and grouped cards (layout.FillTint).
 	Tint color.NRGBA
+	// Lift is a control's own surface (a filled field, a secondary
+	// button, a chip, a segmented control's options), lighter than what it
+	// sits on in both appearances: opaque white in light (a window adds a
+	// soft shadow under it), a light wash in dark (layout.FillLift).
+	Lift color.NRGBA
+	// Inset is the selected, pressed or on state of a control — a chosen
+	// segment, a toggle button that is on, a pressed button — a wash that
+	// reads darker than what it covers in both appearances
+	// (layout.FillInset).
+	Inset color.NRGBA
 }
 
 // DiffColors are a diff's line and word backgrounds.
@@ -221,7 +231,7 @@ func Default() Theme {
 			Title:     TextSpec{Size: 15, Line: 22, Weight: 600},
 			Body:      TextSpec{Size: 13, Line: 19, Weight: 400},
 			Meta:      TextSpec{Size: 12, Line: 16, Weight: 400},
-			Caption:   TextSpec{Size: 12, Line: 16, Weight: 600},
+			Caption:   TextSpec{Size: 12, Line: 16, Weight: 600, Tracking: 0.06},
 			Code:      TextSpec{Size: 13, Line: 19, Weight: 400},
 		},
 		Space:  regularSpace,
@@ -251,7 +261,7 @@ type paletteTable struct {
 	Canvas, Chrome, Content, Field, Raised                                         paletteColorPair
 	Text, TextSecondary, TextMuted, TextDisabled, OnAccent                         paletteColorPair
 	Accent, AccentHover, Focus                                                     paletteColorPair
-	Hover, Pressed, Inactive, Tint                                                 paletteColorPair
+	Hover, Pressed, Inactive, Tint, Lift, Inset                                    paletteColorPair
 	SelectionActive, SelectionInactive, TextSelection                              paletteColorPair
 	Match, CurrentLine                                                             paletteColorPair
 	Divider, ControlBorder                                                         paletteColorPair
@@ -278,6 +288,8 @@ var defaultPalette = paletteTable{
 	Hover: paletteColorPair{light: color.NRGBA{40, 32, 24, 13}, dark: color.NRGBA{255, 246, 232, 15}}, Pressed: paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{255, 246, 232, 26}},
 	Inactive:        paletteColorPair{light: color.NRGBA{40, 32, 24, 30}, dark: color.NRGBA{255, 246, 232, 28}},
 	Tint:            paletteColorPair{light: color.NRGBA{40, 32, 24, 15}, dark: color.NRGBA{255, 246, 232, 18}},
+	Lift:            paletteColorPair{light: color.NRGBA{255, 255, 255, 255}, dark: color.NRGBA{255, 246, 232, 24}},
+	Inset:           paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{0, 0, 0, 72}},
 	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), SelectionInactive: paletteHexPair("#dcd8d0", "#34312c"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
 	Match: paletteHexPair("#f8e39b", "#5a4812"), CurrentLine: paletteHexPair("#f7f4ee", "#292723"),
 	Divider: paletteHexPair("#e3dfd8", "#322f2a"), ControlBorder: paletteHexPair("#8a8378", "#7a7469"),
@@ -317,7 +329,7 @@ func (t paletteTable) build(dark bool) Palette {
 		Canvas: t.Canvas.forAppearance(dark), Chrome: t.Chrome.forAppearance(dark), Content: t.Content.forAppearance(dark), Field: t.Field.forAppearance(dark), Raised: t.Raised.forAppearance(dark),
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
-		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark), Tint: t.Tint.forAppearance(dark),
+		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark), Tint: t.Tint.forAppearance(dark), Lift: t.Lift.forAppearance(dark), Inset: t.Inset.forAppearance(dark),
 		SelectionActive: t.SelectionActive.forAppearance(dark), SelectionInactive: t.SelectionInactive.forAppearance(dark), TextSelection: t.TextSelection.forAppearance(dark),
 		Match: t.Match.forAppearance(dark), CurrentLine: t.CurrentLine.forAppearance(dark),
 		Divider: t.Divider.forAppearance(dark), ControlBorder: t.ControlBorder.forAppearance(dark),

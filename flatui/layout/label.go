@@ -19,10 +19,8 @@ const (
 	TextBody TextRole = iota
 	TextTitle
 	TextSubtle
-	// TextCaption is a pane or section caption: small, semibold and muted
-	// (theme.TypeScale.Caption), in sentence case as written where type
-	// has sizes (a window, a canvas); upper case in a terminal, which
-	// sets it apart by case as it cannot by size.
+	// TextCaption is a pane or section caption: small, semibold, upper
+	// case, muted (theme.TypeScale.Caption).
 	TextCaption
 	// TextMeta is secondary information beside or under a name: paths,
 	// counts, a row's second line (Meta, secondary color).
@@ -265,45 +263,39 @@ func alignCellOffset(align Align, width, textWidth int) int {
 	}
 }
 
-// runs is the label's text as runs with their styles resolved, as cells
-// show it: Runs, or one run of Text in Style.
-func (l Label) runs() []Run { return l.runsIn(true) }
-
-// runsIn is runs in cells or, cells false, in points (captions as written).
-func (l Label) runsIn(cells bool) []Run {
+// runs is the label's text as runs with their styles resolved: Runs, or
+// one run of Text in Style.
+func (l Label) runs() []Run {
 	if len(l.Runs) == 0 {
-		return []Run{{Text: cased(l.Text, l.Style, cells), Style: l.Style}}
+		return []Run{{Text: cased(l.Text, l.Style), Style: l.Style}}
 	}
 	out := make([]Run, len(l.Runs))
 	for i, r := range l.Runs {
 		if r.Style.zero() {
 			r.Style = l.Style
 		}
-		r.Text = cased(r.Text, r.Style, cells)
+		r.Text = cased(r.Text, r.Style)
 		out[i] = r
 	}
 	return out
 }
 
-// cased is text as its role shows it: captions in upper case in cells,
-// as written in points (a GUI measures what it draws either way).
-func cased(text string, s TextStyle, cells bool) string {
-	if cells && s.Role == TextCaption {
+// cased is text as its role shows it: captions in upper case, in every
+// renderer (so a GUI measures what it draws).
+func cased(text string, s TextStyle) string {
+	if s.Role == TextCaption {
 		return strings.ToUpper(text)
 	}
 	return text
 }
 
-// plain is the label's unstyled text, as cells show its roles.
-func (l Label) plain() string { return l.plainIn(true) }
-
-// plainIn is plain in cells or, cells false, in points.
-func (l Label) plainIn(cells bool) string {
+// plain is the label's unstyled text, as its roles show it.
+func (l Label) plain() string {
 	if len(l.Runs) == 0 {
-		return cased(l.Text, l.Style, cells)
+		return cased(l.Text, l.Style)
 	}
 	var b strings.Builder
-	for _, r := range l.runsIn(cells) {
+	for _, r := range l.runs() {
 		b.WriteString(r.Text)
 	}
 	return b.String()
@@ -386,10 +378,7 @@ func (l Label) Size() (Size, Size) {
 
 // reserved is Reserve with each run's text cased and style resolved as
 // its runs are; nil for a label that does not reserve (Wrap, a set width).
-func (l Label) reserved() []Run { return l.reservedIn(true) }
-
-// reservedIn is reserved in cells or, cells false, in points.
-func (l Label) reservedIn(cells bool) []Run {
+func (l Label) reserved() []Run {
 	if len(l.Reserve) == 0 || l.Wrap || l.W.Kind != SizeAuto {
 		return nil
 	}
@@ -398,7 +387,7 @@ func (l Label) reservedIn(cells bool) []Run {
 		if r.Style.zero() {
 			r.Style = l.Style
 		}
-		r.Text = cased(r.Text, r.Style, cells)
+		r.Text = cased(r.Text, r.Style)
 		out[i] = r
 	}
 	return out

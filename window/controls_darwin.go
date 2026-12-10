@@ -115,17 +115,28 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 		if op.Style.Fg != nil {
 			text = rgbaOf(op.Style.Fg)
 		}
-		fill = lk.wash(down, down).over(fill)
+		if lk.filled { // pressed in: darker in both appearances
+			fill = lk.pressedOver(fill, 0, down)
+		} else {
+			fill = lk.wash(down, down).over(fill)
+		}
 		p.fill(p.dim(fill, op.Disabled))
 		path(func() { cgContextFillPath(p.ctx) })
 	} else {
-		w := lk.wash(hot, down)
-		if !op.Plain && lk.filled {
-			w = w.over(p.th.secondaryFill(op.Style))
-		}
-		if w.A > 0 {
-			p.fill(p.dim(w, op.Disabled))
-			path(func() { cgContextFillPath(p.ctx) })
+		switch {
+		case !op.Plain && lk.filled: // lifted, pressed in while down
+			fill := lk.pressedOver(p.th.secondaryFill(op.Style), hot, down)
+			if op.Disabled {
+				p.fill(p.dim(fill, true))
+				path(func() { cgContextFillPath(p.ctx) })
+			} else {
+				p.lifted(fill, path)
+			}
+		default:
+			if w := lk.wash(hot, down); w.A > 0 {
+				p.fill(p.dim(w, op.Disabled))
+				path(func() { cgContextFillPath(p.ctx) })
+			}
 		}
 		if !op.Plain && !lk.filled {
 			p.stroke(p.dim(lk.border, op.Disabled))
@@ -320,4 +331,28 @@ func (p *painter) slider(op layout.ControlOp, hot, down bool) {
 	if op.Focused && !op.Disabled {
 		p.ring(knob, knobSize/2)
 	}
+}
+
+// lifted fills the path path draws with fill, under a soft shadow when the
+// theme lifts controls with one (a white control on a light page), so it
+// stands up off the surface without an outline.
+func (p *painter) lifted(fill rgba, path func(func())) {
+	if !p.th.lk.shadowed {
+		p.fill(fill)
+		path(func() { cgContextFillPath(p.ctx) })
+		return
+	}
+	scale := p.scale
+	if scale <= 0 {
+		scale = 1
+	}
+	cgContextSaveGState(p.ctx)
+	color := cgColorCreateGenericRGB(0, 0, 0, liftShadowAlpha)
+	// Shadow offsets are in the base space (device pixels, y up): down is
+	// negative.
+	cgContextSetShadowWithColor(p.ctx, CGSize{Width: 0, Height: -liftShadowY * scale}, liftShadowBlur*scale, color)
+	p.fill(fill)
+	path(func() { cgContextFillPath(p.ctx) })
+	cgColorRelease(color)
+	cgContextRestoreGState(p.ctx)
 }

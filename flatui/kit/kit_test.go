@@ -198,13 +198,15 @@ func TestSectionCardInsets(t *testing.T) {
 	}
 }
 
-// The chosen option is the selection on any surface (a canvas page, a
-// raised card), as a chosen row is, in strong primary text; the others sit
-// on the track and take hover. The control's focus lands on the chosen
-// option alone.
-func TestSegmentedChosenIsTheSelection(t *testing.T) {
+// The chosen option is pressed in (FillInset, darker) on the lifted track
+// on any surface, in strong primary text; the others sit on the track and
+// take hover. The control's focus lands on the chosen option alone.
+func TestSegmentedChosenIsInset(t *testing.T) {
 	seg := Segmented{ID: "seg", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}.Layout().(layout.Fit)
 	track := seg.Preferred.(layout.Row)
+	if track.Box.Fill != layout.FillLift {
+		t.Errorf("track fill %v, want the lifted control surface", track.Box.Fill)
+	}
 	for i, o := range track.Children {
 		b, ok := o.(layout.Button)
 		if !ok {
@@ -214,7 +216,7 @@ func TestSegmentedChosenIsTheSelection(t *testing.T) {
 		if b.Focused != chosen || b.Box.Selected {
 			t.Errorf("option %d: focused %v selected %v", i, b.Focused, b.Box.Selected)
 		}
-		if fill := b.Box.Fill == layout.FillSelection; fill != chosen || b.Box.Interactive == chosen {
+		if fill := b.Box.Fill == layout.FillInset; fill != chosen || b.Box.Interactive == chosen {
 			t.Errorf("option %d: fill %v interactive %v", i, b.Box.Fill, b.Box.Interactive)
 		}
 		if primary := b.Style.Color == layout.ColorPrimary; primary != chosen {
@@ -937,7 +939,7 @@ func TestToggleButton(t *testing.T) {
 		switch op := op.(type) {
 		case layout.BoxOp:
 			if op.ID != "" {
-				selected[op.ID] = op.Box.Selected
+				selected[op.ID] = op.Box.Fill == layout.FillInset // pressed in while on
 				if !op.Box.Round || !op.Box.Interactive {
 					t.Errorf("%s box %+v: want round and interactive (the hover wash)", op.ID, op.Box)
 				}
@@ -947,7 +949,7 @@ func TestToggleButton(t *testing.T) {
 		}
 	}
 	if !selected["case"] || selected["word"] {
-		t.Errorf("selected = %v, want only the one that is on", selected)
+		t.Errorf("inset = %v, want only the one that is on", selected)
 	}
 	if c := controls["case"]; !c.Plain || c.Label != "Aa" || c.Style.Role != layout.TextStrong || c.Focused {
 		t.Errorf("case control = %+v", c)

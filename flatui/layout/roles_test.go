@@ -55,7 +55,7 @@ func TestUnthemedCellsKeepTheTerminalsColors(t *testing.T) {
 
 func TestFillColorCoversEveryRole(t *testing.T) {
 	d := theme.Default()
-	for f := FillSurface; f <= FillTint; f++ {
+	for f := FillSurface; f <= FillInset; f++ {
 		if _, ok := FillColor(&d.Light, f); !ok {
 			t.Errorf("fill %d has no color", f)
 		}
@@ -103,9 +103,9 @@ func TestFillShadeKeepsTextReadable(t *testing.T) {
 	}
 }
 
-// A caption is upper case in cells, where it cannot be set smaller, and as
-// written where type has sizes: a point scene measures and draws "Files".
-func TestCaptionCaseByHost(t *testing.T) {
+// A caption is upper case in every host (a GUI measures what it draws):
+// cells and a point scene both show "FILES".
+func TestCaptionIsUpperCaseInEveryHost(t *testing.T) {
 	caption := TextStyle{Role: TextCaption}
 	root := Col{Children: []Node{
 		Label{NodeBase: NodeBase{ID: "plain"}, Text: "Files", Style: caption},
@@ -120,7 +120,7 @@ func TestCaptionCaseByHost(t *testing.T) {
 			texts = append(texts, op.Text)
 		}
 	}
-	if !slices.Equal(texts, []string{"Files", "Open editors"}) {
+	if !slices.Equal(texts, []string{"FILES", "OPEN EDITORS"}) {
 		t.Fatalf("points: %q", texts)
 	}
 }

@@ -126,11 +126,15 @@ type fontKey struct {
 	// theme's line spacing, and family the theme's font family.
 	size, leading float64
 	family        string
+	// kern is extra space after each character in points (a caption's
+	// tracking), applied when a line is shaped.
+	kern float64
 }
 
 type font struct {
 	ref                               uintptr
 	ascent, descent, leading, spacing float64
+	kern                              float64 // tracking in points (fontKey.kern)
 }
 
 func (f font) lineHeight() float64 { return f.ascent + f.descent + f.leading }
@@ -142,7 +146,7 @@ func (f font) pitch() float64 { return math.Round(f.lineHeight() * f.spacing) }
 // a layout pass measures each label several times, and a live resize lays
 // the same labels out frame after frame.
 func (f font) width(s string) float64 {
-	k := widthKey{f.ref, s}
+	k := widthKey{f.ref, f.kern, s}
 	if w, ok := widths.get(k); ok {
 		return w
 	}
@@ -154,6 +158,10 @@ func (f font) width(s string) float64 {
 
 type widthKey struct {
 	font uintptr
+	// kern is the font's tracking: CoreText may hand out one font object
+	// for the same face and size, so the ref alone does not tell a
+	// tracked caption from the same text untracked.
+	kern float64
 	text string
 }
 
@@ -301,14 +309,25 @@ func (th theme) font(k fontKey) font {
 			ref = styled
 		}
 	}
-	f := font{ref: ref, ascent: ctFontGetAscent(ref), descent: ctFontGetDescent(ref), leading: ctFontGetLeading(ref), spacing: id.spacing}
+	f := font{ref: ref, ascent: ctFontGetAscent(ref), descent: ctFontGetDescent(ref), leading: ctFontGetLeading(ref), spacing: id.spacing, kern: k.kern}
 	fonts[id] = f
 	return f
 }
 
 func (th theme) styleFont(s layout.TextStyle) font {
+	kern := 0.0
+	if s.Role == layout.TextCaption { // the type scale's tracking, in ems of the caption's size
+		kern = th.ts.Caption.Tracking
+	}
 	s = resolveStyle(s, th.pal, th.ts)
-	return th.font(fontKey{role: s.Role, bold: s.Bold, italic: s.Italic, mono: s.Role == layout.TextCode, size: s.Size, leading: s.Leading, family: s.Font})
+	if kern != 0 {
+		size := s.Size
+		if size <= 0 {
+			size = th.body
+		}
+		kern = math.Round(kern*size*100) / 100
+	}
+	return th.font(fontKey{role: s.Role, bold: s.Bold, italic: s.Italic, mono: s.Role == layout.TextCode, size: s.Size, leading: s.Leading, family: s.Font, kern: kern})
 }
 
 // textLine is a shaped CoreText line. Call release.
@@ -339,7 +358,7 @@ func newLineCache(limit int) *twoGen[textLine] {
 // The line comes from shapedLines when it has it.
 func shape(text string, f font) textLine {
 	retain := func(l textLine) { cfRetain(l.ref) }
-	if l, ok := shapedLines.hold(widthKey{f.ref, text}, retain); ok {
+	if l, ok := shapedLines.hold(widthKey{f.ref, f.kern, text}, retain); ok {
 		return l
 	}
 	linesShaped.Add(1)
@@ -348,6 +367,9 @@ func shape(text string, f font) textLine {
 		attrs := class("NSMutableDictionary").Send(sel("dictionary"))
 		attrs.Send(sel("setObject:forKey:"), objc.ID(f.ref), kCTFontAttributeName)
 		attrs.Send(sel("setObject:forKey:"), class("NSNumber").Send(sel("numberWithBool:"), true), kCTForegroundFromCtx)
+		if f.kern != 0 {
+			attrs.Send(sel("setObject:forKey:"), class("NSNumber").Send(sel("numberWithDouble:"), f.kern), kCTKernAttributeName)
+		}
 		attr := alloc("NSAttributedString").Send(sel("initWithString:attributes:"), nsString(text), attrs)
 		l.ref = ctLineCreateWithAttributedString(attr)
 		attr.Send(sel("release"))
@@ -355,7 +377,7 @@ func shape(text string, f font) textLine {
 	l.width = ctLineGetTypographicBounds(l.ref, nil, nil, nil)
 	retain(l) // the caller's; the creation's is the cache's
 	cachedLines.Add(1)
-	shapedLines.put(widthKey{f.ref, text}, l)
+	shapedLines.put(widthKey{f.ref, f.kern, text}, l)
 	return l
 }
 
@@ -806,6 +828,9 @@ func (p *painter) box(op layout.BoxOp) {
 	}
 	if op.Box.Border == layout.BorderNone {
 		switch {
+		case hasBg && op.Box.Round && op.Box.Fill == layout.FillLift && op.Box.Background == nil:
+			r := rectOf(op.Rect) // a lifted control's surface (a chip, a segmented track)
+			p.lifted(bg, func(f func()) { p.boxPath(op.Box, r, boxFillRadius(op.Box, r, p.th), f) })
 		case hasBg && op.Box.Round:
 			r := rectOf(op.Rect)
 			p.fill(bg)
@@ -940,7 +965,9 @@ func (p *painter) text(op layout.TextOp, from, to int) {
 		base := ln.y + (ln.pitch-ln.height)/2 + ln.ascent
 		x := ln.x
 		end, ellipsis, tail := ln.end, -1, ln.end
-		if w := rt.width(ln.start, ln.end); op.Truncate && w > op.Rect.W {
+		// A text measured to its own width fits it: the layout's sums may
+		// land a hair under the measured width (fitSlack).
+		if w := rt.width(ln.start, ln.end); op.Truncate && overflows(w, op.Rect.W) {
 			off, more := p.scroll.offset(op, w-op.Rect.W, p.now)
 			p.animated = p.animated || more
 			if x -= off; off == 0 {
@@ -1126,8 +1153,12 @@ func (p *painter) input(op layout.InputOp) {
 			rad := min(lk.radius, field.Size.Height/2)
 			hot := p.hovered == op.ID || p.hovered == clearHoverID(op.ID)
 			fill, outline, width := lk.fieldLook(op.Focused, hot, p.th.text)
-			p.fill(fill)
-			p.roundedPath(field, rad, func() { cgContextFillPath(p.ctx) })
+			if op.Focused {
+				p.fill(fill)
+				p.roundedPath(field, rad, func() { cgContextFillPath(p.ctx) })
+			} else { // a lifted control at rest
+				p.lifted(fill, func(f func()) { p.roundedPath(field, rad, f) })
+			}
 			if op.Focused && lk.filled {
 				p.halo(field, rad)
 			}

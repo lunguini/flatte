@@ -44,9 +44,18 @@ func (c Chip) Layout() layout.Node {
 	return layout.Row{
 		NodeBase: layout.NodeBase{
 			ID: c.ID, H: layout.Fixed(1), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: c.Tooltip,
-			Box: layout.Box{Fill: c.Tone.fill(), Round: true, Interactive: c.ID != ""},
+			Box: layout.Box{Fill: c.chipFill(), Round: true, Interactive: c.ID != ""},
 		},
 		Align:    layout.AlignCenter,
 		Children: kids,
 	}
+}
+
+// chipFill is a chip's surface: a neutral chip is a control, lifted
+// (FillLift) as a button is; a toned one keeps its tone's tint.
+func (c Chip) chipFill() layout.Fill {
+	if c.Tone == ToneNeutral {
+		return layout.FillLift
+	}
+	return c.Tone.fill()
 }

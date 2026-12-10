@@ -87,6 +87,15 @@ const (
 	// (a card of settings, of sessions) on any surface without an outline,
 	// darker than what is under it in light and lighter in dark.
 	FillTint
+	// FillLift is the palette's Lift: a control's own surface (a chip, a
+	// segmented control's options), lighter than what it sits on in both
+	// appearances; a window draws a soft shadow under it on a light
+	// palette, where it is white on white.
+	FillLift
+	// FillInset is the palette's Inset: a control's chosen, pressed or on
+	// state (a chosen segment, a toggle button that is on), darker than
+	// what it covers in both appearances.
+	FillInset
 )
 
 // selectionRaisedMix is how far FillSelectionRaised moves the card's
@@ -136,6 +145,10 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.Inactive, true
 	case FillTint:
 		return p.Tint, true
+	case FillLift:
+		return p.Lift, true
+	case FillInset:
+		return p.Inset, true
 	case FillInfoTint:
 		return p.InfoTint, true
 	case FillSuccessTint:

@@ -586,9 +586,10 @@ family by name in a window ("": the role's; a family the system lacks falls
 back), as a font picker shows each family in itself; terminals ignore it. `TextStyle.Render(s)` is the terminal look, and `flatui.Title` /
 `flatui.Subtle` are those roles for string frames, so both paths match.
 
-The design-system roles add `TextCaption` (small, semibold, muted; in
-sentence case as written in a window or canvas, upper case in a terminal,
-which cannot set it smaller), `TextMeta` (paths, counts, a row's second line), `TextStrong`,
+The design-system roles add `TextCaption` (upper case in every host,
+small, semibold, muted, tracked out by `Type.Caption.Tracking` in a
+window: pane titles, section and group captions — titles, row labels and
+buttons stay as written), `TextMeta` (paths, counts, a row's second line), `TextStrong`,
 `TextPageTitle` and `TextCode` (code outside an editor — a completion's
 names and signatures: a window sets it in the theme's code font,
 `window.Theme.MonoFont`, at the code size; a terminal as body text), and `TextStyle.Color` names a color by role
@@ -675,19 +676,24 @@ follow them when composing beyond the kit:
 - **A hairline only parts things on one surface** (a field from its
   results, rows of one card); use `layout.Rule{Hairline: true}` or a
   `FillPressed` line, never `ControlBorder`.
-- **Controls are filled**: fields, secondary buttons and switch tracks sit
-  on `Tint` and deepen under the pointer; `Default` buttons and on-switches
-  take the accent. Focus is a ring in `Focus`.
+- **Controls are filled and lighter; their chosen state is darker.** A
+  field, a secondary button, a chip and a segmented control's options sit
+  on `Lift` (`FillLift`): lighter than the surface in both appearances —
+  white with a soft shadow on a light page, a light wash in dark — with
+  no outline. Pressed, on and chosen states are pressed in: `Inset`
+  (`FillInset`), darker in both. An outline is only for focus (a ring in
+  `Focus`) or where a control must stand out; `theme.ControlsOutlined`
+  outlines them all. `Default` buttons and on-switches take the accent.
 - **One accent per view at full strength**: the primary action, the caret,
-  matches and the active tab's edge. Chosen options and selected rows take
-  the accent's tint (`FillSelection`), not the accent.
+  matches and the active tab's edge. Selected rows take the accent's tint
+  (`FillSelection`); chosen options are inset, not accented.
 - **Type carries hierarchy**: page title 22/28 semibold, title 15/22, body
-  13/19, meta 12/16 secondary, captions 12/16 semibold muted in sentence
-  case. Two weights (400, 600).
+  13/19, meta 12/16 secondary, captions 12/16 semibold muted in upper case,
+  tracked +0.06em. Two weights (400, 600).
 - **Spacing on a 4/8 grid** (`Space`), radii by size: 6 rows and badges, 8
   controls, tabs and panes, 12 popovers and cards.
 - **Every dropdown is one recipe**: `kit.Popover` — raised, hairline
-  edge, rows a step in, sentence-case group captions, a bare search field
+  edge, rows a step in, captioned groups, a bare search field
   over a hairline. A title bar field opens *into* its results (`Over`),
   never a box under a box.
 - **States fade, they never get heavier**: a disabled control is its
@@ -867,13 +873,13 @@ a terminal), `Segmented`
 (uses `layout.Fit` to show options side by side while they fit, then a button
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
-to the control, and option IDs stay `kit.OptionID(id, i)`; the chosen option is
-the selection (`FillSelection`) in strong primary text, as a chosen row is,
-on a canvas page and on a card alike, leaving the full accent to the one
-primary action, and the control's focus ring lands on it), `ToggleButton` (an on/off
+to the control, and option IDs stay `kit.OptionID(id, i)`; the options sit
+on a lifted track (`FillLift`) and the chosen one is pressed in
+(`FillInset`, darker) in strong primary text, on a page and on a card
+alike, leaving the full accent to the one primary action, and the control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
-window, selected while `On`; flipping it on a click, Space or Enter is
-the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
+window, bare while off and pressed in (`FillInset`) while `On`; flipping it on a click, Space or Enter is
+the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text; a neutral one is lifted like a button, a toned one on its tone's tint), `Section`, `Divider` (a titled line between a list's
 groups),
 `Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room, or over it with `Over`, centered on it and level with its top, so a title bar's search field opens into its results as one surface, its `Field` row at the field's height — `Height` (zero: its content's), `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the

@@ -71,13 +71,17 @@ type ToggleButton struct {
 }
 
 func (t ToggleButton) Layout() layout.Node {
+	// Off it is bare (the hover wash says it is a button); on, it is
+	// pressed in: the Inset wash, darker than what it sits on, under
+	// strong text.
 	style := layout.TextStyle{Color: layout.ColorSecondary}
+	box := layout.Box{Round: true, Interactive: t.ID != ""}
 	if t.On {
 		style = layout.TextStyle{Role: layout.TextStrong}
+		box.Fill = layout.FillInset
 	}
 	return layout.Button{
-		NodeBase: layout.NodeBase{ID: t.ID, W: layout.ControlSize(), H: layout.ControlSize(), Tooltip: t.Tooltip,
-			Box: layout.Box{Selected: t.On, Round: true, Interactive: t.ID != ""}},
-		Label: t.Label, Icon: t.Icon, Style: style, Plain: true, Focused: t.Focused,
+		NodeBase: layout.NodeBase{ID: t.ID, W: layout.ControlSize(), H: layout.ControlSize(), Tooltip: t.Tooltip, Box: box},
+		Label:    t.Label, Icon: t.Icon, Style: style, Plain: true, Focused: t.Focused,
 	}
 }

@@ -100,6 +100,9 @@ var (
 	cgContextDrawImage          func(ctx uintptr, r CGRect, img uintptr)
 	cgContextSetInterpolationQ  func(ctx uintptr, q int32)
 	cgContextSetLineCap         func(ctx uintptr, c int32)
+	cgContextSetShadowWithColor func(ctx uintptr, offset CGSize, blur float64, color uintptr)
+	cgColorCreateGenericRGB     func(r, g, b, a float64) uintptr
+	cgColorRelease              func(c uintptr)
 	cgContextSetLineJoin        func(ctx uintptr, j int32)
 
 	ctFontCreateUIFontForLanguage    func(kind uint32, size float64, lang uintptr) uintptr
@@ -133,6 +136,7 @@ var (
 	autoreleasePoolPop   func(pool uintptr)
 	kCTFontAttributeName objc.ID
 	kCTForegroundFromCtx objc.ID
+	kCTKernAttributeName objc.ID
 )
 
 // CTFontUIFontType values.
@@ -212,6 +216,9 @@ func bindFrameworks() error {
 		{&cgBitmapContextCreateImage, cg, "CGBitmapContextCreateImage"},
 		{&cgImageRelease, cg, "CGImageRelease"},
 		{&cgContextDrawImage, cg, "CGContextDrawImage"},
+		{&cgContextSetShadowWithColor, cg, "CGContextSetShadowWithColor"},
+		{&cgColorCreateGenericRGB, cg, "CGColorCreateGenericRGB"},
+		{&cgColorRelease, cg, "CGColorRelease"},
 		{&cgContextSetInterpolationQ, cg, "CGContextSetInterpolationQuality"},
 		{&cgContextSetLineCap, cg, "CGContextSetLineCap"},
 		{&cgContextSetLineJoin, cg, "CGContextSetLineJoin"},
@@ -256,6 +263,7 @@ func bindFrameworks() error {
 	for name, dst := range map[string]*objc.ID{
 		"kCTFontAttributeName":                       &kCTFontAttributeName,
 		"kCTForegroundColorFromContextAttributeName": &kCTForegroundFromCtx,
+		"kCTKernAttributeName":                       &kCTKernAttributeName,
 	} {
 		v, err := constant(ct, name)
 		if err != nil {

@@ -31,21 +31,21 @@ func (s Segmented) Layout() layout.Node {
 		box := layout.Box{Round: true, Interactive: true}
 		if chosen {
 			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorPrimary}
-			box = layout.Box{Round: true, Fill: layout.FillSelection}
+			box = layout.Box{Round: true, Fill: layout.FillInset}
 		}
-		// The chosen option is the selection, as a chosen row is: the
-		// accent's tint under strong primary text, which reads on a canvas
-		// page and on a raised card alike and leaves the full accent to
-		// the one primary action. The control's focus lands on it alone. A
-		// plain Button fills the track's height and centers its label, a
-		// step from either side.
+		// The options sit on a lifted track (a control's surface, lighter
+		// than the page); the chosen one is pressed in — the Inset wash,
+		// darker — under strong primary text, which reads on a page and on
+		// a card alike and leaves the accent to the one primary action.
+		// The control's focus lands on it alone. A plain Button fills the
+		// track's height and centers its label, a step from either side.
 		kids[i] = layout.Button{
 			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box},
 			Label:    o, Style: style, Plain: true, Focused: chosen && s.Focused,
 		}
 	}
 	wide := layout.Row{
-		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillPressed, Round: true}},
+		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillLift, Round: true}},
 		Align:    layout.AlignStretch, Children: kids,
 	}
 	return layout.Fit{Preferred: wide, Fallback: s.popup()}

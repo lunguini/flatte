@@ -193,6 +193,21 @@ func (p *canvasPainter) roundedPath(r layout.PointRect, radius float64) {
 	p.ctx.Call("closePath")
 }
 
+// lifted runs fill under a soft shadow when the theme lifts controls with
+// one (a white control on a light page).
+func (p *canvasPainter) lifted(fill func()) {
+	if !p.theme.look().shadowed {
+		fill()
+		return
+	}
+	p.ctx.Call("save")
+	p.ctx.Set("shadowColor", fmt.Sprintf("rgba(0,0,0,%g)", liftShadowAlpha))
+	p.ctx.Set("shadowBlur", liftShadowBlur)
+	p.ctx.Set("shadowOffsetY", liftShadowY)
+	fill()
+	p.ctx.Call("restore")
+}
+
 func (p *canvasPainter) fillRounded(r layout.PointRect, radius float64, c color.Color) {
 	if r.W <= 0 || r.H <= 0 {
 		return
@@ -291,9 +306,12 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 	}
 	if op.Box.Border == layout.BorderNone {
 		if hasBG {
-			if op.Box.Round {
+			switch {
+			case op.Box.Round && op.Box.Fill == layout.FillLift && op.Box.Background == nil:
+				p.lifted(func() { p.fillBox(op.Box, op.Rect, bg) })
+			case op.Box.Round:
 				p.fillBox(op.Box, op.Rect, bg)
-			} else {
+			default:
 				p.fillRect(op.Rect, bg)
 			}
 		}
@@ -396,7 +414,7 @@ func (p *canvasPainter) textOp(op layout.TextOp, from, to int) {
 		end := line.end
 		ellipsis, ellipsisRun, tail := false, 0, line.end
 		x := line.x
-		if w := rt.width(line.start, line.end); op.Truncate && w > op.Rect.W {
+		if w := rt.width(line.start, line.end); op.Truncate && overflows(w, op.Rect.W) {
 			off, more := p.pres.scroll.offset(op, w-op.Rect.W, p.pres.now)
 			p.scrolling = p.scrolling || more
 			if x -= off; off == 0 {
@@ -466,7 +484,11 @@ func (p *canvasPainter) input(op layout.InputOp) {
 		lk := p.theme.look()
 		rad := min(lk.radius, field.H/2)
 		fill, border, width := lk.fieldLook(op.Focused, false, rgbaOf(p.theme.Text))
-		p.fillRounded(field, rad, colorFromRGBA(fill))
+		if op.Focused {
+			p.fillRounded(field, rad, colorFromRGBA(fill))
+		} else { // a lifted control at rest
+			p.lifted(func() { p.fillRounded(field, rad, colorFromRGBA(fill)) })
+		}
 		if op.Focused && lk.filled {
 			halo := lk.focus
 			halo.A *= haloAlpha
@@ -690,14 +712,24 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		if op.Style.Fg != nil {
 			text = rgbaOf(op.Style.Fg)
 		}
-		p.fillRounded(bez, radius, colorFromRGBA(p.dim(lk.wash(down, down).over(fill), op.Disabled)))
-	} else {
-		w := lk.wash(hot, down)
-		if !op.Plain && lk.filled {
-			w = w.over(p.secondaryFill(op.Style))
+		pressed := lk.wash(down, down).over(fill)
+		if lk.filled {
+			pressed = lk.pressedOver(fill, 0, down)
 		}
-		if w.A > 0 {
-			p.fillRounded(bez, radius, colorFromRGBA(p.dim(w, op.Disabled)))
+		p.fillRounded(bez, radius, colorFromRGBA(p.dim(pressed, op.Disabled)))
+	} else {
+		switch {
+		case !op.Plain && lk.filled: // lifted, pressed in while down
+			fill := lk.pressedOver(p.secondaryFill(op.Style), hot, down)
+			if op.Disabled {
+				p.fillRounded(bez, radius, colorFromRGBA(p.dim(fill, true)))
+			} else {
+				p.lifted(func() { p.fillRounded(bez, radius, colorFromRGBA(fill)) })
+			}
+		default:
+			if w := lk.wash(hot, down); w.A > 0 {
+				p.fillRounded(bez, radius, colorFromRGBA(p.dim(w, op.Disabled)))
+			}
 		}
 		if !op.Plain && !lk.filled {
 			p.strokeRounded(bez, radius, lk.control, colorFromRGBA(p.dim(lk.border, op.Disabled)))

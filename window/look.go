@@ -42,6 +42,11 @@ type look struct {
 	// read as the panel's edge, not a border.
 	edge rgba
 	dark bool // the theme's appearance
+	// lift is a filled control's surface, lighter than what it sits on
+	// (white in light, where shadowed draws a soft shadow under it); inset
+	// its pressed or on state, darker than what it covers.
+	lift, inset rgba
+	shadowed    bool
 }
 
 // raisedEdge is how much of the text color a raised panel's hairline
@@ -73,7 +78,12 @@ func (t Theme) look() look {
 	if l.dark = t.appearance() == flatte.AppearanceDark; l.dark {
 		l.edge.A = raisedEdgeDark
 	}
-	if l.tint.A == 0 { // a palette from before the token: the hover wash, a little deeper
+	l.lift, l.inset = rgbaOf(p.Lift), rgbaOf(p.Inset)
+	if l.lift.A == 0 { // a palette from before the tokens: the tint, and the pressed wash
+		l.lift, l.inset = rgbaOf(p.Tint), rgbaOf(p.Pressed)
+	}
+	l.shadowed = l.filled && !l.dark && l.lift.A >= 1 // an opaque white control on a light page
+	if l.tint.A == 0 {                                // a palette from before the token: the hover wash, a little deeper
 		l.tint = rgbaOf(p.Hover)
 		l.tint.A *= 1.2
 	}
@@ -181,9 +191,9 @@ func (l look) fieldLook(focused, hot bool, text rgba) (fill, outline rgba, width
 		case focused: // the field comes forward: its own color in the focus stroke
 			return l.field, l.focus, l.control
 		case hot:
-			return l.hover.over(l.tint), rgba{}, 0
+			return l.hover.over(l.lift), rgba{}, 0
 		}
-		return l.tint, rgba{}, 0
+		return l.lift, rgba{}, 0
 	}
 	outline, width = l.border, l.control
 	if hot {
@@ -237,5 +247,34 @@ func secondaryFillOf(l look, p *ds.Palette, st layout.TextStyle) rgba {
 	if st.Color == layout.ColorDanger && st.Fg == nil {
 		return rgbaOf(p.DangerTint)
 	}
-	return l.tint
+	return l.lift
 }
+
+// pressedOver is a control's fill while pressed: pressed in, the Inset
+// wash over it — darker in both appearances, where a hover is lighter in
+// dark — at the press level down (0..1), and the hover wash at hot.
+func (l look) pressedOver(fill rgba, hot, down float64) rgba {
+	if down > 0 {
+		w := l.inset
+		w.A *= min(down, 1)
+		return w.over(fill)
+	}
+	return l.wash(hot, 0).over(fill)
+}
+
+// Lift shadow: a soft shadow under a lifted control on a light page, in
+// points (offset down, blur) and its black's opacity.
+const (
+	liftShadowY     = 0.5
+	liftShadowBlur  = 1.5
+	liftShadowAlpha = 0.16
+)
+
+// fitSlack is how far, in points, a text may run past its rect before it
+// is cut: floating-point sums along the layout leave a label measured to
+// its text's width a few ulps short of it.
+const fitSlack = 0.01
+
+// overflows reports whether text w points wide runs past a rect rectW
+// wide, so a truncating label cuts it.
+func overflows(w, rectW float64) bool { return w > rectW+fitSlack }

@@ -101,9 +101,10 @@ func TestControlHoverAndPress(t *testing.T) {
 	if lum(hot) <= lum(plain) {
 		t.Errorf("hovered %v not lighter than plain %v", hot, plain)
 	}
-	// Dark washes are white: the pressed wash is the stronger one.
-	if lum(down) <= lum(hot) {
-		t.Errorf("pressed %v not stronger than hovered %v", down, hot)
+	// A filled button lifts under the pointer and is pressed in while
+	// down: darker than at rest, in dark as in light.
+	if lum(down) >= lum(plain) {
+		t.Errorf("pressed %v not darker than at rest %v", down, plain)
 	}
 	if other := fill("other", "other"); other != plain {
 		t.Errorf("another control's hover changed this one: %v", other)
@@ -134,7 +135,7 @@ func TestControlRecipe(t *testing.T) {
 		inside, edge := toColor(th.bg), toColor(th.lk.border)
 		restInside := toColor(th.lk.field)
 		if th.lk.filled {
-			inside = toColor(th.lk.tint.over(th.bg))
+			inside = toColor(th.lk.lift.over(th.bg))
 			edge, restInside = inside, inside
 		}
 		if c := at(b.X+b.W/2, b.Y+b.H/2+5); !near(c, inside, 6) {
@@ -293,5 +294,32 @@ func TestDestructiveButtonTakesTheDangerTint(t *testing.T) {
 	want := toColor(rgbaOf(darkTheme.pal.DangerTint))
 	if c := img.At(int((r.X+3)*2), int((r.Y+r.H/2)*2)); !near(c, want, 8) {
 		t.Errorf("destructive button %v, want the danger tint %v", c, want)
+	}
+}
+
+// Lifted controls on a light page cast a soft shadow under them (white on
+// white needs it); in dark they are a lighter wash and cast none.
+func TestLiftedControlsShadowOnLight(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	light := newTheme(Light())
+	if !light.lk.shadowed || darkTheme.lk.shadowed {
+		t.Fatalf("shadowed: light %v dark %v", light.lk.shadowed, darkTheme.lk.shadowed)
+	}
+	m := metrics()
+	root := layout.Col{NodeBase: layout.NodeBase{Pad: 1}, Children: []layout.Node{
+		layout.Row{Children: []layout.Node{layout.Button{NodeBase: layout.NodeBase{ID: "b"}, Label: "Button"}, layout.NewSpacer()}},
+	}}
+	scene := layout.LayoutScene(root, 20*m.Column, 4*m.Line, m)
+	img := renderImage(scene, light, m, 20*m.Column, 4*m.Line, 2, nil, presentation{})
+	b := scene.Rects["b"]
+	bez := controlBezel(b)
+	below := img.At(int((b.X+b.W/2)*2), int((bez.Origin.Y+bez.Size.Height)*2)+1)
+	if near(below, toColor(light.bg), 2) {
+		t.Errorf("no shadow under a lifted button: %v", below)
+	}
+	if c := img.At(int((b.X+b.W/2)*2), int((b.Y+b.H/2+5)*2)); !near(c, toColor(light.lk.lift), 3) {
+		t.Errorf("button face %v, want the lift %v", c, light.lk.lift)
 	}
 }

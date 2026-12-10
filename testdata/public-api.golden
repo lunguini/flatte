@@ -1266,6 +1266,8 @@ flatui/layout package layout
   const FillGlass Fill = 24
   const FillInactive Fill = 27
   const FillInfoTint Fill = 12
+  const FillInset Fill = 31
+  const FillLift Fill = 30
   const FillMatch Fill = 17
   const FillNone Fill = 0
   const FillPressed Fill = 11
@@ -2044,7 +2046,9 @@ theme package theme
   field Palette.ANSI [16] color.NRGBA [order=33]
   field Palette.Inactive color.NRGBA [order=34]
   field Palette.Tint color.NRGBA [order=35]
-  struct Palette fields=36 comparable=true
+  field Palette.Lift color.NRGBA [order=36]
+  field Palette.Inset color.NRGBA [order=37]
+  struct Palette fields=38 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]
