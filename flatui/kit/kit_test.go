@@ -41,10 +41,23 @@ func TestComponentHeightsInPoints(t *testing.T) {
 	}
 	compact := theme.Default().With(theme.Seeds{Density: theme.Compact})
 	m := points
-	m.Sizes = layout.Sizes{Row: compact.Size.Row, Control: compact.Size.Control, Bar: compact.Size.Bar, Header: compact.Size.Header}
+	m.Sizes = compact.Size
 	s = layout.LayoutScene(sample(), 600, 800, m)
 	if h := s.Rects["r0"].H; h != compact.Size.Row {
 		t.Errorf("compact row %v", h)
+	}
+	// An icon is the density's icon size wide: 16pt regular, 14 compact.
+	icon := layout.Row{Children: []layout.Node{layout.Row{NodeBase: layout.NodeBase{ID: "i", NoPadding: true}, Children: []layout.Node{Icon(layout.IconFile, layout.ColorPrimary)}}}}
+	for _, c := range []struct {
+		m    layout.Metrics
+		want float64
+	}{{points, 16}, {m, compact.Size.Icon}} {
+		if w := layout.LayoutScene(icon, 200, 100, c.m).Rects["i"].W; w != c.want {
+			t.Errorf("icon %v wide, want %v", w, c.want)
+		}
+	}
+	if w := layout.Compose(icon, 20, 2).Rects["i"].W; w != 2 {
+		t.Errorf("terminal icon %d columns, want 2", w)
 	}
 	// Indent shifts a row's content by steps.
 	if d := s.Rects["r2"]; d.W == 0 {

@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 	"slices"
+
+	"github.com/lunguini/flatte/theme"
 )
 
 // Metrics sizes the layout vocabulary for a backend that lays out in points,
@@ -38,7 +40,7 @@ type Metrics struct {
 	Insets Insets
 	// Sizes are the design system's lengths SizeToken reads, in points (a
 	// zero field: its regular size — row 24, control 28, bar 36, header 44).
-	Sizes Sizes
+	Sizes theme.Sizes
 	// Faces are the cells of the faces other than FaceCode, whose cell is
 	// Column by Line; a face missing here is set in that cell (Cell).
 	Faces map[Face]CellSize
@@ -55,25 +57,12 @@ type Metrics struct {
 	Access bool
 }
 
-// Sizes are a points backend's design-system lengths (theme.Sizes).
-type Sizes struct{ Row, Control, Bar, Header float64 }
-
-func (s Sizes) of(t Token) float64 {
-	v := 0.0
-	switch t {
-	case TokenRow:
-		v = s.Row
-	case TokenControl:
-		v = s.Control
-	case TokenBar:
-		v = s.Bar
-	case TokenHeader:
-		v = s.Header
+// tokenPoints is t's length in s, or its regular length where s has none.
+func tokenPoints(s theme.Sizes, t Token) float64 {
+	if v := t.of(s); v > 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
+		return v
 	}
-	if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
-		return t.regularPoints()
-	}
-	return v
+	return t.regularPoints()
 }
 
 // Insets are a points backend's default component insets: Vertical and
@@ -604,7 +593,7 @@ func (p pointMetric) at(v float64, horizontal bool) float64 {
 func (p pointMetric) anchorPull() (x, y float64) {
 	return p.Border / 2, max(p.Border/2-anchorGap, 0)
 }
-func (p pointMetric) token(t Token, _ bool) float64 { return p.Sizes.of(t) }
+func (p pointMetric) token(t Token, _ bool) float64 { return tokenPoints(p.Sizes, t) }
 func (pointMetric) add(a, b float64) float64        { return a + b }
 func (pointMetric) sub(a, b float64) float64        { return a - b }
 func (pointMetric) times(a float64, k int) float64  { return a * float64(k) }

@@ -46,9 +46,9 @@ var (
 	compactSpace     = [6]float64{4, 6, 10, 12, 20, 28}
 	comfortableSpace = [6]float64{4, 10, 14, 20, 28, 36}
 
-	regularSizes     = Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16, Popover: 560}
-	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, Popover: 520}
-	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16, Popover: 600}
+	regularSizes     = Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16}
+	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14}
+	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}

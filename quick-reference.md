@@ -630,7 +630,7 @@ built by hand follows it too.
 `theme.Default()` is Flatte's design system as data: a light and a dark
 `theme.Palette` (surfaces, text levels, accent, focus, selection, status,
 diff, syntax and ANSI colors) and the shared scales — `Type`, `Space`
-(4…32pt), `Size` (row 24, control 28, bar 36, header 44), `Radius`
+(4…32pt), `Size` (row 24, control 28, bar 36, header 44, icon 16), `Radius`
 (6, 8, 12), `Stroke`, and `Controls` (filled, the default, or outlined). Seeds change the identity in one step and keep every pair
 readable:
 
@@ -854,7 +854,9 @@ return flatte.Frame{Root: root, Theme: &s.theme} // s.theme = theme.Default().Wi
 
 Lengths that should follow density are tokens: `layout.RowSize()`,
 `ControlSize()`, `BarSize()` and `HeaderSize()` read the theme's sizes in
-points in a window (`layout.Metrics.Sizes`) and one line in a terminal.
+points in a window (`layout.Metrics.Sizes`, a `theme.Sizes`) and one line
+in a terminal; `IconSize()` is an icon's width (16pt regular, 14 compact;
+two columns in a terminal), which `kit.Icon` and a `ListRow`'s glyph take.
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 

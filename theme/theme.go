@@ -201,8 +201,7 @@ type Sizes struct {
 	Control float64 // buttons, fields, segmented controls
 	Bar     float64 // pane headers, tab strips, toolbars
 	Header  float64 // the window header strip
-	Icon    float64 // icons in rows, tabs and buttons
-	Popover float64 // the widest a centered popover gets
+	Icon    float64 // icons in rows, tabs and buttons (layout.IconSize)
 }
 
 // Radii are corner radii in points.

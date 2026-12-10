@@ -1,6 +1,10 @@
 package layout
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/lunguini/flatte/theme"
+)
 
 func tokenTree() Node {
 	return Col{Align: AlignStart, Children: []Node{
@@ -8,6 +12,7 @@ func tokenTree() Node {
 		Text{NodeBase: NodeBase{ID: "control", H: ControlSize()}, String: "b"},
 		Text{NodeBase: NodeBase{ID: "bar", H: BarSize()}, String: "c"},
 		Text{NodeBase: NodeBase{ID: "header", H: HeaderSize()}, String: "d"},
+		Text{NodeBase: NodeBase{ID: "icon", W: IconSize()}, String: "i"},
 		Text{NodeBase: NodeBase{ID: "bad", H: Size{Kind: SizeToken, Value: 99}}, String: "e"},
 	}}
 }
@@ -23,6 +28,9 @@ func TestTokenSizesInCells(t *testing.T) {
 	}
 	if w := c.Rects["row"].W; w != 3 { // 24pt in 8pt columns
 		t.Errorf("row width %d", w)
+	}
+	if w := c.Rects["icon"].W; w != 2 { // 16pt
+		t.Errorf("icon width %d", w)
 	}
 	// A malformed token is solved as an unknown size kind is.
 	unknown := Compose(Col{Align: AlignStart, Children: []Node{Text{NodeBase: NodeBase{ID: "bad", H: Size{Kind: 77}}, String: "e"}}}, 40, 20)
@@ -43,7 +51,7 @@ func TestTokenSizesInPoints(t *testing.T) {
 			t.Errorf("default %s height %v, want %v", id, h, want)
 		}
 	}
-	m.Sizes = Sizes{Row: 22, Control: 24, Bar: 30}
+	m.Sizes = theme.Sizes{Row: 22, Control: 24, Bar: 30, Icon: 14}
 	s = LayoutScene(tokenTree(), 400, 400, m)
 	for id, want := range map[string]float64{"row": 22, "control": 24, "bar": 30, "header": 44} {
 		if h := s.Rects[id].H; h != want {
@@ -52,5 +60,8 @@ func TestTokenSizesInPoints(t *testing.T) {
 	}
 	if w := s.Rects["row"].W; w != 22 {
 		t.Errorf("row width %v", w)
+	}
+	if w := s.Rects["icon"].W; w != 14 {
+		t.Errorf("icon width %v", w)
 	}
 }

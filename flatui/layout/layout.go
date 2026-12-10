@@ -26,6 +26,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/lunguini/flatte/theme"
 )
 
 // --- Geometry types ---
@@ -127,31 +129,41 @@ const (
 	TokenControl                  // buttons, fields, segmented controls (28)
 	TokenBar                      // pane headers, tab strips, toolbars (36)
 	TokenHeader                   // the window header strip (44)
+	TokenIcon                     // an icon's width in rows, tabs and buttons (16)
 	tokenEnd
 )
 
 // RowSize, ControlSize, BarSize and HeaderSize are the design system's
-// heights as Sizes (SizeToken).
+// heights as Sizes (SizeToken); IconSize is an icon's width.
 func RowSize() Size     { return Size{Kind: SizeToken, Value: int(TokenRow)} }
 func ControlSize() Size { return Size{Kind: SizeToken, Value: int(TokenControl)} }
 func BarSize() Size     { return Size{Kind: SizeToken, Value: int(TokenBar)} }
 func HeaderSize() Size  { return Size{Kind: SizeToken, Value: int(TokenHeader)} }
+func IconSize() Size    { return Size{Kind: SizeToken, Value: int(TokenIcon)} }
 
-// regularPoints is t's regular-density length, the fallback for a backend
-// without Sizes and a terminal's width reading.
-func (t Token) regularPoints() float64 {
+// of is t's length in s (0: none).
+func (t Token) of(s theme.Sizes) float64 {
 	switch t {
 	case TokenRow:
-		return 24
+		return s.Row
 	case TokenControl:
-		return 28
+		return s.Control
 	case TokenBar:
-		return 36
+		return s.Bar
 	case TokenHeader:
-		return 44
+		return s.Header
+	case TokenIcon:
+		return s.Icon
 	}
 	return 0
 }
+
+// regularSizes are the design system's regular-density lengths.
+var regularSizes = theme.Default().Size
+
+// regularPoints is t's regular-density length, the fallback for a backend
+// without Sizes and a terminal's width reading.
+func (t Token) regularPoints() float64 { return t.of(regularSizes) }
 
 // PointsPerColumn and PointsPerLine are the nominal terminal cell a
 // terminal reads Points sizes at: the 13pt macOS monospace cell, rounded.

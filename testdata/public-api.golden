@@ -1405,6 +1405,7 @@ flatui/layout package layout
   const TokenBar Token = 3
   const TokenControl Token = 2
   const TokenHeader Token = 4
+  const TokenIcon Token = 5
   const TokenRow Token = 1
   func Auto() Size
   func BarSize() Size
@@ -1416,6 +1417,7 @@ flatui/layout package layout
   func Fixed(n int) Size
   func Grow(w float64) Size
   func HeaderSize() Size
+  func IconSize() Size
   func LayoutScene(root Node, width float64, height float64, m Metrics) Scene
   func NewLineScale(lines[]float64, from int) *LineScale
   func NewSpacer() *Spacer
@@ -1831,7 +1833,7 @@ flatui/layout package layout
   field Metrics.DefaultPadding bool [order=6]
   field Metrics.ControlHeight float64 [order=7]
   field Metrics.Insets Insets [order=8]
-  field Metrics.Sizes Sizes [order=9]
+  field Metrics.Sizes theme.Sizes [order=9]
   field Metrics.Faces map[Face] CellSize [order=10]
   field Metrics.RunRects func(runs[]Run, width float64, wrap bool, align Align) map[string][]PointRect [order=11]
   field Metrics.MeasureProse ProseMeasure [order=12]
@@ -1943,12 +1945,6 @@ flatui/layout package layout
   field Size.<unexported> bool [order=5]
   struct Size fields=6 comparable=true
   type SizeKind int
-  type Sizes struct
-  field Sizes.Row float64 [order=0]
-  field Sizes.Control float64 [order=1]
-  field Sizes.Bar float64 [order=2]
-  field Sizes.Header float64 [order=3]
-  struct Sizes fields=4 comparable=true
   type Slider struct
   field Slider.NodeBase NodeBase [order=0]
   field Slider.Value float64 [order=1]
@@ -2158,8 +2154,7 @@ theme package theme
   field Sizes.Bar float64 [order=2]
   field Sizes.Header float64 [order=3]
   field Sizes.Icon float64 [order=4]
-  field Sizes.Popover float64 [order=5]
-  struct Sizes fields=6 comparable=true
+  struct Sizes fields=5 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

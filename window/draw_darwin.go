@@ -42,7 +42,7 @@ type theme struct {
 	// points (Theme.spacing).
 	step       float64
 	insets     layout.Insets
-	sizes      layout.Sizes
+	sizes      ds.Sizes
 	appearance flatte.Appearance
 	// ansi is the palette cell grids draw ANSI colors 0–15 in.
 	ansi [16]color.Color

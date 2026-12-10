@@ -4,11 +4,12 @@ import (
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
-// Icon is a component's icon: the shape in a GUI, 16pt wide (as a row's
-// and a tab's), and its glyph in a terminal. An app's own rows, fields
+// Icon is a component's icon: the shape in a GUI, the density's icon
+// size wide (layout.IconSize: 16pt regular, as a row's and a tab's), and
+// its glyph in a terminal. An app's own rows, fields
 // and headers use it, so their icons sit as the kit's do.
 func Icon(name layout.IconName, c layout.TextColor) layout.Node {
-	return layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(16)}, Name: name, Text: glyph(name), Style: layout.TextStyle{Color: c}}
+	return layout.Icon{NodeBase: layout.NodeBase{W: layout.IconSize()}, Name: name, Text: glyph(name), Style: layout.TextStyle{Color: c}}
 }
 
 // fileGlyphs are the file-type icons' terminal spellings, IconMarkdown

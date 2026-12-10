@@ -150,7 +150,7 @@ func (r ListRow) Layout() layout.Node {
 	case r.Icon != layout.IconNone:
 		kids = append(kids, Icon(r.Icon, iconColor(r)))
 	case r.Glyph != "":
-		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(16)}, Name: layout.IconNone, Text: r.Glyph, Style: layout.TextStyle{Color: iconColor(r)}})
+		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.IconSize()}, Name: layout.IconNone, Text: r.Glyph, Style: layout.TextStyle{Color: iconColor(r)}})
 	}
 	kids = append(kids, r.Leading...)
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
