@@ -643,8 +643,16 @@ flatte.Run(ctx, app, flatte.WithTheme(t))
 
 Built-in color schemes ship beside the default: `theme.Builtin()` lists
 them in a chooser's order (`Named{Name, Summary, Theme}`, Flatte's own
-first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`) and
+first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`, `neon`) and
 `theme.ByName("gruvbox")` finds one (case-blind; `""` is Flatte's own).
+A palette may also carry two window effects, zero (off) in every theme
+but `neon`: `Palette.Glow`, a translucent color a window lights the focus
+ring, a focused field and a bar caret with (a soft shadow around the edge,
+never over text), and `Palette.AccentEnd`, where a primary button and an
+accent `Box.Edge` fade to from `Accent` along their length (CoreGraphics
+and canvas gradients; a terminal draws the solid accent). `Check` reads
+`OnAccent` on `AccentEnd`; seeding an accent with `With` turns the glow
+into it and the fills solid.
 A long list of choices reads best as a searchable dropdown:
 `flatui.Select.SetSearchable(true)` puts a query field atop its popup
 (`Edit(key)` types into it; the highlight, `Confirm` and clicks work on

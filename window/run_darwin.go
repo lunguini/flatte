@@ -662,7 +662,7 @@ func (r *snapshotRenderer) snapshot() (image.Image, error) {
 
 // renderImage draws scene offscreen into an RGBA image of width×height
 // points at scale pixels per point, with pres drawn over it.
-func renderImage(scene layout.Scene, th theme, m layout.Metrics, width, height, scale float64, cursor *flatte.Cursor, pres presentation) *image.RGBA { //nolint:unparam // the tests' renderer; a cursor when one draws it
+func renderImage(scene layout.Scene, th theme, m layout.Metrics, width, height, scale float64, cursor *flatte.Cursor, pres presentation) *image.RGBA {
 	return renderScene(scene, th, m, width, height, scale, cursor, pres, false, nil)
 }
 

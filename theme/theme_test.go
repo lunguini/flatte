@@ -224,8 +224,77 @@ func TestShowcaseAccentsAllPass(t *testing.T) {
 // punctuation 4.5:1) on the content and the caret's line, disabled 3:1.
 func TestDefaultReadsAtHighContrast(t *testing.T) {
 	d := Default()
-	for name, p := range map[string]*Palette{"light": &d.Light, "dark": &d.Dark} {
+	readsAtHighContrast(t, d)
+	teal := d.With(Seeds{Accent: &Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}})
+	if r := worst(teal.Light.Syntax.Func, teal.Light.Content, teal.Light.CurrentLine); r < codeContrast {
+		t.Errorf("a seeded accent's function color: %.2f:1", r)
+	}
+}
+
+// Neon reads as the default does, for hours: the same floors in both
+// appearances; its terminal colors read on its content surface; it glows
+// at the focus and fades its accent, with the label readable all along.
+func TestNeonReadsAtHighContrast(t *testing.T) {
+	n, ok := ByName("neon")
+	if !ok {
+		t.Fatal("no neon theme")
+	}
+	readsAtHighContrast(t, n)
+	if problems := n.Check(); len(problems) != 0 {
+		t.Errorf("neon: %v", problems)
+	}
+	for name, p := range map[string]Palette{"light": n.Light, "dark": n.Dark} {
+		for i, c := range p.ANSI[1:] {
+			if i+1 == 8 && name == "dark" { // bright black: a dim grey, but still read
+				if r := Contrast(c, p.Content); r < 3 {
+					t.Errorf("%s ANSI %d: %.2f:1, want 3", name, i+1, r)
+				}
+				continue
+			}
+			if r := Contrast(c, p.Content); r < 4.5 {
+				t.Errorf("%s ANSI %d: %.2f:1, want 4.5", name, i+1, r)
+			}
+		}
+		if p.Glow.A == 0 || p.Glow.A == 0xff || p.AccentEnd.A != 0xff {
+			t.Errorf("%s: glow %v, accent end %v", name, p.Glow, p.AccentEnd)
+		}
+		if r := Contrast(p.OnAccent, p.AccentEnd); r < 4.5 {
+			t.Errorf("%s: OnAccent on AccentEnd %.2f:1", name, r)
+		}
+	}
+	// An accent of the app's own: the glow in it, the fills solid.
+	teal := Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}
+	if s := n.With(Seeds{Accent: &teal}).Dark; s.AccentEnd.A != 0 || s.Glow.A != n.Dark.Glow.A || s.Glow.G != teal.Dark.G {
+		t.Errorf("a seeded accent over neon: glow %v, end %v", s.Glow, s.AccentEnd)
+	}
+	// The default has neither: effects are a theme's choice.
+	if d := Default(); d.Dark.Glow.A != 0 || d.Dark.AccentEnd.A != 0 {
+		t.Error("the default theme glows")
+	}
+}
+
+// Check reads OnAccent on a gradient's end.
+func TestCheckReadsOnAccentEnd(t *testing.T) {
+	d := Default()
+	d.Dark.AccentEnd = d.Dark.OnAccent
+	found := false
+	for _, p := range d.Check() {
+		found = found || p.Fg == "OnAccent" && p.Bg == "AccentEnd"
+	}
+	if !found {
+		t.Error("an unreadable accent end passes")
+	}
+}
+
+// readsAtHighContrast checks th at the default's reading floors: body text
+// 14:1, secondary 8.5:1, muted 6:1, disabled 3:1, every code color 7:1
+// (comments 6:1, doc comments 5.5:1, punctuation 4.5:1) on the content
+// and the caret's line.
+func readsAtHighContrast(t *testing.T, th Theme) {
+	t.Helper()
+	for name, p := range map[string]*Palette{"light": &th.Light, "dark": &th.Dark} {
 		need := func(what string, fg color.NRGBA, min float64, bgs ...color.NRGBA) {
+			t.Helper()
 			if r := worst(fg, bgs...); r < min {
 				t.Errorf("%s %s: %.2f:1, want %.1f", name, what, r, min)
 			}
@@ -245,9 +314,5 @@ func TestDefaultReadsAtHighContrast(t *testing.T) {
 		need("Comment", y.Comment, 6, code...)
 		need("DocComment", y.DocComment, 5.5, code...)
 		need("Punctuation", y.Punctuation, 4.5, code...)
-	}
-	teal := d.With(Seeds{Accent: &Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}})
-	if r := worst(teal.Light.Syntax.Func, teal.Light.Content, teal.Light.CurrentLine); r < codeContrast {
-		t.Errorf("a seeded accent's function color: %.2f:1", r)
 	}
 }

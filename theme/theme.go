@@ -125,6 +125,16 @@ type Palette struct {
 	// reads darker than what it covers in both appearances
 	// (layout.FillInset).
 	Inset color.NRGBA
+	// Glow is a soft light a window draws around the keyboard focus (a
+	// focus ring, a focused field) and the caret: a translucent color;
+	// zero draws none. It lights the edge, never the text, and a
+	// terminal has no room for it.
+	Glow color.NRGBA
+	// AccentEnd is where the accent's fills fade to, left to right: a
+	// primary button, an accent edge (the current tab's), an accent box.
+	// Zero keeps them the solid Accent; a terminal always does. OnAccent
+	// reads on it too (Check).
+	AccentEnd color.NRGBA
 }
 
 // DiffColors are a diff's line and word backgrounds.

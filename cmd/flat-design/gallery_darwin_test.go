@@ -7,8 +7,26 @@ import (
 	"testing"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/theme"
 	"github.com/lunguini/flatte/window"
 )
+
+// states puts focus on a field and opens the dropdown and the popover.
+func states(s *State) {
+	s.focus = idQuery
+	s.popover = true
+	s.dropdown.Open()
+}
+
+// neon picks the Neon theme on the theme dial.
+func neon(s *State) {
+	for i, n := range theme.Builtin() {
+		if n.Name == "neon" {
+			s.builtin = i
+		}
+	}
+	s.restyle()
+}
 
 // TestGallerySnapshots writes the Components page in a window, dark and
 // light, at rest and with its overlays and focus showing, to compare the
@@ -23,11 +41,8 @@ func TestGallerySnapshots(t *testing.T) {
 		set  func(s *State)
 	}{
 		{"gallery", func(*State) {}},
-		{"gallery-states", func(s *State) { // focus on a field, the dropdown and the popover open
-			s.focus = idQuery
-			s.popover = true
-			s.dropdown.Open()
-		}},
+		{"gallery-states", states},
+		{"gallery-neon", func(s *State) { neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
 	} {
 		for _, look := range []struct {
 			name string

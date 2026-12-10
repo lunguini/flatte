@@ -1,5 +1,7 @@
 package theme
 
+import "image/color"
+
 // Named is a theme to choose by name.
 type Named struct {
 	Name    string // as settings spell it (lower case)
@@ -64,6 +66,7 @@ var builtin = []Named{
 		Keyword: Hex("#cf8e6d"), Type: Hex("#bcbec4"), Function: Hex("#56a8f5"), String: Hex("#6aab73"), Number: Hex("#2aacb8"), Constant: Hex("#c77dbb"),
 		Comment: Hex("#7a7e85"), Operator: Hex("#bcbec4"), Tag: Hex("#d5b778"), Attribute: Hex("#bababa"),
 	}}.Theme()},
+	{"neon", "Cyberpunk night: hot pink and cyan on deep purple, a soft glow at the focus", neon()},
 }
 
 // Builtin are the themes Flatte ships, Flatte's own first.
@@ -83,4 +86,38 @@ func ByName(name string) (Theme, bool) {
 		}
 	}
 	return Theme{}, false
+}
+
+// neon is Flatte's cyberpunk scheme: a deep purple-black ground, hot pink
+// and cyan accents, code in the same neon hues at the default theme's
+// reading contrast, a glow at the focus and the caret, the accent fading
+// pink to orchid, and terminal colors tuned to the ground. Neon Day is its
+// light twin: the same hues inked deep on a pale lavender.
+func neon() Theme {
+	t := Scheme{Light: SchemeColors{ //nolint:dupl // a color table, not repeated logic
+		Canvas: Hex("#ebe3f7"), Chrome: Hex("#f1eafb"), Content: Hex("#fbf8ff"), Field: Hex("#efe7fa"), Raised: Hex("#ffffff"),
+		Text: Hex("#1a0f2e"), TextSecondary: Hex("#3f3160"), TextMuted: Hex("#5a4b7c"), Accent: Hex("#951064"),
+		Info: Hex("#00707e"), Success: Hex("#0a7a4c"), Warning: Hex("#8a5a00"), Danger: Hex("#c0153f"),
+		Keyword: Hex("#941063"), Type: Hex("#005864"), Function: Hex("#642cb4"), String: Hex("#6b4a00"), Number: Hex("#8d2e00"), Constant: Hex("#8d2e00"),
+		Comment: Hex("#564874"), Operator: Hex("#3f3160"), Tag: Hex("#9d1133"), Attribute: Hex("#0a5a44"),
+	}, Dark: SchemeColors{
+		Canvas: Hex("#0a0612"), Chrome: Hex("#110a1d"), Content: Hex("#160e26"), Field: Hex("#211736"), Raised: Hex("#1d1430"),
+		Text: Hex("#f3ecff"), TextSecondary: Hex("#d2c5ec"), TextMuted: Hex("#ae9fcf"), Accent: Hex("#ff72d6"),
+		Info: Hex("#3ee6ff"), Success: Hex("#5af5a8"), Warning: Hex("#ffd65c"), Danger: Hex("#ff5c7a"),
+		Keyword: Hex("#ff8ade"), Type: Hex("#4deeea"), Function: Hex("#c6a4ff"), String: Hex("#ffe36e"), Number: Hex("#ffa066"), Constant: Hex("#ffa066"),
+		Comment: Hex("#ab9bd0"), Operator: Hex("#d2c5ec"), Tag: Hex("#ff7a9b"), Attribute: Hex("#7cf0c8"),
+	}}.Theme()
+	t.Light.Glow, t.Light.AccentEnd = Hex("#95106438"), Hex("#8a2fd0")
+	t.Dark.Glow, t.Dark.AccentEnd = Hex("#ff72d666"), Hex("#c86bff")
+	// Disabled is faint but still read (3:1), as the default's.
+	t.Light.TextDisabled, t.Dark.TextDisabled = Mix(t.Light.Text, t.Light.Content, 0.5), Mix(t.Dark.Text, t.Dark.Content, 0.55)
+	t.Dark.ANSI = [16]color.NRGBA{
+		Hex("#3b2d55"), Hex("#ff5c7a"), Hex("#5af5a8"), Hex("#ffd65c"), Hex("#7b93ff"), Hex("#ff6ad5"), Hex("#4deeea"), Hex("#d9cdf0"),
+		Hex("#8f7fb4"), Hex("#ff8aa2"), Hex("#93ffc6"), Hex("#fff09a"), Hex("#a5b5ff"), Hex("#ff9be5"), Hex("#8ff7f4"), Hex("#ffffff"),
+	}
+	t.Light.ANSI = [16]color.NRGBA{
+		Hex("#1a0f2e"), Hex("#c0153f"), Hex("#0a7a4c"), Hex("#8a5a00"), Hex("#2f4fd0"), Hex("#a8106f"), Hex("#006b78"), Hex("#5a4b7c"),
+		Hex("#4a3d68"), Hex("#d01e4c"), Hex("#077a50"), Hex("#9a6500"), Hex("#3d5ee0"), Hex("#b8197c"), Hex("#007a88"), Hex("#2a1f40"),
+	}
+	return t
 }

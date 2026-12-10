@@ -101,7 +101,7 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 			if p.caretOn {
 				p.withClip(op.Clip, func() {
 					p.fill(p.theme.Accent)
-					p.ctx.Call("fillRect", op.Cell.X, op.Cell.Y, 1.5, op.Cell.H)
+					p.glowing(func() { p.ctx.Call("fillRect", op.Cell.X, op.Cell.Y, 1.5, op.Cell.H) })
 				})
 			}
 		}
@@ -343,10 +343,10 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 		}
 	}
 	if r, ok := edgeRect(op.Rect, op.Box.Edge, p.theme.look().focusWidth); ok {
-		accent := colorFromRGBA(p.theme.look().accent)
+		accent, role := colorFromRGBA(p.theme.look().accent), false
 		if op.Box.EdgeFill != layout.FillNone { // a role instead of the accent
 			if c := p.theme.fillColor(op.Box.EdgeFill); c != nil {
-				accent = c
+				accent, role = c, true
 			}
 		}
 		if op.Box.Round { // inside the box's rounded corners
@@ -356,6 +356,8 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 			p.ctx.Call("clip")
 			p.fillBox(op.Box, op.Rect, accent)
 			p.ctx.Call("restore")
+		} else if !role { // the accent's band fades as accent fills do
+			p.accentFill(r, 0, p.theme.look().accent)
 		} else {
 			p.fillRect(r, accent)
 		}
@@ -493,10 +495,17 @@ func (p *canvasPainter) input(op layout.InputOp) {
 			halo := lk.focus
 			halo.A *= haloAlpha
 			o := haloWidth / 2
-			p.strokeRounded(layout.PointRect{X: field.X - o, Y: field.Y - o, W: field.W + 2*o, H: field.H + 2*o}, rad+o, haloWidth, colorFromRGBA(halo))
+			p.glowing(func() {
+				p.strokeRounded(layout.PointRect{X: field.X - o, Y: field.Y - o, W: field.W + 2*o, H: field.H + 2*o}, rad+o, haloWidth, colorFromRGBA(halo))
+			})
 		}
 		if width > 0 {
-			p.strokeRounded(field, rad, width, colorFromRGBA(border))
+			stroke := func() { p.strokeRounded(field, rad, width, colorFromRGBA(border)) }
+			if op.Focused && !lk.filled { // an outlined field's focus ring glows (a filled one's halo does)
+				p.glowing(stroke)
+			} else {
+				stroke()
+			}
 		}
 	}
 	p.withClip(intersect(op.Rect, op.Clip), func() { p.inputText(op) })
@@ -517,7 +526,7 @@ func (p *canvasPainter) inputText(op layout.InputOp) {
 		p.ctx.Call("fillText", op.Placeholder, fl.x0, y)
 		if op.Focused && p.caretOn {
 			p.fill(p.theme.Accent)
-			p.ctx.Call("fillRect", fl.x0, y-font.ascent, 1.5, font.ascent+font.descent)
+			p.glowing(func() { p.ctx.Call("fillRect", fl.x0, y-font.ascent, 1.5, font.ascent+font.descent) })
 		}
 		return
 	}
@@ -552,7 +561,7 @@ func (p *canvasPainter) inputText(op layout.InputOp) {
 		if op.Focused && p.caretOn && i == caretRow(fl.rows, fl.at) {
 			cx := left + fl.x(i, fl.at)
 			p.fill(p.theme.Accent)
-			p.ctx.Call("fillRect", cx, base-fl.font.ascent, 1.5, fl.font.ascent+fl.font.descent)
+			p.glowing(func() { p.ctx.Call("fillRect", cx, base-fl.font.ascent, 1.5, fl.font.ascent+fl.font.descent) })
 		}
 	}
 	if op.Clearable {
@@ -716,7 +725,11 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		if lk.filled {
 			pressed = lk.pressedOver(fill, 0, down)
 		}
-		p.fillRounded(bez, radius, colorFromRGBA(p.dim(pressed, op.Disabled)))
+		if op.Style.Bg == nil { // the theme's accent: it may fade
+			p.accentFill(bez, radius, p.dim(pressed, op.Disabled))
+		} else {
+			p.fillRounded(bez, radius, colorFromRGBA(p.dim(pressed, op.Disabled)))
+		}
 	} else {
 		switch {
 		case !op.Plain && lk.filled: // lifted, pressed in while down
@@ -777,7 +790,9 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 func (p *canvasPainter) ring(r layout.PointRect, radius float64) {
 	lk := p.theme.look()
 	o := 1 + lk.focusWidth/2
-	p.strokeRounded(layout.PointRect{X: r.X - o, Y: r.Y - o, W: r.W + 2*o, H: r.H + 2*o}, radius+o, lk.focusWidth, colorFromRGBA(lk.focus))
+	p.glowing(func() {
+		p.strokeRounded(layout.PointRect{X: r.X - o, Y: r.Y - o, W: r.W + 2*o, H: r.H + 2*o}, radius+o, lk.focusWidth, colorFromRGBA(lk.focus))
+	})
 }
 
 func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
@@ -1199,7 +1214,7 @@ func (p *canvasPainter) cellsCaret(op layout.CellsOp) {
 	cell := p.metrics.Cell(op.Face)
 	at, _ := op.Cell(c.X, c.Y, cell)
 	p.fill(p.theme.Accent)
-	p.ctx.Call("fillRect", at.X, at.Y, 1.5, at.H)
+	p.glowing(func() { p.ctx.Call("fillRect", at.X, at.Y, 1.5, at.H) })
 }
 
 // secondaryFill is a filled secondary button's fill (see theme.secondaryFill).

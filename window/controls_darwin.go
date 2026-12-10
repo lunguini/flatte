@@ -76,7 +76,9 @@ func (p *painter) ring(r CGRect, rad float64) {
 	w := p.th.lk.focusWidth
 	cgContextSetLineWidth(p.ctx, w)
 	o := w / 2
-	p.roundedPath(cgRect(r.Origin.X-o-1, r.Origin.Y-o-1, r.Size.Width+2*o+2, r.Size.Height+2*o+2), rad+o+1, func() { cgContextStrokePath(p.ctx) })
+	p.glowing(func() {
+		p.roundedPath(cgRect(r.Origin.X-o-1, r.Origin.Y-o-1, r.Size.Width+2*o+2, r.Size.Height+2*o+2), rad+o+1, func() { cgContextStrokePath(p.ctx) })
+	})
 }
 
 // controlBezel shares the visual inset of regular native buttons and
@@ -120,8 +122,12 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 		} else {
 			fill = lk.wash(down, down).over(fill)
 		}
-		p.fill(p.dim(fill, op.Disabled))
-		path(func() { cgContextFillPath(p.ctx) })
+		if op.Style.Bg == nil { // the theme's accent: it may fade
+			p.accentFill(bez, p.dim(fill, op.Disabled), path)
+		} else {
+			p.fill(p.dim(fill, op.Disabled))
+			path(func() { cgContextFillPath(p.ctx) })
+		}
 	} else {
 		switch {
 		case !op.Plain && lk.filled: // lifted, pressed in while down

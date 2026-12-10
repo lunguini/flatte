@@ -174,7 +174,7 @@ func frameDamage(last *drawnFrame, scene layout.Scene, pres presentation, width,
 		return nil, true
 	}
 	for _, c := range last.carets {
-		if r := intersect(grow(layout.PointRect{X: c.Origin.X, Y: c.Origin.Y, W: c.Size.Width, H: c.Size.Height}, 2), frame); r.W > 0 && r.H > 0 {
+		if r := intersect(grow(layout.PointRect{X: c.Origin.X, Y: c.Origin.Y, W: c.Size.Width, H: c.Size.Height}, caretReach), frame); r.W > 0 && r.H > 0 {
 			rects = addDamage(rects, r)
 		}
 	}

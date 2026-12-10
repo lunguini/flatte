@@ -47,6 +47,10 @@ type look struct {
 	// its pressed or on state, darker than what it covers.
 	lift, inset rgba
 	shadowed    bool
+	// glow lights the focus ring, a focused field and the caret (zero:
+	// none); accentEnd is where accent fills fade to (zero: solid). Both
+	// are the palette's Glow and AccentEnd (effects.go).
+	glow, accentEnd rgba
 }
 
 // raisedEdge is how much of the text color a raised panel's hairline
@@ -87,10 +91,15 @@ func (t Theme) look() look {
 		l.tint = rgbaOf(p.Hover)
 		l.tint.A *= 1.2
 	}
-	if !same(t.Accent, p.Accent) { // the app's own accent
+	l.glow, l.accentEnd = rgbaOf(p.Glow), rgbaOf(p.AccentEnd)
+	if !same(t.Accent, p.Accent) { // the app's own accent: solid, and its own glow
 		a := rgbaOf(t.Accent)
 		l.accent, l.focus, l.onAccent = a, a, onColor(a)
 		l.accentHot = mix(a, l.onAccent, 0.12)
+		l.accentEnd = rgba{}
+		if l.glow.A > 0 {
+			l.glow = rgba{a.R, a.G, a.B, l.glow.A}
+		}
 	}
 	if !same(t.Field, p.Field) {
 		l.field = rgbaOf(t.Field)

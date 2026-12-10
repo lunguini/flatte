@@ -46,6 +46,9 @@ func (t Theme) Check() []Problem {
 		check("TextMuted", p.TextMuted, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content})
 		check("Accent", p.Accent, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, "Raised": p.Raised})
 		check("OnAccent", p.OnAccent, 4.5, map[string]c{"Accent": p.Accent, "AccentHover": p.AccentHover})
+		if p.AccentEnd.A != 0 { // a gradient's label reads all the way along it
+			check("OnAccent", p.OnAccent, 4.5, map[string]c{"AccentEnd": p.AccentEnd})
+		}
 		check("Focus", p.Focus, 3, surfaces)
 		check("ControlBorder", p.ControlBorder, 3, map[string]c{"Field": p.Field, "Content": p.Content, "Chrome": p.Chrome})
 		for _, s := range []struct {

@@ -2095,7 +2095,9 @@ theme package theme
   field Palette.Tint color.NRGBA [order=35]
   field Palette.Lift color.NRGBA [order=36]
   field Palette.Inset color.NRGBA [order=37]
-  struct Palette fields=38 comparable=true
+  field Palette.Glow color.NRGBA [order=38]
+  field Palette.AccentEnd color.NRGBA [order=39]
+  struct Palette fields=40 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]

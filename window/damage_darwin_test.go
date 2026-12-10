@@ -123,7 +123,7 @@ func TestFrameDamage(t *testing.T) {
 		t.Fatalf("blink: %v full %v, want the caret alone", rects, full)
 	}
 	r := rects[0]
-	if !covers(rects, pr(100.3, 50, 1.5, 17)) || r.W > 10 || r.X*2 != float64(int(r.X*2)) || (r.X+r.W)*2 != float64(int((r.X+r.W)*2)) {
-		t.Fatalf("caret damage %v: want its place, padded, on whole pixels", r)
+	if !covers(rects, grow(pr(100.3, 50, 1.5, 17), caretReach)) || r.W > 1.5+2*caretReach+1 || r.X*2 != float64(int(r.X*2)) || (r.X+r.W)*2 != float64(int((r.X+r.W)*2)) {
+		t.Fatalf("caret damage %v: want its place and its glow, on whole pixels", r)
 	}
 }

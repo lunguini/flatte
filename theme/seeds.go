@@ -85,6 +85,12 @@ const codeContrast = 7.0
 // contrast, selection a tint of it over the content surface.
 func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 	p.Accent, p.Focus, p.Info = a, a, a
+	// A theme's glow takes the new accent; its fade was drawn for the old
+	// one, so the accent's fills turn solid.
+	if p.Glow.A != 0 {
+		p.Glow = color.NRGBA{a.R, a.G, a.B, p.Glow.A}
+	}
+	p.AccentEnd = color.NRGBA{}
 	// Functions are code: the accent's hue, at code's 7:1 on the content
 	// and the caret's line (a step darker in light, lighter in dark).
 	p.Syntax.Func = a

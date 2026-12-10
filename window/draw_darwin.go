@@ -788,7 +788,7 @@ func (p *painter) edge(op layout.BoxOp) {
 			}
 			p.roundedPath(b, rad, func() { cgContextClip(p.ctx) })
 		}
-		p.cellFill(p.th.edgeColor(op.Box), r.X, r.Y, r.W, r.H)
+		p.edgeBand(op.Box, r)
 	})
 }
 
@@ -1165,7 +1165,12 @@ func (p *painter) input(op layout.InputOp) {
 			if width > 0 {
 				p.stroke(outline)
 				cgContextSetLineWidth(p.ctx, width)
-				p.roundedPath(field, rad, func() { cgContextStrokePath(p.ctx) })
+				stroke := func() { p.roundedPath(field, rad, func() { cgContextStrokePath(p.ctx) }) }
+				if op.Focused && !lk.filled { // an outlined field's focus ring glows (a filled one's halo does)
+					p.glowing(stroke)
+				} else {
+					stroke()
+				}
 			}
 		})
 	}
@@ -1183,7 +1188,9 @@ func (p *painter) halo(r CGRect, rad float64) {
 	p.stroke(c)
 	cgContextSetLineWidth(p.ctx, haloWidth)
 	o := haloWidth / 2
-	p.roundedPath(cgRect(r.Origin.X-o, r.Origin.Y-o, r.Size.Width+2*o, r.Size.Height+2*o), rad+o, func() { cgContextStrokePath(p.ctx) })
+	p.glowing(func() {
+		p.roundedPath(cgRect(r.Origin.X-o, r.Origin.Y-o, r.Size.Width+2*o, r.Size.Height+2*o), rad+o, func() { cgContextStrokePath(p.ctx) })
+	})
 }
 
 func (p *painter) inputClear(op layout.InputOp, r layout.PointRect) {
@@ -1421,17 +1428,21 @@ func (p *painter) caretFill(a float64, cell bool) rgba {
 // paintCaret draws the caret placed while drawing, clipped to its field. It
 // is separate so a window can blink it.
 func (p *painter) paintCaret() {
+	// An opaque caret (a bar, an underline) glows; a block's glow would
+	// tint the character it shows through.
+	fill := func(r CGRect, a float64, cell bool) {
+		p.fill(p.caretFill(a, cell))
+		if a < 1 {
+			cgContextFillRect(p.ctx, r)
+			return
+		}
+		p.glowing(func() { cgContextFillRect(p.ctx, r) })
+	}
 	if p.caretOK {
-		p.clipped(p.caretClip, func() {
-			p.fill(p.caretFill(p.caretAlpha, p.caretCell))
-			cgContextFillRect(p.ctx, p.caret)
-		})
+		p.clipped(p.caretClip, func() { fill(p.caret, p.caretAlpha, p.caretCell) })
 	}
 	for i, r := range p.extra {
-		p.clipped(p.extraClip[i], func() {
-			p.fill(p.caretFill(p.extraAlpha, true))
-			cgContextFillRect(p.ctx, r)
-		})
+		p.clipped(p.extraClip[i], func() { fill(r, p.extraAlpha, true) })
 	}
 }
 
