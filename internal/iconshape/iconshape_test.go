@@ -65,7 +65,7 @@ func TestArcEndsAtItsAngles(t *testing.T) {
 }
 
 func TestSharedShapesAreTheFileTypesThenTheOutline(t *testing.T) {
-	if len(Shared) != len(FileTypes)+6 { // outline, asterisk, light bulb, replace all, hexagon, puzzle
+	if len(Shared) != len(FileTypes)+7 { // outline, asterisk, light bulb, replace all, hexagon, puzzle, folders
 		t.Fatalf("%d shared shapes for %d file types", len(Shared), len(FileTypes))
 	}
 	o := Shared[len(FileTypes)]
@@ -84,7 +84,7 @@ func TestSharedShapesAreTheFileTypesThenTheOutline(t *testing.T) {
 }
 
 func TestPuzzleStaysInItsBoxAndIsOneClosedOutline(t *testing.T) {
-	p := Shared[len(Shared)-1]
+	p := Shared[len(Shared)-2]
 	if len(p.Strokes) != 1 || len(p.Circles) != 0 {
 		t.Fatalf("puzzle: %d strokes, %d circles; want one outline", len(p.Strokes), len(p.Circles))
 	}
@@ -95,6 +95,24 @@ func TestPuzzleStaysInItsBoxAndIsOneClosedOutline(t *testing.T) {
 	for _, pt := range pts {
 		if math.Abs(pt.X) > 0.45 || math.Abs(pt.Y) > 0.45 {
 			t.Fatalf("puzzle point %+v leaves the box", pt)
+		}
+	}
+}
+
+func TestFoldersStayInTheBoxWithTheFrontOneClosed(t *testing.T) {
+	f := Shared[len(Shared)-1]
+	if len(f.Strokes) != 2 {
+		t.Fatalf("folders: %d strokes; want the front folder and the back one's edges", len(f.Strokes))
+	}
+	front := f.Strokes[0].Pts
+	if front[0] != front[len(front)-1] {
+		t.Errorf("front folder is open: %+v .. %+v", front[0], front[len(front)-1])
+	}
+	for _, s := range f.Strokes {
+		for _, pt := range s.Pts {
+			if math.Abs(pt.X) > 0.45 || math.Abs(pt.Y) > 0.45 {
+				t.Fatalf("folders point %+v leaves the box", pt)
+			}
 		}
 	}
 }

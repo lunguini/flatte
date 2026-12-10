@@ -84,6 +84,10 @@ type ListRow struct {
 	// one edge, past the widest title; a row too narrow cuts the detail
 	// before the title. Its node is DetailID(ID).
 	Detail string
+	// DetailKeepEnd keeps that many bytes at the end of a cut-off Detail,
+	// cutting it in the middle instead (a path's last folders:
+	// "~/Projects/…/penne"); see layout.Label's KeepEnd.
+	DetailKeepEnd int
 	// Code sets the title, its Runs and the Detail in the code font
 	// (layout.TextCode): a completion's names, symbols.
 	Code bool
@@ -185,7 +189,7 @@ func (r ListRow) Layout() layout.Node {
 		if r.Code {
 			detail = layout.TextStyle{Role: layout.TextCode, Color: layout.ColorSecondary}
 		}
-		kids = append(kids, label, layout.Label{NodeBase: layout.NodeBase{ID: DetailID(r.ID)}, Text: r.Detail, Style: detail, Truncate: true}, layout.NewSpacer())
+		kids = append(kids, label, layout.Label{NodeBase: layout.NodeBase{ID: DetailID(r.ID)}, Text: r.Detail, Style: detail, Truncate: true, KeepEnd: r.DetailKeepEnd}, layout.NewSpacer())
 	} else if r.natural {
 		label.W = layout.Auto()
 		kids = append(kids, label, layout.NewSpacer())

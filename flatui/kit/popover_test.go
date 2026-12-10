@@ -394,3 +394,19 @@ func TestPopoverInsetChildren(t *testing.T) {
 		t.Errorf("edge-to-edge child at %+v", h)
 	}
 }
+
+// A path's detail cut short keeps its end: the folder it names.
+func TestListRowDetailKeepEndCutsInTheMiddle(t *testing.T) {
+	path := "~/Projects/lunguini/penne"
+	row := ListRow{ID: "w", Title: "penne", Detail: path, DetailKeepEnd: len("/penne")}
+	c := layout.Compose(Popover{ID: "pop", Width: layout.Fixed(22), Rows: []ListRow{row}}.Layout(), 60, 5)
+	frame := stripANSI(c.Frame)
+	if !strings.Contains(frame, "…/penne") {
+		t.Fatalf("the detail's end was not kept:\n%s", frame)
+	}
+	row.DetailKeepEnd = 0
+	c = layout.Compose(Popover{ID: "pop", Width: layout.Fixed(22), Rows: []ListRow{row}}.Layout(), 60, 5)
+	if strings.Contains(stripANSI(c.Frame), "/penne") {
+		t.Fatalf("without DetailKeepEnd the detail kept its end:\n%s", stripANSI(c.Frame))
+	}
+}

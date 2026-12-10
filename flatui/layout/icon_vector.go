@@ -61,7 +61,7 @@ func vectorIconGeometry(name IconName) (iconGeometry, bool) {
 }
 
 func buildIconGeometry(name IconName) (iconGeometry, bool) {
-	if name >= IconMarkdown && name <= IconPuzzle {
+	if name >= IconMarkdown && name <= IconFolders {
 		return sharedIconGeometry(iconshape.Shared[name-IconMarkdown]), true
 	}
 	at := func(a, b float64) iconPoint { return iconPoint{a, b} }

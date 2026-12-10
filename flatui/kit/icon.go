@@ -60,6 +60,8 @@ func glyph(name layout.IconName) string {
 		return "⬡"
 	case layout.IconPuzzle:
 		return "⧉"
+	case layout.IconFolders:
+		return "❐"
 	case layout.IconReplaceAll:
 		return "⇊"
 	case layout.IconLightBulb:

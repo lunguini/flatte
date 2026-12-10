@@ -57,7 +57,7 @@ func TestPublicAPISnapshotIncludesContracts(t *testing.T) {
 		"flatte package flatte",
 		"func Named[S any](name string, apply func(*S)) StateUpdate[S]",
 		"const KeyUp Key = 1",
-		"struct Effects fields=16 comparable=false",
+		"struct Effects fields=18 comparable=false",
 		"field Effects.<unexported> context.Context [order=0]",
 		"interface Option method ConfigureRun(*RunConfig)",
 		"struct RunConfig fields=4 comparable=false",

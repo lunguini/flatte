@@ -93,6 +93,7 @@ flatte package flatte
   func ScopeStream[S any, T any](scope*Scope, fx Effects[S], source func(context.Context, func(T)), fold func(*S, T))
   func SelectFile[S any](fx Effects[S], name string, cmd*exec.Cmd, fold func(*S, FileSelection))
   func Stream[S any, T any](fx Effects[S], name string, source func(context.Context, func(T)), fold func(*S, T))
+  func Sub[S any, T any](fx Effects[S], at func(*S) *T) Effects[T]
   func WithInline() Option
   func WithInput(in io.Reader) Option
   func WithMouse(mode MouseMode) Option
@@ -133,6 +134,7 @@ flatte package flatte
   method Effects[S].ReadClipboard()
   method Effects[S].Send(update StateUpdate[S]) bool
   method Effects[S].SetClipboard(text string)
+  method Effects[S].Stop()
   method Effects[S].Suspend()
   method Mod.Contains(mods Mod) bool
   method MouseEvent.Point()(x float64, y float64)
@@ -234,20 +236,22 @@ flatte package flatte
   field Effects.<unexported> context.Context [order=0]
   field Effects.<unexported> chan<-StateUpdate[S] [order=1]
   field Effects.<unexported> func(context.Context, StateUpdate[S]) bool [order=2]
-  field Effects.<unexported> func() [order=3]
-  field Effects.<unexported> func(action) [order=4]
-  field Effects.<unexported> *latestRegistry [order=5]
-  field Effects.<unexported> func(func()) [order=6]
-  field Effects.<unexported> Clock [order=7]
-  field Effects.<unexported> func(string) [order=8]
-  field Effects.<unexported> func() [order=9]
-  field Effects.<unexported> func(Dialog, func(DialogResult)) [order=10]
-  field Effects.<unexported> func(Notification) [order=11]
-  field Effects.<unexported> func() [order=12]
-  field Effects.<unexported> func(DesktopCommand) [order=13]
-  field Effects.<unexported> Capabilities [order=14]
-  field Effects.<unexported> *catcher [order=15]
-  struct Effects fields=16 comparable=false
+  field Effects.<unexported> func(StateUpdate[S]) bool [order=3]
+  field Effects.<unexported> context.CancelFunc [order=4]
+  field Effects.<unexported> func() [order=5]
+  field Effects.<unexported> func(action) [order=6]
+  field Effects.<unexported> *latestRegistry [order=7]
+  field Effects.<unexported> func(func()) [order=8]
+  field Effects.<unexported> Clock [order=9]
+  field Effects.<unexported> func(string) [order=10]
+  field Effects.<unexported> func() [order=11]
+  field Effects.<unexported> func(Dialog, func(DialogResult)) [order=12]
+  field Effects.<unexported> func(Notification) [order=13]
+  field Effects.<unexported> func() [order=14]
+  field Effects.<unexported> func(DesktopCommand) [order=15]
+  field Effects.<unexported> Capabilities [order=16]
+  field Effects.<unexported> *catcher [order=17]
+  struct Effects fields=18 comparable=false
   type Event interface
   interface Event method isEvent()
   type FileSelection struct
@@ -1132,12 +1136,13 @@ flatui/kit package kit
   field ListRow.KeepEnd int [order=16]
   field ListRow.Runs []layout.Run [order=17]
   field ListRow.Detail string [order=18]
-  field ListRow.Code bool [order=19]
-  field ListRow.Tooltip string [order=20]
-  field ListRow.Group string [order=21]
-  field ListRow.<unexported> []string [order=22]
-  field ListRow.<unexported> bool [order=23]
-  struct ListRow fields=24 comparable=false
+  field ListRow.DetailKeepEnd int [order=19]
+  field ListRow.Code bool [order=20]
+  field ListRow.Tooltip string [order=21]
+  field ListRow.Group string [order=22]
+  field ListRow.<unexported> []string [order=23]
+  field ListRow.<unexported> bool [order=24]
+  struct ListRow fields=25 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -1337,6 +1342,7 @@ flatui/layout package layout
   const IconError IconName = 15
   const IconFile IconName = 25
   const IconFolder IconName = 24
+  const IconFolders IconName = 68
   const IconGear IconName = 12
   const IconGit IconName = 60
   const IconGo IconName = 48

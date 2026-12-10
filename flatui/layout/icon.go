@@ -117,6 +117,9 @@ const (
 	// IconPuzzle is a puzzle piece with a knob on top and one at the right:
 	// an extension or plugin.
 	IconPuzzle
+	// IconFolders is two folders, one behind the other: a group of
+	// folders (a workspace).
+	IconFolders
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

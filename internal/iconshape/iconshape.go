@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconPuzzle: the file-type marks, then the IDE
+// IconMarkdown through IconFolders: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon(), puzzle())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon(), puzzle(), folders())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -294,6 +294,18 @@ func puzzle() Shape {
 	pts = append(pts, arc(Point{right + lift, ry}, r, r, 224, 496)...)
 	pts = append(pts, Point{right, bottom}, Point{left, bottom})
 	return Shape{Strokes: []Stroke{closed(pts...)}}
+}
+
+// folders is a folder in front, down and to the left, and the top and right
+// edges of one behind it.
+func folders() Shape {
+	const left, right, top, bottom, step = -0.45, 0.3, -0.16, 0.38, 0.15
+	front := closed(Point{left, top}, Point{-0.18, top}, Point{-0.09, top + 0.09},
+		Point{right, top + 0.09}, Point{right, bottom}, Point{left, bottom})
+	back := line(Point{left + step, top - step + 0.09}, Point{left + step, top - step},
+		Point{-0.18 + step, top - step}, Point{-0.09 + step, top - step + 0.09},
+		Point{right + step, top - step + 0.09}, Point{right + step, bottom - step}, Point{right, bottom - step})
+	return Shape{Strokes: []Stroke{front, back}}
 }
 
 func asterisk() Shape {

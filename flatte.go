@@ -88,11 +88,16 @@ type Effects[S any] struct {
 	// in-memory queue. Production effects always use updates; keeping this
 	// seam private prevents applications from replacing the loop transport.
 	sendUpdate func(context.Context, StateUpdate[S]) bool
-	quit       func()
-	enqueue    func(action)
-	latest     *latestRegistry
-	dispatch   func(func())
-	clock      Clock
+	// trySendUpdate is sendUpdate's form that must not wait (a Sub's, over
+	// a parent whose queue may be full); nil: sendUpdate never waits.
+	trySendUpdate func(StateUpdate[S]) bool
+	// stop cancels a Sub's own context (nil on other Effects).
+	stop     context.CancelFunc
+	quit     func()
+	enqueue  func(action)
+	latest   *latestRegistry
+	dispatch func(func())
+	clock    Clock
 	// setClipboard and readClipboard replace the terminal's OSC52 clipboard
 	// for a host with its own clipboard service.
 	setClipboard  func(string)
