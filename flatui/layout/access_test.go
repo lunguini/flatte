@@ -197,14 +197,3 @@ func TestAccessIsBuiltOnlyWhenAsked(t *testing.T) {
 		t.Fatalf("with it: %+v", got)
 	}
 }
-
-func TestAccessRoleGroup(t *testing.T) {
-	for _, r := range []AccessRole{AccessGroup, AccessList, AccessTabGroup, AccessMenu} {
-		if !r.Group() {
-			t.Errorf("%d is a group", r)
-		}
-	}
-	if AccessRow.Group() || AccessButton.Group() {
-		t.Error("a row and a button are not groups")
-	}
-}

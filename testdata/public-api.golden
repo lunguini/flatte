@@ -1146,20 +1146,19 @@ flatui/kit package kit
   field Popover.Anchor string [order=1]
   field Popover.Beside bool [order=2]
   field Popover.Width layout.Size [order=3]
-  field Popover.Height layout.Size [order=4]
-  field Popover.Children []layout.Node [order=5]
-  field Popover.Inset bool [order=6]
-  field Popover.Field layout.Node [order=7]
-  field Popover.Rows []ListRow [order=8]
-  field Popover.Empty string [order=9]
-  field Popover.Footer string [order=10]
-  field Popover.Header []layout.Node [order=11]
-  field Popover.ListRows int [order=12]
-  field Popover.Preview layout.Node [order=13]
-  field Popover.Over bool [order=14]
-  field Popover.FieldIcon layout.IconName [order=15]
-  field Popover.List layout.Node [order=16]
-  struct Popover fields=17 comparable=false
+  field Popover.Children []layout.Node [order=4]
+  field Popover.Inset bool [order=5]
+  field Popover.Field layout.Node [order=6]
+  field Popover.Rows []ListRow [order=7]
+  field Popover.Empty string [order=8]
+  field Popover.Footer string [order=9]
+  field Popover.Header []layout.Node [order=10]
+  field Popover.ListRows int [order=11]
+  field Popover.Preview layout.Node [order=12]
+  field Popover.Over bool [order=13]
+  field Popover.FieldIcon layout.IconName [order=14]
+  field Popover.List layout.Node [order=15]
+  struct Popover fields=16 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]
@@ -1439,7 +1438,6 @@ flatui/layout package layout
   method *LineScale.At(y int) float64
   method *Spacer.Render(r Rect) string
   method *Spacer.WithBackground(c color.Color) *Spacer
-  method AccessRole.Group() bool
   method AccessRole.Pressable() bool
   method Button.Render(r Rect) string
   method Button.Size()(Size, Size)

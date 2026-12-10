@@ -78,16 +78,6 @@ type AccessNode struct {
 	Caret, CaretLine                     int
 }
 
-// Group reports whether the role holds other elements of its own: a
-// screen reader moves into it rather than reading it as one.
-func (r AccessRole) Group() bool {
-	switch r {
-	case AccessGroup, AccessList, AccessTabGroup, AccessMenu:
-		return true
-	}
-	return false
-}
-
 // Pressable reports whether assistive technology can press an element of
 // the role (a button, a toggle, a row, a tab, a menu item): a host
 // delivers the press to the element's own node. A group, a list, a field
