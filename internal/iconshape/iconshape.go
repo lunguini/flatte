@@ -39,9 +39,9 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconHexagon: the file-type marks, then the IDE
+// IconMarkdown through IconPuzzle: the file-type marks, then the IDE
 // shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon())
+var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon(), puzzle())
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 
@@ -279,6 +279,18 @@ func hexagon() Shape {
 		a := -math.Pi/2 + float64(i)*math.Pi/3
 		pts = append(pts, Point{0.4 * math.Cos(a), 0.4 * math.Sin(a)})
 	}
+	return Shape{Strokes: []Stroke{closed(pts...)}}
+}
+
+// puzzle is a square piece with a round knob on its top edge and one on
+// its right.
+func puzzle() Shape {
+	const left, right, top, bottom, r = -0.4, 0.26, -0.2, 0.3, 0.13
+	pts := []Point{{left, top}, {-0.2, top}}
+	pts = append(pts, arc(Point{-0.07, top}, r, r, 180, 360)...)
+	pts = append(pts, Point{right, top}, Point{right, 0.0})
+	pts = append(pts, arc(Point{right, 0.11}, r, r, 270, 450)...)
+	pts = append(pts, Point{right, bottom}, Point{left, bottom})
 	return Shape{Strokes: []Stroke{closed(pts...)}}
 }
 

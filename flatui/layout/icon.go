@@ -114,6 +114,9 @@ const (
 	// IconHexagon is a hexagon's outline: a mark with no direction (an
 	// agent's, beside a row's actions).
 	IconHexagon
+	// IconPuzzle is a puzzle piece with a knob on top and one at the right:
+	// an extension or plugin.
+	IconPuzzle
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text
