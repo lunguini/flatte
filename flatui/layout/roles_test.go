@@ -20,9 +20,9 @@ func withCellTheme(t *testing.T, p *theme.Palette) {
 func TestThemedCellsResolveRoles(t *testing.T) {
 	d := theme.Default()
 	withCellTheme(t, &d.Dark)
-	// A caption: upper case, bold, in TextMuted (#999288 = 153;146;136).
+	// A caption: upper case, bold, in TextMuted (#aba49a = 171;164;154).
 	out := TextStyle{Role: TextCaption}.Render("files")
-	if !strings.Contains(out, "FILES") || !strings.Contains(out, "38;2;153;146;136") || !strings.Contains(out, "1") {
+	if !strings.Contains(out, "FILES") || !strings.Contains(out, "38;2;171;164;154") || !strings.Contains(out, "1") {
 		t.Fatalf("caption: %q", out)
 	}
 	// A color role wins over the text role's color; Fg wins over both.

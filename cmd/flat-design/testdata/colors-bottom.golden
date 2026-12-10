@@ -14,27 +14,27 @@
                                                                                                                         
                             SYNTAX                                         SYNTAX                                       
                                                                                                                         
-                                 Keyword            #6f42c1   6.4:1             Keyword            #c792ea   6.8:1      
-                                 Control            #a626a4   6.0:1             Control            #ff7ab2   6.7:1      
-                                 Type               #005a7a   7.5:1             Type               #6cc5d9   8.2:1      
-                                 Function           #245adb   5.8:1             Function           #58a6ff   6.4:1      
-                                 Method             #006b66   6.3:1             Method             #56b6c2   6.9:1      
-                                 Variable           #3e566b   7.5:1             Variable           #b1c7d3   9.3:1      
-                                 Parameter          #775a11   6.3:1             Parameter          #e3b341   8.4:1      
-                                 Property           #865b00   5.9:1             Property           #e5c07b   9.4:1      
-                                 Builtin            #743f8c   7.3:1             Builtin            #d29ad6   7.2:1      
-                                 Constant           #b03a2e   5.9:1             Constant           #ff7b86   6.5:1      
-                                 Number             #985500   5.7:1             Number             #e5a66b   7.8:1      
-                                 String             #1b6e37   6.2:1             String             #98c379   8.1:1      
-                                 Escape             #b42336   6.4:1             Escape             #ff8a65   7.0:1      
-                                 Comment            #6b665e   5.6:1             Comment            #a09a90   5.8:1      
+                                 Keyword            #6434b3   7.7:1             Keyword            #d49ef8   7.8:1      
+                                 Control            #910292   7.9:1             Control            #ff92ca   7.9:1      
+                                 Type               #005474   8.2:1             Type               #6cc5d9   8.2:1      
+                                 Function           #1245c6   7.7:1             Function           #6ab8ff   7.7:1      
+                                 Method             #005954   8.1:1             Method             #64c2ce   7.9:1      
+                                 Variable           #395065   8.2:1             Variable           #b1c7d3   9.3:1      
+                                 Parameter          #6b4e00   7.6:1             Parameter          #e3b341   8.4:1      
+                                 Property           #744900   7.7:1             Property           #e5c07b   9.4:1      
+                                 Builtin            #6e3986   8.0:1             Builtin            #d9a0dd   7.8:1      
+                                 Constant           #9b251c   7.7:1             Constant           #ff939e   7.7:1      
+                                 Number             #803d00   8.0:1             Number             #e5a66b   7.8:1      
+                                 String             #005c27   8.1:1             String             #98c379   8.1:1      
+                                 Escape             #a60f2a   7.6:1             Escape             #ff9c77   8.0:1      
+                                 Comment            #5f5a52   6.7:1             Comment            #aca69c   6.7:1      
                                  DocComment         #426552   6.4:1             DocComment         #7cbf9e   7.6:1      
-                                 Operator           #50545a   7.5:1             Operator           #c0b6a5   8.1:1      
-                                 Punctuation        #8a8378   3.7:1             Punctuation        #938d82   4.9:1      
-                                 Tag                #8a2847   8.3:1             Tag                #ff8f8f   7.4:1      
-                                 Attribute          #714f13   7.3:1             Attribute          #e2a4d6   8.2:1      
-                                 Preprocessor       #585c18   7.0:1             Preprocessor       #c7c963   9.3:1      
-                                 Annotation         #585b9e   6.1:1             Annotation         #d2c7ff  10.4:1      
-                                 Heading            #00615c   7.2:1             Heading            #58c6bd   7.9:1      
+                                 Operator           #4b4f54   8.1:1             Operator           #c0b6a5   8.1:1      
+                                 Punctuation        #6c655a   5.7:1             Punctuation        #999388   5.3:1      
+                                 Tag                #8a2847   8.3:1             Tag                #ff9595   7.7:1      
+                                 Attribute          #6b490a   8.0:1             Attribute          #e2a4d6   8.2:1      
+                                 Preprocessor       #535611   7.6:1             Preprocessor       #c7c963   9.3:1      
+                                 Annotation         #49498c   7.9:1             Annotation         #d2c7ff  10.4:1      
+                                 Heading            #005b56   7.9:1             Heading            #58c6bd   7.9:1      
                                  Link               #1750a4   7.6:1             Link               #7eb8e8   7.7:1      
                                                                                                                         

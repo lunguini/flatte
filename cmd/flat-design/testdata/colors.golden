@@ -13,9 +13,9 @@
                                  Content            #fefdfb   1.0:1             Content            #21201d   1.0:1      
                                  Field              #ffffff   1.0:1             Field              #2a2825   1.1:1      
                                  Raised             #ffffff   1.0:1             Raised             #2f2d29   1.2:1      
-                                 Text               #1f1d1a  16.5:1             Text               #ece9e3  13.4:1      
-                                 TextSecondary      #57534c   7.5:1             TextSecondary      #b1aba1   7.1:1      
-                                 TextMuted          #6b665e   5.6:1             TextMuted          #999288   5.3:1      
+                                 Text               #0f0d0a  19.1:1             Text               #f5f2ec  14.6:1      
+                                 TextSecondary      #423f38  10.3:1             TextSecondary      #c9c3b9   9.3:1      
+                                 TextMuted          #59544d   7.4:1             TextMuted          #aba49a   6.6:1      
                                  Accent             #245adb   5.8:1             Accent             #58a6ff   6.4:1      
                                  Focus              #245adb   5.8:1             Focus              #58a6ff   6.4:1      
                                  SelectionActive    #d9e4f9   1.3:1             SelectionActive    #2d3945   1.4:1      
@@ -31,10 +31,10 @@
                                                                                                                         
                             SYNTAX                                         SYNTAX                                       
                                                                                                                         
-                                 Keyword            #6f42c1   6.4:1             Keyword            #c792ea   6.8:1      
-                                 Control            #a626a4   6.0:1             Control            #ff7ab2   6.7:1      
-                                 Type               #005a7a   7.5:1             Type               #6cc5d9   8.2:1      
-                                 Function           #245adb   5.8:1             Function           #58a6ff   6.4:1      
-                                 Method             #006b66   6.3:1             Method             #56b6c2   6.9:1      
-                                 Variable           #3e566b   7.5:1             Variable           #b1c7d3   9.3:1      
-                                 Parameter          #775a11   6.3:1             Parameter          #e3b341   8.4:1      
+                                 Keyword            #6434b3   7.7:1             Keyword            #d49ef8   7.8:1      
+                                 Control            #910292   7.9:1             Control            #ff92ca   7.9:1      
+                                 Type               #005474   8.2:1             Type               #6cc5d9   8.2:1      
+                                 Function           #1245c6   7.7:1             Function           #6ab8ff   7.7:1      
+                                 Method             #005954   8.1:1             Method             #64c2ce   7.9:1      
+                                 Variable           #395065   8.2:1             Variable           #b1c7d3   9.3:1      
+                                 Parameter          #6b4e00   7.6:1             Parameter          #e3b341   8.4:1      

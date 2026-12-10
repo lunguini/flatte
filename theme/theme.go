@@ -221,7 +221,10 @@ func (t *Theme) Palette(dark bool) *Palette {
 // accent (#245ADB on light,
 // #58A6FF on dark, its hover, focus, selection and info derived from it
 // as an app's own accent seed would be), filled controls, regular
-// density and subtly rounded corners.
+// density and subtly rounded corners. Its text reads at IntelliJ New UI
+// levels or above: body text about 19:1 (light) and 14.6:1 (dark),
+// secondary text above 9:1, code at 7:1 or more, comments above 6.5:1 and
+// disabled text above 3:1 on the content surface.
 func Default() Theme {
 	return Theme{
 		Light: light(),
@@ -283,7 +286,7 @@ type paletteTable struct {
 
 var defaultPalette = paletteTable{
 	Canvas: paletteHexPair("#e4e2dd", "#0f0e0d"), Chrome: paletteHexPair("#eeede9", "#161513"), Content: paletteHexPair("#fefdfb", "#21201d"), Field: paletteHexPair("#ffffff", "#2a2825"), Raised: paletteHexPair("#ffffff", "#2f2d29"),
-	Text: paletteHexPair("#1f1d1a", "#ece9e3"), TextSecondary: paletteHexPair("#57534c", "#b1aba1"), TextMuted: paletteHexPair("#6b665e", "#999288"), TextDisabled: paletteHexPair("#aaa49b", "#645f57"), OnAccent: paletteHexPair("#ffffff", "#0b1220"),
+	Text: paletteHexPair("#0f0d0a", "#f5f2ec"), TextSecondary: paletteHexPair("#423f38", "#c9c3b9"), TextMuted: paletteHexPair("#59544d", "#aba49a"), TextDisabled: paletteHexPair("#868077", "#767169"), OnAccent: paletteHexPair("#ffffff", "#0b1220"),
 	Accent: paletteHexPair("#245adb", "#58a6ff"), AccentHover: paletteHexPair("#1a52b5", "#8bb5ff"), Focus: paletteHexPair("#1f5fd1", "#8bb5ff"),
 	Hover: paletteColorPair{light: color.NRGBA{40, 32, 24, 13}, dark: color.NRGBA{255, 246, 232, 15}}, Pressed: paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{255, 246, 232, 26}},
 	Inactive:        paletteColorPair{light: color.NRGBA{40, 32, 24, 30}, dark: color.NRGBA{255, 246, 232, 28}},
@@ -308,12 +311,12 @@ var defaultPalette = paletteTable{
 		Tag, Attribute, Preprocessor, Annotation   paletteColorPair
 		Heading, Link                              paletteColorPair
 	}{
-		Keyword: paletteHexPair("#6f42c1", "#c792ea"), Control: paletteHexPair("#a626a4", "#ff7ab2"), Type: paletteHexPair("#005a7a", "#6cc5d9"), Func: paletteHexPair("#1f5fd1", "#82aaff"), Method: paletteHexPair("#006b66", "#56b6c2"),
-		Variable: paletteHexPair("#3e566b", "#b1c7d3"), Parameter: paletteHexPair("#775a11", "#e3b341"), Property: paletteHexPair("#865b00", "#e5c07b"), Builtin: paletteHexPair("#743f8c", "#d29ad6"),
-		Constant: paletteHexPair("#b03a2e", "#ff7b86"), Number: paletteHexPair("#985500", "#e5a66b"), String: paletteHexPair("#1b6e37", "#98c379"), Escape: paletteHexPair("#b42336", "#ff8a65"),
-		Comment: paletteHexPair("#6b665e", "#a09a90"), DocComment: paletteHexPair("#426552", "#7cbf9e"), Operator: paletteHexPair("#50545a", "#c0b6a5"), Punctuation: paletteHexPair("#8a8378", "#938d82"),
-		Tag: paletteHexPair("#8a2847", "#ff8f8f"), Attribute: paletteHexPair("#714f13", "#e2a4d6"), Preprocessor: paletteHexPair("#585c18", "#c7c963"), Annotation: paletteHexPair("#585b9e", "#d2c7ff"),
-		Heading: paletteHexPair("#00615c", "#58c6bd"), Link: paletteHexPair("#1750a4", "#7eb8e8"),
+		Keyword: paletteHexPair("#6434b3", "#d49ef8"), Control: paletteHexPair("#910292", "#ff92ca"), Type: paletteHexPair("#005474", "#6cc5d9"), Func: paletteHexPair("#1f5fd1", "#82aaff"), Method: paletteHexPair("#005954", "#64c2ce"),
+		Variable: paletteHexPair("#395065", "#b1c7d3"), Parameter: paletteHexPair("#6b4e00", "#e3b341"), Property: paletteHexPair("#744900", "#e5c07b"), Builtin: paletteHexPair("#6e3986", "#d9a0dd"),
+		Constant: paletteHexPair("#9b251c", "#ff939e"), Number: paletteHexPair("#803d00", "#e5a66b"), String: paletteHexPair("#005c27", "#98c379"), Escape: paletteHexPair("#a60f2a", "#ff9c77"),
+		Comment: paletteHexPair("#5f5a52", "#aca69c"), DocComment: paletteHexPair("#426552", "#7cbf9e"), Operator: paletteHexPair("#4b4f54", "#c0b6a5"), Punctuation: paletteHexPair("#6c655a", "#999388"),
+		Tag: paletteHexPair("#8a2847", "#ff9595"), Attribute: paletteHexPair("#6b490a", "#e2a4d6"), Preprocessor: paletteHexPair("#535611", "#c7c963"), Annotation: paletteHexPair("#49498c", "#d2c7ff"),
+		Heading: paletteHexPair("#005b56", "#58c6bd"), Link: paletteHexPair("#1750a4", "#7eb8e8"),
 	},
 	Shadow: paletteColorPair{light: color.NRGBA{40, 28, 16, 41}, dark: color.NRGBA{0, 0, 0, 128}},
 	ANSI: [16]paletteColorPair{

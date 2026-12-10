@@ -217,3 +217,37 @@ func TestShowcaseAccentsAllPass(t *testing.T) {
 		}
 	}
 }
+
+// The default theme reads at IntelliJ New UI levels or above on its
+// content surface: body text 7:1 and more (and well above it), secondary
+// and muted text 4.5:1 and more, every code color 7:1 (comments 6:1,
+// punctuation 4.5:1) on the content and the caret's line, disabled 3:1.
+func TestDefaultReadsAtHighContrast(t *testing.T) {
+	d := Default()
+	for name, p := range map[string]*Palette{"light": &d.Light, "dark": &d.Dark} {
+		need := func(what string, fg color.NRGBA, min float64, bgs ...color.NRGBA) {
+			if r := worst(fg, bgs...); r < min {
+				t.Errorf("%s %s: %.2f:1, want %.1f", name, what, r, min)
+			}
+		}
+		code := []color.NRGBA{p.Content, p.CurrentLine}
+		need("Text", p.Text, 14, p.Content)
+		need("TextSecondary", p.TextSecondary, 8.5, p.Content, p.Chrome)
+		need("TextMuted", p.TextMuted, 6, p.Content, p.Chrome)
+		need("TextDisabled", p.TextDisabled, 3, p.Content, p.Chrome)
+		y := p.Syntax
+		for what, c := range map[string]color.NRGBA{"Keyword": y.Keyword, "Control": y.Control, "Type": y.Type, "Func": y.Func, "Method": y.Method,
+			"Variable": y.Variable, "Parameter": y.Parameter, "Property": y.Property, "Builtin": y.Builtin, "Constant": y.Constant,
+			"Number": y.Number, "String": y.String, "Escape": y.Escape, "Operator": y.Operator, "Tag": y.Tag, "Attribute": y.Attribute,
+			"Preprocessor": y.Preprocessor, "Annotation": y.Annotation, "Heading": y.Heading, "Link": y.Link} {
+			need(what, c, 7, code...)
+		}
+		need("Comment", y.Comment, 6, code...)
+		need("DocComment", y.DocComment, 5.5, code...)
+		need("Punctuation", y.Punctuation, 4.5, code...)
+	}
+	teal := d.With(Seeds{Accent: &Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}})
+	if r := worst(teal.Light.Syntax.Func, teal.Light.Content, teal.Light.CurrentLine); r < codeContrast {
+		t.Errorf("a seeded accent's function color: %.2f:1", r)
+	}
+}

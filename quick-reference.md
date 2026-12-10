@@ -687,6 +687,10 @@ follow them when composing beyond the kit:
 - **One accent per view at full strength**: the primary action, the caret,
   matches and the active tab's edge. Selected rows take the accent's tint
   (`FillSelection`); chosen options are inset, not accented.
+- **Text reads at high contrast**: body text about 19:1 (light) and
+  14.6:1 (dark) on content, secondary text above 9:1, code colors 7:1 or
+  more, comments above 6.5:1, disabled text above 3:1; a seeded accent's
+  function color is lifted to 7:1 for code.
 - **Type carries hierarchy**: page title 22/28 semibold, title 15/22, body
   13/19, meta 12/16 secondary, captions 12/16 semibold muted in upper case,
   tracked +0.06em. Two weights (400, 600).

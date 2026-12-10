@@ -75,10 +75,22 @@ func (t Theme) With(s Seeds) Theme {
 	return t
 }
 
+// codeContrast is what code's colors reach on the content surface and
+// the caret's line in the default theme and seeded accents: 7:1, the
+// WCAG enhanced level (IntelliJ's New UI keywords sit near 10:1, its
+// strings near 6:1).
+const codeContrast = 7.0
+
 // withAccent derives p's accent family from a: hover a step toward
 // contrast, selection a tint of it over the content surface.
 func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
-	p.Accent, p.Focus, p.Info, p.Syntax.Func = a, a, a, a
+	p.Accent, p.Focus, p.Info = a, a, a
+	// Functions are code: the accent's hue, at code's 7:1 on the content
+	// and the caret's line (a step darker in light, lighter in dark).
+	p.Syntax.Func = a
+	for range 3 {
+		p.Syntax.Func = ensure(ensure(p.Syntax.Func, p.Content, codeContrast), p.CurrentLine, codeContrast)
+	}
 	if dark {
 		p.AccentHover = shift(a, 0.06)
 		p.SelectionActive = Mix(p.Content, a, 0.2)
