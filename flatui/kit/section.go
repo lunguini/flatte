@@ -51,20 +51,32 @@ func (r CardRow) Layout() layout.Node {
 			box.Fill = layout.FillSelection
 		}
 	}
-	return layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box}, Children: r.Children}
+	return layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box,
+		Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}}, Children: r.Children}
+}
+
+// base is the Section's outer node: a group named by its caption for a
+// screen reader.
+func (s Section) base() layout.NodeBase {
+	b := layout.NodeBase{ID: s.ID, Gap: 1}
+	if s.Title != "" {
+		b.Access = layout.Access{Role: layout.AccessGroup, Label: s.Title}
+	}
+	return b
 }
 
 func (s Section) Layout() layout.Node {
 	kids := make([]layout.Node, 0, len(s.Children)+1)
 	if s.Title != "" {
 		// At the bar height, low in it: nearer its rows than what is above.
-		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: layout.BarSize(), PadLeft: 1}, Align: layout.AlignEnd, Children: []layout.Node{
+		// A screen reader hears it as the group's name, not again as text.
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: layout.BarSize(), PadLeft: 1, Access: layout.Access{Role: layout.AccessHidden}}, Align: layout.AlignEnd, Children: []layout.Node{
 			layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: s.Title, Style: layout.TextStyle{Role: layout.TextCaption}, Truncate: true},
 		}})
 	}
 	if !s.Card {
 		kids = append(kids, s.Children...)
-		return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
+		return layout.Col{NodeBase: s.base(), Children: kids}
 	}
 	space := func(points, cells int) layout.Node {
 		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(points).Cells(cells), NoPadding: true}}
@@ -96,7 +108,7 @@ func (s Section) Layout() layout.Node {
 	rows = append(rows, space(cardInset, 0))
 	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
-	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
+	return layout.Col{NodeBase: s.base(), Children: kids}
 }
 
 // flush is a Flush Card after its caption (kids): the rows edge to edge,
@@ -112,7 +124,7 @@ func (s Section) flush(kids []layout.Node) layout.Node {
 	}
 	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
-	return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Gap: 1}, Children: kids}
+	return layout.Col{NodeBase: s.base(), Children: kids}
 }
 
 // cardInset is the room above and below each row of a Card section, in

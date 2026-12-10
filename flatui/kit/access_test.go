@@ -71,3 +71,36 @@ func TestKitComponentsNeedNoAccessCode(t *testing.T) {
 		t.Errorf("tab close: %+v", closer)
 	}
 }
+
+// A Flush card's rows are rows (selected as picked, their text their
+// label), and a captioned Section is a group named by its caption.
+func TestCardRowsAndSectionsAccess(t *testing.T) {
+	points := points
+	points.Access = true
+	sec := Section{ID: "repos", Title: "Repositories", Card: true, Flush: true, Children: []layout.Node{
+		CardRow{ID: "c0", Selected: true, Children: []layout.Node{layout.Label{Text: "flatte"}}}.Layout(),
+		CardRow{ID: "c1", Children: []layout.Node{layout.Label{Text: "penne"}}}.Layout(),
+	}}.Layout()
+	byID := map[string]layout.AccessNode{}
+	nodes := layout.LayoutScene(sec, 400, 300, points).Access
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	if g := byID["repos"]; g.Role != layout.AccessGroup || g.Label != "Repositories" {
+		t.Errorf("section: %+v", g)
+	}
+	for _, n := range nodes {
+		if n.Role == layout.AccessText && n.Label == "Repositories" {
+			t.Error("the caption read again as text inside its group")
+		}
+	}
+	for id, want := range map[string]layout.AccessNode{
+		"c0": {Role: layout.AccessRow, Label: "flatte", Selected: true},
+		"c1": {Role: layout.AccessRow, Label: "penne"},
+	} {
+		n := byID[id]
+		if n.Role != want.Role || n.Label != want.Label || n.Selected != want.Selected || n.Parent < 0 || nodes[n.Parent].ID != "repos" {
+			t.Errorf("%s: %+v", id, n)
+		}
+	}
+}

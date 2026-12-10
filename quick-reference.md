@@ -1013,8 +1013,9 @@ button (its `Label`, else its `Tooltip`, is what VoiceOver reads), a
 text, a `Text` with a caret a text area (its visible text and caret line),
 a `Meter` a progress indicator, and a container with an `ID` and an
 `Interactive` box a button. Kit components set their own roles: `ListRow`
-is a row, `Tabs` a tab group of tabs, `Segmented` a group of radio
-buttons, a `Setting` a group named by its name. A row, a tab or a button
+is a row, `CardRow` a row, `Tabs` a tab group of tabs, `Segmented` a
+group of radio buttons, a `Setting` a group named by its name, and a
+`Section` with a `Title` a group named by it. A row, a tab or a button
 reads the text inside it as its label; buttons inside it (a tab's close)
 stay buttons of their own. Pressing an element (a button, a toggle, a
 row, a tab or a menu item with an `ID`: `AccessRole.Pressable`) delivers
