@@ -67,6 +67,8 @@ flatte package flatte
   const PointerShapeHand PointerShape = 1
   const WindowCloseRequest WindowEventKind = 1
   const WindowFocused WindowEventKind = 0
+  const WindowNewTab WindowEventKind = 2
+  const WindowReopen WindowEventKind = 3
   func Alert[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, err error))
   func AlertChecked[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, checked bool, err error))
   func ApplyUpdate[S any](s*S, tracer Tracer, update StateUpdate[S])
@@ -493,7 +495,11 @@ flatte package flatte
   field Window.MinWidth int [order=3]
   field Window.MinHeight int [order=4]
   field Window.Autosave string [order=5]
-  struct Window fields=6 comparable=true
+  field Window.TabGroup string [order=6]
+  field Window.TabWith string [order=7]
+  field Window.File string [order=8]
+  field Window.Edited bool [order=9]
+  struct Window fields=10 comparable=true
   type WindowEvent struct
   field WindowEvent.Window string [order=0]
   field WindowEvent.Kind WindowEventKind [order=1]

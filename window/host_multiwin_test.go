@@ -10,10 +10,13 @@ import (
 
 type fakeWindows struct {
 	opened  []flatte.Window
+	updated []flatte.Window
 	surface map[string]ui
 	closed  []string
 	redraws map[string]int
 }
+
+func (f *fakeWindows) updateWindow(w flatte.Window) { f.updated = append(f.updated, w) }
 
 func (f *fakeWindows) openWindow(w flatte.Window, s ui) func() {
 	f.opened = append(f.opened, w)

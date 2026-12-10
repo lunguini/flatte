@@ -44,8 +44,10 @@ type App[S any] struct {
 	// Windows, when set, declares the app's secondary windows for the
 	// state, read like View after every change: a window appears when
 	// declared and closes when no longer declared. View draws each (see
-	// RenderContext.Window). A desktop host opens real windows; a terminal
-	// draws them over the main frame.
+	// RenderContext.Window). A desktop host opens real windows (tabbed,
+	// when they share a Window.TabGroup); a terminal draws them over the
+	// main frame. Declaring the main window (ID "") lets a desktop app
+	// close it too (see Window). All windows share the one state and loop.
 	Windows func(*S) []Window
 	// NowPlaying reports the current media item and the commands available
 	// for it. A native host publishes it to the system media controls; nil

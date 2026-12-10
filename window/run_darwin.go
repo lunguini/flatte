@@ -240,20 +240,28 @@ func layerBack(view objc.ID) {
 }
 
 // nativeWindows is the window's windowBackend: secondary windows, each with
-// its own view and state, sharing the main window's look.
+// its own view and state, sharing the main window's look, and the main
+// window once the app declares it.
 type nativeWindows struct {
 	cls objc.Class
 	// main is the main window's state, whose metrics, theme and design
 	// (restyled live) a new window takes.
-	main     func() *windowState
-	follow   bool
-	delegate objc.ID
+	main   func() *windowState
+	follow bool
+	// delegate is every window's delegate; tabs the one of windows in a
+	// tab group, which also answers their tab bar's "+".
+	delegate, tabs objc.ID
 	// focused and closeRequested report window id becoming key and the
 	// user asking to close it.
 	focused, closeRequested func(id string)
 }
 
 func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
+	main := n.main()
+	if w.ID == "" {
+		n.show(main, w)
+		return main.requestFrame
+	}
 	cols, lines := w.Width, w.Height
 	if cols <= 0 {
 		cols = 60
@@ -261,14 +269,12 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 	if lines <= 0 {
 		lines = 20
 	}
-	main := n.main()
 	win, view := makeWindow(n.cls, main.m, w.ID, max(cols, w.MinWidth), max(lines, w.MinHeight), w.MinWidth, w.MinHeight, w.Autosave, chrome{appearance: initialNativeAppearance(n.follow, main.th)})
 	st := &windowState{ui: s, m: main.m, th: main.th, follow: n.follow, dark: isDark(view), window: win, view: view, id: w.ID, title: w.ID, design: main.design}
 	id := w.ID
 	st.focused = func() { n.focused(id) }
-	st.closeRequested = func() { n.closeRequested(id) }
+	st.closeRequested = func() bool { n.closeRequested(id); return true }
 	register(st)
-	win.Send(sel("setDelegate:"), n.delegate)
 	if w.Autosave == "" {
 		// Cascade from the key window so windows do not stack exactly.
 		if key := class("NSApplication").Send(sel("sharedApplication")).Send(sel("keyWindow")); key != 0 {
@@ -276,24 +282,83 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 			win.Send(sel("cascadeTopLeftFromPoint:"), CGPoint{X: f.Origin.X + 24, Y: f.Origin.Y + f.Size.Height - 24})
 		}
 	}
-	win.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
-	win.Send(sel("makeFirstResponder:"), view)
+	n.show(st, w)
 	return st.requestFrame
 }
 
-func (n nativeWindows) closeWindow(id string) {
-	for _, st := range states {
-		if st.id != id || id == "" {
-			continue
-		}
-		unregister(st)
-		st.window.Send(sel("setDelegate:"), objc.ID(0))
-		st.window.Send(sel("orderOut:"), objc.ID(0))
-		st.window.Send(sel("close"))
-		st.view.Send(sel("release"))
-		st.window.Send(sel("release"))
+// NSWindowOrderingMode.
+const nsWindowAbove = 1
+
+// show configures st's window as w declares it and brings it to the
+// front: as the next tab of w.TabWith's window when that is open.
+func (n nativeWindows) show(st *windowState, w flatte.Window) {
+	n.apply(st, w)
+	if with := stateByID(w.TabWith); with != nil && with != st && w.TabWith != w.ID {
+		with.window.Send(sel("addTabbedWindow:ordered:"), st.window, nsWindowAbove)
+	}
+	st.window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+	st.window.Send(sel("makeFirstResponder:"), st.view)
+}
+
+func (n nativeWindows) updateWindow(w flatte.Window) {
+	if st := stateByID(w.ID); st != nil {
+		n.apply(st, w)
+	}
+}
+
+// apply sets what w declares that can change on an open window: its tab
+// group (and with it the delegate that offers a "+"), its document and
+// whether that is edited.
+func (n nativeWindows) apply(st *windowState, w flatte.Window) {
+	if st.declared == w && st.applied {
 		return
 	}
+	st.declared, st.applied = w, true
+	delegate := n.delegate
+	if w.TabGroup != "" {
+		st.window.Send(sel("setTabbingIdentifier:"), nsString(w.TabGroup))
+		delegate = n.tabs
+	}
+	if delegate != 0 {
+		st.window.Send(sel("setDelegate:"), delegate)
+	}
+	st.window.Send(sel("setRepresentedFilename:"), nsString(w.File))
+	st.window.Send(sel("setDocumentEdited:"), w.Edited)
+}
+
+func (n nativeWindows) closeWindow(id string) {
+	st := stateByID(id)
+	if st == nil {
+		return
+	}
+	if id == "" {
+		// Hidden, not closed: its view and loop stay for when the app
+		// declares it again. A tab leaves its group first, so the others
+		// stay.
+		if group := st.window.Send(sel("tabGroup")); group != 0 {
+			if objc.Send[uint](group.Send(sel("windows")), sel("count")) > 1 {
+				group.Send(sel("removeWindow:"), st.window)
+			}
+		}
+		st.window.Send(sel("orderOut:"), objc.ID(0))
+		return
+	}
+	unregister(st)
+	st.window.Send(sel("setDelegate:"), objc.ID(0))
+	st.window.Send(sel("orderOut:"), objc.ID(0))
+	st.window.Send(sel("close"))
+	st.view.Send(sel("release"))
+	st.window.Send(sel("release"))
+}
+
+// stateByID is the open window id's state ("" the main window).
+func stateByID(id string) *windowState {
+	for _, st := range states {
+		if st.id == id {
+			return st
+		}
+	}
+	return nil
 }
 
 func runWindow(ctx context.Context, session *flatte.Session, opts Options) error {
@@ -354,6 +419,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		st.effect = win.Send(sel("contentView")).Send(sel("retain"))
 	}
 	st.focused = func() { h.focused("") }
+	st.closeRequested = h.closeMain
 	register(st)
 	defer func() {
 		for _, other := range states {
@@ -391,6 +457,8 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	defer func() { delegateActive = nil }()
 	delegateOpen = h.openFiles
 	defer func() { delegateOpen = nil }()
+	delegateReopen = h.reopen
+	defer func() { delegateReopen = nil }()
 	if session.QuitRequests() {
 		delegateQuit = h.quitRequested
 		defer func() { delegateQuit = nil }()
@@ -404,7 +472,12 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		}
 		return st.m
 	}
-	h.windows = nativeWindows{cls: cls, main: func() *windowState { return st }, follow: opts.follows(), delegate: delegate,
+	tabs, err := newTabDelegate(h.newTab)
+	if err != nil {
+		return err
+	}
+	defer tabs.Send(sel("release"))
+	h.windows = nativeWindows{cls: cls, main: func() *windowState { return st }, follow: opts.follows(), delegate: delegate, tabs: tabs,
 		focused: h.focused, closeRequested: h.closeRequested}
 	barChosen = h.menuChosen
 	defer func() { barChosen = nil }()
@@ -417,11 +490,6 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		defer desktop.close()
 		h.desktop = desktop
 		h.menus = desktopMenus{nativeMenus: menus, desktop: desktop}
-		st.closeRequested = func() { h.closeRequested("") }
-	}
-	if desktop == nil && session.QuitRequests() {
-		// The main window's close button asks the app, like ⌘Q.
-		st.closeRequested = h.quitRequested
 	}
 
 	done := make(chan struct{})
@@ -476,6 +544,9 @@ var (
 	delegateQuit func()
 	// delegateOpen receives the files the system asks the app to open.
 	delegateOpen func([]string)
+	// delegateReopen answers the app being reopened with no window
+	// visible: true when the app handles it.
+	delegateReopen func() bool
 )
 
 // newDelegate is the app and window delegate: quitting from the menu or
@@ -498,14 +569,23 @@ func newDelegate(stop func()) (objc.ID, error) {
 					return nsTerminateCancel
 				}},
 				// A secondary window's close button asks the app (it closes
-				// when the app stops declaring it); the main window closes,
-				// which ends Run.
+				// when the app stops declaring it); the main window asks
+				// when the app answers it (closeMain), else closes, which
+				// ends Run.
 				{Cmd: sel("windowShouldClose:"), Fn: func(_ objc.ID, _ objc.SEL, win objc.ID) bool {
-					if st := byWindow[win]; st != nil && st.closeRequested != nil {
-						st.closeRequested()
+					if st := byWindow[win]; st != nil && st.closeRequested != nil && st.closeRequested() {
 						return false
 					}
 					return true
+				}},
+				// A click on the Dock icon with no window showing: the app
+				// opens one when it declares its main window; otherwise
+				// AppKit shows the main window again.
+				{Cmd: sel("applicationShouldHandleReopen:hasVisibleWindows:"), Fn: func(_ objc.ID, _ objc.SEL, _ objc.ID, visible bool) bool {
+					if visible || delegateReopen == nil {
+						return true
+					}
+					return !delegateReopen()
 				}},
 				{Cmd: sel("window:willUseFullScreenPresentationOptions:"), Fn: func(_ objc.ID, _ objc.SEL, win objc.ID, proposed uint) uint {
 					if win.Send(sel("toolbar")) == 0 {
@@ -556,6 +636,38 @@ func newDelegate(stop func()) (objc.ID, error) {
 		return 0, delegateClassErr
 	}
 	return objc.ID(delegateClass).Send(sel("new")), nil
+}
+
+var (
+	tabDelegateOnce  sync.Once
+	tabDelegateClass objc.Class
+	tabDelegateErr   error
+	delegateNewTab   func(id string)
+)
+
+// newTabDelegate is the delegate of windows in a tab group: the window
+// delegate, also answering newWindowForTab:, which shows the "+" in their
+// tab bar and reports it pressed for the window whose tab bar it is.
+func newTabDelegate(newTab func(id string)) (objc.ID, error) {
+	delegateNewTab = newTab
+	tabDelegateOnce.Do(func() {
+		tabDelegateClass, tabDelegateErr = objc.RegisterClass("FlatteTabWindowDelegate", delegateClass, nil, nil,
+			[]objc.MethodDef{
+				{Cmd: sel("newWindowForTab:"), Fn: func(_ objc.ID, _ objc.SEL, sender objc.ID) {
+					st := byWindow[sender]
+					if st == nil {
+						st = byWindow[class("NSApplication").Send(sel("sharedApplication")).Send(sel("keyWindow"))]
+					}
+					if st != nil && delegateNewTab != nil {
+						delegateNewTab(st.id)
+					}
+				}},
+			})
+	})
+	if tabDelegateErr != nil {
+		return 0, tabDelegateErr
+	}
+	return objc.ID(tabDelegateClass).Send(sel("new")), nil
 }
 
 // --- Snapshot ---

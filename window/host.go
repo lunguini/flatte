@@ -62,6 +62,11 @@ type host struct {
 	// main window).
 	windows windowBackend
 	open    map[string]*surface
+	// declared is each window the backend shows, as last declared ("" the
+	// main window, once the app declares it); manageMain reports the app
+	// declared the main window, which it then opens and closes.
+	declared   map[string]flatte.Window
+	manageMain bool
 	// restyle switches the backend to a design system a frame chose
 	// (Frame.Theme) and returns its metrics; nil: the backend keeps its
 	// style. themeVersion is the session's ThemeVersion it styled for.
@@ -208,12 +213,15 @@ type ui interface {
 	frameCursor() *flatte.Cursor
 }
 
-// windowBackend opens and closes a backend's secondary windows.
+// windowBackend opens and closes a backend's windows.
 type windowBackend interface {
 	// openWindow shows w, drawn from s, and returns the function that
-	// redraws it.
+	// redraws it. For the main window (ID "") it shows the main window
+	// again, configured as w.
 	openWindow(w flatte.Window, s ui) (invalidate func())
-	// closeWindow closes window id.
+	// updateWindow applies w's changed declaration to its open window.
+	updateWindow(w flatte.Window)
+	// closeWindow closes window id; the main window ("") it hides.
 	closeWindow(id string)
 }
 
@@ -300,7 +308,7 @@ type asyncClipboard interface {
 // redraws the main window.
 func newSessionHost(ctx context.Context, session *flatte.Session, m layout.Metrics, post func(func()), stop, invalidate func()) *host {
 	ctx, cancel := context.WithCancel(ctx)
-	h := &host{session: session, metrics: m, cancel: cancel, stop: stop, post: post, open: map[string]*surface{}}
+	h := &host{session: session, metrics: m, cancel: cancel, stop: stop, post: post, open: map[string]*surface{}, declared: map[string]flatte.Window{}}
 	h.surface = &surface{h: h, invalidate: invalidate}
 	go func() {
 		for {
@@ -425,6 +433,7 @@ func (h *host) close() {
 			h.windows.closeWindow(id)
 		}
 		delete(h.open, id)
+		delete(h.declared, id)
 	}
 	h.cancel()
 }
@@ -456,7 +465,9 @@ func (h *host) after(step flatte.StepResult) {
 	}
 	for _, s := range h.surfaces() {
 		s.dirty = true
-		s.invalidate()
+		if s != h.surface || !h.mainHidden() {
+			s.invalidate()
+		}
 	}
 }
 
@@ -489,34 +500,52 @@ func (h *host) surfaces() []*surface {
 	return out
 }
 
-// syncWindows opens the windows the app declares that are not open, and
-// closes the open ones it no longer declares.
+// syncWindows opens the windows the app declares that are not open,
+// updates the open ones whose declaration changed, and closes the open
+// ones it no longer declares. The main window takes part once declared.
 func (h *host) syncWindows(declared []flatte.Window) {
 	if h.windows == nil {
 		return
 	}
 	keep := map[string]bool{}
 	for _, w := range declared {
-		if w.ID == "" || keep[w.ID] {
+		if keep[w.ID] {
 			continue
 		}
 		keep[w.ID] = true
-		if _, ok := h.open[w.ID]; ok {
+		prev, open := h.declared[w.ID]
+		h.declared[w.ID] = w
+		switch {
+		case open && prev != w:
+			h.windows.updateWindow(w)
+		case open:
+		case w.ID == "":
+			h.manageMain = true
+			h.windows.openWindow(w, h.surface)
+		default:
+			s := &surface{h: h, id: w.ID, dirty: true, invalidate: func() {}}
+			h.open[w.ID] = s
+			s.invalidate = h.windows.openWindow(w, s)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(h.declared)) {
+		if keep[id] {
 			continue
 		}
-		s := &surface{h: h, id: w.ID, dirty: true, invalidate: func() {}}
-		h.open[w.ID] = s
-		s.invalidate = h.windows.openWindow(w, s)
-	}
-	for id := range h.open {
-		if !keep[id] {
-			delete(h.open, id)
-			h.windows.closeWindow(id)
-			if h.focus == id {
-				h.focus = "" // the backend reports the next key window
-			}
+		delete(h.declared, id)
+		delete(h.open, id)
+		h.windows.closeWindow(id)
+		if h.focus == id {
+			h.focus = "" // the backend reports the next key window
 		}
 	}
+}
+
+// mainHidden reports the app closed its main window (it declared it, and
+// no longer does).
+func (h *host) mainHidden() bool {
+	_, shown := h.declared[""]
+	return h.manageMain && !shown
 }
 
 // focused reports that window id ("" the main window) became the key
@@ -564,9 +593,40 @@ func (h *host) closeRequested(id string) {
 		h.clearDesktopPresentation()
 		return
 	}
-	if _, ok := h.open[id]; ok {
+	if _, ok := h.declared[id]; ok {
 		h.handle(flatte.WindowEvent{Window: id, Kind: flatte.WindowCloseRequest})
 	}
+}
+
+// closeMain answers the main window's close button: true when the app
+// does (the window stays until the app closes it) — a desktop panel, a
+// main window the app declares, or an app that asks before quitting;
+// false when the window closes, ending Run.
+func (h *host) closeMain() bool {
+	switch {
+	case h.desktop != nil || h.manageMain:
+		h.closeRequested("")
+	case h.session.QuitRequests():
+		h.quitRequested()
+	default:
+		return false
+	}
+	return true
+}
+
+// newTab reports the user pressing the "+" of window id's tab bar.
+func (h *host) newTab(id string) {
+	if _, ok := h.declared[id]; ok || id == "" {
+		h.handle(flatte.WindowEvent{Window: id, Kind: flatte.WindowNewTab})
+	}
+}
+
+// reopen reports the user asking for the app while it shows no window
+// (its Dock icon). It returns whether the app handles it: true when it
+// declares its main window; otherwise the backend shows the main window.
+func (h *host) reopen() bool {
+	h.handle(flatte.WindowEvent{Kind: flatte.WindowReopen})
+	return h.manageMain
 }
 
 // clearDesktopPresentation releases text retained only for host rendering.

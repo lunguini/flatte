@@ -247,7 +247,7 @@ TinyGo builds use the matching TinyGo runtime loader.
 | Drop / graphical point layout | No | Drop and point layout | No | File names/text drops and point layout |
 | Images | No | Native scene images | No | Scene images cached through `createImageBitmap`; source fetching still follows browser CORS |
 | `App.Menus` / `ContextMenu` | Cell menu | Native menu / popup | Cell menu | Menu shortcuts route; no bar or context popup |
-| `App.Windows` | Cell overlay | Secondary native windows | Cell overlays | Not implemented |
+| `App.Windows` | Cell overlay | Native windows, tabs (`TabGroup`), the main window when declared | Cell overlays | Not implemented |
 | Default quit | Ctrl+C exits | `fx.Quit()` closes the window | `fx.Quit()` ends `Run`; the page stays, frozen | `fx.Quit()` ends `Run`; the page stays, frozen |
 | Run options | `WithInput`, `WithOutput`, `WithInline`, `WithMouse`, `WithReportFocus` honored | `window.Options` selects the window; terminal input/output/mode options do not apply | `WithMouse` honored; `WithInline`, `WithInput`, `WithOutput`, `WithReportFocus` are ignored | `window.Options` selects the canvas; `Theme`/`Fonts` apply; page-irrelevant window options are ignored |
 
@@ -1272,6 +1272,35 @@ func View(s *State, ctx flatte.RenderContext) flatte.Frame {
 }
 ```
 
+Document windows and tabs: declare every window from state — the main one
+too, with ID `""` — and the app owns them all. One state and one loop serve
+every window; `RenderContext.Window` says which one `View` draws.
+
+```go
+func Windows(s *State) []flatte.Window {
+	var out []flatte.Window
+	for _, d := range s.docs { // d.id "" is the main window
+		out = append(out, flatte.Window{ID: d.id, TabGroup: "docs",
+			TabWith: d.openedFrom, File: d.path, Edited: d.dirty()})
+	}
+	return out
+}
+```
+
+| Field / event | macOS window | Terminal, browser |
+|---|---|---|
+| `Window{ID: ""}` declared | The app owns the main window: its close button is a `WindowCloseRequest`; undeclared, it hides and Run goes on with no window until `fx.Quit` | Ignored (the main window is the screen or page) |
+| `TabGroup` | Windows sharing it tab together (the system's tab preference, Window ▸ Merge All Windows, ⌘\`, dragging a tab out); their tab bar shows a "+" | Ignored |
+| `TabWith` | Opening, the window becomes the next tab of that open window | Ignored |
+| `File`, `Edited` | The title bar's proxy icon and the close button's unsaved dot, kept current | Ignored |
+| `WindowEvent{Kind: WindowNewTab, Window}` | The tab bar's "+" in `Window`: declare one with `TabWith: Window` | Never sent |
+| `WindowEvent{Kind: WindowReopen}` | The Dock icon clicked with no window showing: an app that declares its main window opens one; otherwise the main window shows again by itself | Never sent |
+| `OpenFilesEvent` | Files from Finder or the Dock: the app picks the window (the focused one, from `WindowFocused`) | Never sent |
+| `QuitRequest` (`WithQuitRequests`) | ⌘Q: ask about every edited window, then `fx.Quit()` | Ctrl+C |
+
+Menu commands arrive untagged, like keys: act on the window the last
+`WindowFocused` named. `cmd/flat-windows` is a working example (`-gui`).
+
 ## System media controls
 
 On macOS, opt in to Now Playing metadata and remote playback commands with
@@ -1318,8 +1347,9 @@ func Handle(s *State, event flatte.Event, fx flatte.Effects[State]) {
 
 - `WindowEvent{Window, Kind}`: `WindowFocused` says which window ("" the
   main one) now gets keys and pastes — keys are not tagged, so track it and
-  route keys yourself; `WindowCloseRequest` is the close button: stop
-  declaring the window to close it (or keep it to ask first).
+  route keys yourself; `WindowCloseRequest` is the close button (a tab's
+  too): stop declaring the window to close it (or keep it to ask first);
+  `WindowNewTab` and `WindowReopen` are above.
 - `MouseEvent`, `DropEvent`, and `LayoutEvent` carry `Window`; secondary
   windows get no `ResizeEvent` (their rects arrive as `LayoutEvent`s).
 - A desktop window opens real windows (`MinWidth`/`MinHeight`, `Autosave`

@@ -9,17 +9,37 @@ import (
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
-// Window is a secondary window an app declares (App.Windows). ID names it:
-// View draws it when RenderContext.Window is ID, and its events carry it.
+// Window is a window an app declares (App.Windows). ID names it: View
+// draws it when RenderContext.Window is ID, and its events carry it.
 // Width and Height are its initial content size in cells (0: 60×20);
 // MinWidth and MinHeight its smallest. Autosave, when set, names the
 // window's saved frame: a desktop host restores its position and size
 // from it. A terminal draws a window over the main frame instead.
+//
+// A desktop host also reads the rest, as declared after every change:
+// TabGroup lets windows that share it be tabs of one window (macOS
+// window tabbing: the system's tab preference, Merge All Windows, ⌘`, a
+// tab dragged out into its own window); TabWith, when it names an open
+// window as the window opens, opens it as that window's next tab. File is
+// the document the window shows (its title bar's proxy icon) and Edited
+// marks it unsaved (the close button's dot). Terminals and browsers
+// ignore them.
+//
+// Declaring the main window (ID "") hands it to the app on a desktop
+// host: from then on it is a window like the others — its close button
+// is a WindowCloseRequest, it hides while no longer declared and shows
+// again when declared, and Run goes on with no window open until the app
+// quits. Its size and look stay the host options'. Other hosts ignore a
+// Window with ID "": their main window is the terminal or the page.
 type Window struct {
 	ID                  string
 	Width, Height       int
 	MinWidth, MinHeight int
 	Autosave            string
+	TabGroup            string
+	TabWith             string
+	File                string
+	Edited              bool
 }
 
 func (w Window) size() (int, int) {
@@ -44,10 +64,19 @@ const (
 	// ⌘W). It closes when the app stops declaring it — or stays, if the app
 	// keeps it (to ask about unsaved changes, say).
 	WindowCloseRequest
+	// WindowNewTab: the user pressed the "+" of Window's tab bar (shown for
+	// windows with a TabGroup). Declare a new window with TabWith set to
+	// Window to open it as the next tab — or nothing, to ignore it.
+	WindowNewTab
+	// WindowReopen: the user asked for the app while it shows no window
+	// (clicking its Dock icon). Window is "". An app that declares its
+	// main window opens one; for other apps the host shows the main
+	// window again on its own.
+	WindowReopen
 )
 
-// WindowEvent reports a window gaining focus or the user asking to close
-// it.
+// WindowEvent reports a window gaining focus, the user asking to close
+// it or for a new tab in it, or the app being reopened.
 type WindowEvent struct {
 	Window string
 	Kind   WindowEventKind

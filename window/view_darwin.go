@@ -24,9 +24,14 @@ type windowState struct {
 	id   string
 	view objc.ID
 	// focused and closeRequested report the window becoming key and the
-	// user asking to close it (nil: closing is not asked about).
+	// user asking to close it; closeRequested returns whether the app
+	// answers (the window stays open), nil or false: it closes.
 	focused        func()
-	closeRequested func()
+	closeRequested func() bool
+	// declared is the app's Window for it as last applied (applied: once
+	// it has been).
+	declared flatte.Window
+	applied  bool
 	// follow re-resolves th from the system appearance (dark) as it
 	// changes; set when Options does not pin a theme or appearance.
 	follow, dark bool
