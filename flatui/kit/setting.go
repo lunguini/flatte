@@ -71,7 +71,7 @@ func (s Setting) Layout() layout.Node {
 		if s.Control != nil {
 			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control}})
 		}
-		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true}, Align: layout.AlignEnd, Children: []layout.Node{
+		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: layout.AlignEnd, Children: []layout.Node{
 			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1}, Children: col},
 			gutter,
 		}}
@@ -84,7 +84,7 @@ func (s Setting) Layout() layout.Node {
 		w = SettingControlW
 	}
 	cells := func(points int) int { return (points + 7) / 8 }
-	side := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{
+	side := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: layout.AlignCenter, Children: []layout.Node{
 		layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2, PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter, Children: []layout.Node{
 			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Children: text},
 			layout.Row{NodeBase: layout.NodeBase{W: layout.Points(w).Cells(cells(w)), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{layout.NewSpacer(), s.Control}},
@@ -93,6 +93,12 @@ func (s Setting) Layout() layout.Node {
 	}}
 	least := w + settingTextMin + settingGutterW + 32 // the gap and the row's padding
 	return layout.Fit{Preferred: side, Fallback: stacked(), MinWidth: layout.Points(least).Cells(cells(least))}
+}
+
+// access groups a setting's controls under its name, which is what a
+// screen reader calls a switch or a field that has no label of its own.
+func (s Setting) access() layout.Access {
+	return layout.Access{Role: layout.AccessGroup, Label: s.Name}
 }
 
 // A Setting's gutter, in points, inside the card's surface at its right:

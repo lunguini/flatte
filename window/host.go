@@ -26,6 +26,9 @@ type host struct {
 	session *flatte.Session
 	state   flatte.HostState
 	metrics layout.Metrics
+	// access builds every scene's accessibility tree: set once an
+	// assistive app asked a window for it (access_darwin.go).
+	access  bool
 	cancel  context.CancelFunc
 	page    bool // a browser page has no process quit or native file panels
 	started bool
@@ -1370,7 +1373,9 @@ func (s *surface) render() layout.Scene {
 			root = layout.Text{String: frame.Content}
 			s.cursor = frame.Cursor
 		}
-		laid := h.survive("Layout", func() { s.scene = layout.LayoutScene(root, s.width, s.height, h.metrics) })
+		m := h.metrics
+		m.Access = h.access
+		laid := h.survive("Layout", func() { s.scene = layout.LayoutScene(root, s.width, s.height, m) })
 		s.dirty = false
 		if !laid { // the last scene stays
 			return s.scene

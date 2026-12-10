@@ -301,6 +301,8 @@ func (p *cellPainter) chrome(n Node, r, clip rect[int]) {
 	paintChrome(n, Rect(r), p.buf, Rect(clip))
 }
 
+func (p *cellPainter) exit(Node) {}
+
 func (p *cellPainter) layer(r rect[int], seeThrough bool) {
 	p.order++
 	if seeThrough {

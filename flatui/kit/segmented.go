@@ -40,13 +40,15 @@ func (s Segmented) Layout() layout.Node {
 		// The control's focus lands on it alone. A plain Button fills the
 		// track's height and centers its label, a step from either side.
 		kids[i] = layout.Button{
-			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box},
-			Label:    o, Style: style, Plain: true, Focused: chosen && s.Focused,
+			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box,
+				Access: layout.Access{Role: layout.AccessRadio, Label: o, Checked: chosen}},
+			Label: o, Style: style, Plain: true, Focused: chosen && s.Focused,
 		}
 	}
 	wide := layout.Row{
-		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillLift, Round: true}},
-		Align:    layout.AlignStretch, Children: kids,
+		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillLift, Round: true},
+			Access: layout.Access{Role: layout.AccessGroup}},
+		Align: layout.AlignStretch, Children: kids,
 	}
 	return layout.Fit{Preferred: wide, Fallback: s.popup()}
 }

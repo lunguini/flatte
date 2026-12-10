@@ -49,6 +49,10 @@ type Metrics struct {
 	// MeasureProse sets text as the backend draws a grid's prose lines
 	// (Text.Prose); nil where it draws none (a terminal).
 	MeasureProse ProseMeasure
+	// Access builds the scene's accessibility tree (Scene.Access). A GUI
+	// host sets it once an assistive app (VoiceOver) asks for the tree, so
+	// frames cost nothing for it before.
+	Access bool
 }
 
 // Sizes are a points backend's design-system lengths (theme.Sizes).
@@ -480,12 +484,15 @@ func (CellsOp) isOp()     {}
 func (LayerOp) isOp()     {}
 
 // Scene is a frame solved in points: its drawing operations, the rect of
-// every ID'd node, and the paint-order hit list.
+// every ID'd node, its accessibility tree, and the paint-order hit list.
 type Scene struct {
 	Ops   []Op
 	Rects map[string]PointRect
-	hits  []hitOf[float64]
-	tips  []tip
+	// Access is the frame's accessibility tree, parents before their
+	// children (see AccessNode); a GUI host exposes it to VoiceOver.
+	Access []AccessNode
+	hits   []hitOf[float64]
+	tips   []tip
 }
 
 // tip is a node's tooltip over its visible area, in paint order; an empty
@@ -555,7 +562,7 @@ func LayoutScene(root Node, width, height float64, m Metrics) Scene {
 	for id, r := range s.rects {
 		rects[id] = PointRect(r)
 	}
-	return Scene{Ops: p.ops, Rects: rects, hits: s.hits, tips: p.tips}
+	return Scene{Ops: p.ops, Rects: rects, Access: p.access.nodes, hits: s.hits, tips: p.tips}
 }
 
 // pointMetric is the metric for Metrics.
@@ -832,6 +839,7 @@ type scenePainter struct {
 	m         pointMetric
 	ops       []Op
 	tips      []tip
+	access    accessTree
 	id        string      // the node being painted's ID, for its BoxOp
 	scale     []float64   // the Text being painted's per-line zoom (its CellsOp's)
 	scaleFrom int         // and its first scaled column
@@ -928,6 +936,8 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	if !p.visible(r, clip) {
 		return nil
 	}
+	opsFrom := len(p.ops)
+	defer func() { p.accessLeaf(n, r, clip, opsFrom) }()
 	var hits []hitOf[float64]
 	p.id = getID(n)
 	p.tooltip(n, r, clip)
@@ -1085,7 +1095,32 @@ func (p *scenePainter) runHits(l Label, content PointRect, clip rect[float64]) [
 	return hits
 }
 
+// accessLeaf records leaf n in the accessibility tree; its ops start at
+// index from.
+func (p *scenePainter) accessLeaf(n Node, r, clip rect[float64], from int) {
+	if !p.m.Access {
+		return
+	}
+	var grid *CellsOp
+	for _, op := range p.ops[from:] {
+		if c, ok := op.(CellsOp); ok {
+			grid = &c
+			break
+		}
+	}
+	p.access.leaf(n, PointRect(intersectOf[float64](p.m, r, clip)), grid)
+}
+
+func (p *scenePainter) exit(Node) {
+	if p.m.Access {
+		p.access.exit()
+	}
+}
+
 func (p *scenePainter) chrome(n Node, r, clip rect[float64]) {
+	if p.m.Access {
+		p.access.enter(n, PointRect(intersectOf[float64](p.m, r, clip)))
+	}
 	if !p.visible(r, clip) {
 		return
 	}
@@ -1099,6 +1134,7 @@ func (p *scenePainter) chrome(n Node, r, clip rect[float64]) {
 }
 
 func (p *scenePainter) layer(r rect[float64], seeThrough bool) {
+	p.access.layer++
 	p.ops = append(p.ops, LayerOp{Rect: PointRect(r), SeeThrough: seeThrough})
 	p.tips = append(p.tips, tip{area: PointRect(r)})
 }

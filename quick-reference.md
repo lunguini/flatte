@@ -413,6 +413,7 @@ shared geometry and add their own fields.
 | `Over` | `bool` | With `Anchor`, place the `Overlay` over the anchor instead of below it: centered on it across, level with its top, at its own size, inside the frame (a title bar search field opening into its results). `Beside` wins. |
 | `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). Placed on a laid-out `Anchor`, `Grow` and `Auto` share the anchor's size, so `Grow(1)` covers it in the frame being drawn. |
 | `Tooltip` | `string` | Help text a window shows while the pointer rests on the node (the innermost one with a tooltip): a raised bubble the window draws near the pointer after about 0.6s, hidden by a press or moving off; the terminal ignores it. |
+| `Access` | `Access` | What the node is to a screen reader (VoiceOver), where its kind does not say: `Role` (`AccessRow`, `AccessTab`, `AccessTabGroup`, `AccessList`, `AccessMenu`/`AccessMenuItem`, `AccessGroup`, `AccessHidden`, or a control role), `Label`, `Value`, `Selected`, `Checked`. Usually none: see [Accessibility](#accessibility). The terminal ignores it. |
 | `ID` | `string` | Record this node's solved rect under `ID` for hit-testing. |
 | `Chrome` | `func(Rect) string` | Custom container decoration (styled border, background, title) painted under the children in place of the default `Pad`/`Box` fill; layout inset still comes from `Pad` and the border. Terminal-only: prefer `Box` when it can say what you need. |
 | `Box` | `Box` | Semantic decoration: `Border` (`BorderNone`, `BorderRounded`, `BorderNormal`), `BorderColor`, `Background`, `Selected`, `Round`, `Title`, `TitleStyle`. A border adds one inset cell per side; `Box.Border` wins over `Bordered`. `Background` is behind the content: leaf cells without their own background keep it. `Selected` makes a window highlight the node; the terminal adds nothing (the app's markers show selection). `Round` asks a window to round a background's corners (a pill when one line tall); the terminal draws it square. `Title` labels a border: the terminal writes ` Title ` in `TitleStyle` into the top rule, a window sets it in the stroke. `Fill` (`FillSurface`, `FillField`, `FillSeparator`) is a background by theme role when `Background` is nil: a window paints the current theme's color and follows the light/dark switch; terminals ignore it. Give a `FillSeparator` node a hairline size such as `Points(1)`. |
@@ -993,6 +994,38 @@ frame tree instead of being rendered and positioned by hand:
 | `flatui.TextField` | `Handle(id, ev, fx) bool` is the whole of a text input: give it the field's keys (while focused, after the app's own), pastes and clipboard answers, pointer events, and menu choices. It types, moves, selects, cuts, copies, pastes, undoes, and redoes (Cmd or Ctrl X/C/V/Z, Shift+Z; see `EditCommand`). Return `EditMenu()` from `App.ContextMenu` for its ID, and route an app's own Edit menu with `Do(flatui.EditCopy, fx)`. Underneath, `Edit(key) bool` is the keys alone — typing, Home/End, Cmd+Left/Right, Alt/Ctrl word arrows, Shift selection, Cmd+A, Ctrl+A/E/U/K/W, modified Backspace/Delete; Enter, Escape, Tab, and vertical movement are always the app's. What the app sets itself (`InsertText`, `Value`) is not the user's to undo. `Layout(id, focused)` shows the value and caret. |
 | `flatui.Select` | A dropdown: `LayoutWithButton(layout.Button{NodeBase: layout.NodeBase{ID: id}, Focused: focused})` supplies normal button sizing/style/tooltip; an empty label uses the selected value and disclosure mark. `Layout(id, focused)` is a `Button` showing the value and ▾ plus, while open, its options as an overlay anchored under it (rows `id:option:i`); `Click(target, id)` opens/closes or chooses; `Open`/`MoveUp`/`MoveDown`/`Confirm`/`Close` for keys. Option rows have GUI item padding, and the popup measures its labels in the active font. |
 | `flatui.Textarea` | `Handle`, `Do`, `EditMenu`, and `HandleMouse` as `TextField`'s; `Edit(key) bool` applies multi-line typing, Home/End, Cmd+Left/Right line moves, Alt/Ctrl word arrows, Shift selection, Cmd+A, Ctrl+A/E/U/K/W, and modified Backspace/Delete; Enter, Escape, Tab, and vertical movement remain app-owned. `Layout(id, focused)` shows the value, cursor, selection, soft-wrap, and scroll — in the terminal the same cells as `ViewWithSelection`. Size it from the node's rect (`LayoutEvent`). In a window it wraps by words in the UI font; use the events' carets for clicks and ↑/↓ (`MoveTo`, `MoveToSelecting`), and `SelectAll`. |
+
+### Accessibility
+
+A window exposes every frame to VoiceOver from the layout tree, with no
+app code for most of it. Roles come from the nodes: a `Button` is a
+button (its `Label`, else its `Tooltip`, is what VoiceOver reads), a
+`Toggle` a checkbox, switch or radio button, a `Slider` a slider, an
+`Input` a text field (a text area when `Multiline`), a `Label` static
+text, a `Text` with a caret a text area (its visible text and caret line),
+a `Meter` a progress indicator, and a container with an `ID` and an
+`Interactive` box a button. Kit components set their own roles: `ListRow`
+is a row, `Tabs` a tab group of tabs, `Segmented` a group of radio
+buttons, a `Setting` a group named by its name. A row, a tab or a button
+reads the text inside it as its label; buttons inside it (a tab's close)
+stay buttons of their own. Pressing an element clicks its middle, so the
+app sees an ordinary `MouseEvent` on the node.
+
+Say what a node is when its kind does not:
+
+```go
+layout.Row{NodeBase: layout.NodeBase{ID: "rail.files", Tooltip: "Explorer",
+	Box: layout.Box{Interactive: true}}, Children: icon}            // a button named "Explorer"
+layout.Col{NodeBase: layout.NodeBase{Access: layout.Access{Role: layout.AccessList, Label: "Problems"}}, Children: rows}
+layout.Label{NodeBase: layout.NodeBase{Access: layout.Access{Label: "3 problems"}}, Text: "⚠ 3"}
+layout.Col{NodeBase: layout.NodeBase{Access: layout.Access{Role: layout.AccessHidden}}, Children: decoration}
+```
+
+An icon-only control needs a `Tooltip` (or `Access.Label`) to be named.
+The tree is built only after an assistive app asks for it
+(`layout.Metrics.Access`; `Scene.Access` holds it), so frames cost nothing
+for it otherwise. Tests read it with `layout.LayoutScene` and
+`Metrics{..., Access: true}`.
 
 ### Geometry-based hit-testing
 

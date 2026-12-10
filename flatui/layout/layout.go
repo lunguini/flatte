@@ -297,6 +297,12 @@ type NodeBase struct {
 	// (the innermost node with one); the terminal ignores it.
 	Tooltip string
 
+	// Access describes the node to assistive technology (VoiceOver) where
+	// its kind does not: a row, a tab or a menu item's role, a label for
+	// an icon. Most nodes need none (see AccessAuto); the terminal
+	// ignores it.
+	Access Access
+
 	// Anchor places an Overlay next to the node with this ID instead of
 	// centered on the frame: just below it and left-aligned to it, above
 	// it when there is no room below, kept inside the frame — for a

@@ -233,7 +233,7 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 		box = layout.Box{}
 	}
 	box.ReportLeave = t.Held > 0
-	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.BarSize(), Box: box}, Align: layout.AlignStretch, Children: kids}
+	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.BarSize(), Box: box, Access: layout.Access{Role: layout.AccessTabGroup}}, Align: layout.AlignStretch, Children: kids}
 }
 
 // insertLine is InsertAt's accent bar, w points wide.
@@ -343,7 +343,8 @@ func (t Tabs) tab(tab Tab, active bool) layout.Node {
 	// The close action is inset from the right edge as the tab's start is
 	// from the left.
 	return layout.Row{
-		NodeBase: layout.NodeBase{ID: tab.ID, W: w, H: layout.Grow(1), Gap: 1, PadLeft: 1, PadRight: 1, Box: box},
-		Align:    layout.AlignCenter, Children: parts,
+		NodeBase: layout.NodeBase{ID: tab.ID, W: w, H: layout.Grow(1), Gap: 1, PadLeft: 1, PadRight: 1, Box: box,
+			Access: layout.Access{Role: layout.AccessTab, Selected: active}},
+		Align: layout.AlignCenter, Children: parts,
 	}
 }

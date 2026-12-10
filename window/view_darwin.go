@@ -192,6 +192,7 @@ func register(st *windowState) {
 func unregister(st *windowState) {
 	delete(states, st.view)
 	delete(byWindow, st.window)
+	dropAccess(st)
 	st.stopPacing()
 	if st.effect != 0 {
 		st.effect.Send(sel("release"))
@@ -288,7 +289,7 @@ func registerViewClass() (objc.Class, error) {
 			objc.GetClass("NSView"),
 			[]*objc.Protocol{objc.GetProtocol("NSTextInputClient")},
 			nil,
-			viewMethods(),
+			append(viewMethods(), accessViewMethods()...),
 		)
 	})
 	return viewClass, viewClassErr

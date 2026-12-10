@@ -103,6 +103,7 @@ func (st *windowState) drawView() {
 		carets = append(carets, p.caret)
 	}
 	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated || p.moving}
+	st.accessFrameDrawn()
 	st.applyFrame()
 }
 

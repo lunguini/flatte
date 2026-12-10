@@ -1224,6 +1224,25 @@ flatui/kit package kit
   struct ToggleButton fields=6 comparable=true
   type Tone int
 flatui/layout package layout
+  const AccessAuto AccessRole = 0
+  const AccessButton AccessRole = 3
+  const AccessCheckbox AccessRole = 4
+  const AccessGroup AccessRole = 2
+  const AccessHidden AccessRole = 1
+  const AccessImage AccessRole = 11
+  const AccessList AccessRole = 13
+  const AccessMenu AccessRole = 17
+  const AccessMenuItem AccessRole = 18
+  const AccessProgress AccessRole = 12
+  const AccessRadio AccessRole = 6
+  const AccessRow AccessRole = 14
+  const AccessSlider AccessRole = 7
+  const AccessSwitch AccessRole = 5
+  const AccessTab AccessRole = 16
+  const AccessTabGroup AccessRole = 15
+  const AccessText AccessRole = 10
+  const AccessTextArea AccessRole = 9
+  const AccessTextField AccessRole = 8
   const AlignCenter Align = 2
   const AlignEnd Align = 3
   const AlignStart Align = 1
@@ -1415,6 +1434,7 @@ flatui/layout package layout
   method *LineScale.At(y int) float64
   method *Spacer.Render(r Rect) string
   method *Spacer.WithBackground(c color.Color) *Spacer
+  method AccessRole.Group() bool
   method Button.Render(r Rect) string
   method Button.Size()(Size, Size)
   method CellSize.Cells(r PointRect) Rect
@@ -1544,6 +1564,30 @@ flatui/layout package layout
   methodset Text.IsOverlay() bool
   methodset Toggle.GetID() string
   methodset Toggle.IsOverlay() bool
+  type Access struct
+  field Access.Role AccessRole [order=0]
+  field Access.Label string [order=1]
+  field Access.Value string [order=2]
+  field Access.Selected bool [order=3]
+  field Access.Checked bool [order=4]
+  struct Access fields=5 comparable=true
+  type AccessNode struct
+  field AccessNode.Role AccessRole [order=0]
+  field AccessNode.ID string [order=1]
+  field AccessNode.Label string [order=2]
+  field AccessNode.Value string [order=3]
+  field AccessNode.Help string [order=4]
+  field AccessNode.Rect PointRect [order=5]
+  field AccessNode.Parent int [order=6]
+  field AccessNode.Layer int [order=7]
+  field AccessNode.Checked bool [order=8]
+  field AccessNode.Selected bool [order=9]
+  field AccessNode.Disabled bool [order=10]
+  field AccessNode.Focused bool [order=11]
+  field AccessNode.Caret int [order=12]
+  field AccessNode.CaretLine int [order=13]
+  struct AccessNode fields=14 comparable=true
+  type AccessRole int
   type Align int
   type Backdrop struct
   field Backdrop.Source image.Image [order=0]
@@ -1789,7 +1833,8 @@ flatui/layout package layout
   field Metrics.Faces map[Face] CellSize [order=10]
   field Metrics.RunRects func(runs[]Run, width float64, wrap bool, align Align) map[string][]PointRect [order=11]
   field Metrics.MeasureProse ProseMeasure [order=12]
-  struct Metrics fields=13 comparable=false
+  field Metrics.Access bool [order=13]
+  struct Metrics fields=14 comparable=false
   type Node interface
   interface Node method Render(r Rect) string
   interface Node method Size()(w Size, h Size)
@@ -1808,14 +1853,15 @@ flatui/layout package layout
   field NodeBase.Chrome func(r Rect) string [order=11]
   field NodeBase.Box Box [order=12]
   field NodeBase.Tooltip string [order=13]
-  field NodeBase.Anchor string [order=14]
-  field NodeBase.Beside bool [order=15]
-  field NodeBase.NoPadding bool [order=16]
-  field NodeBase.ItemPadding bool [order=17]
-  field NodeBase.PanePadding bool [order=18]
-  field NodeBase.At *Point [order=19]
-  field NodeBase.Over bool [order=20]
-  struct NodeBase fields=21 comparable=false
+  field NodeBase.Access Access [order=14]
+  field NodeBase.Anchor string [order=15]
+  field NodeBase.Beside bool [order=16]
+  field NodeBase.NoPadding bool [order=17]
+  field NodeBase.ItemPadding bool [order=18]
+  field NodeBase.PanePadding bool [order=19]
+  field NodeBase.At *Point [order=20]
+  field NodeBase.Over bool [order=21]
+  struct NodeBase fields=22 comparable=false
   type Op interface
   interface Op method isOp()
   type Point struct
@@ -1857,9 +1903,10 @@ flatui/layout package layout
   type Scene struct
   field Scene.Ops []Op [order=0]
   field Scene.Rects map[string] PointRect [order=1]
-  field Scene.<unexported> []hitOf[float64] [order=2]
-  field Scene.<unexported> []tip [order=3]
-  struct Scene fields=4 comparable=false
+  field Scene.Access []AccessNode [order=2]
+  field Scene.<unexported> []hitOf[float64] [order=3]
+  field Scene.<unexported> []tip [order=4]
+  struct Scene fields=5 comparable=false
   type Scroll struct
   field Scroll.NodeBase NodeBase [order=0]
   field Scroll.OffsetY int [order=1]

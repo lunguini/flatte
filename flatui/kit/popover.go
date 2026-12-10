@@ -167,7 +167,7 @@ func (p Popover) list() layout.Node {
 	return layout.Col{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
 		edge,
 		layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
-			side, layout.Col{NodeBase: layout.NodeBase{W: w, NoPadding: true}, Children: items}, side,
+			side, layout.Col{NodeBase: layout.NodeBase{W: w, NoPadding: true, Access: layout.Access{Role: layout.AccessList}}, Children: items}, side,
 		}},
 		edge,
 	}}

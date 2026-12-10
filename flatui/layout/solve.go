@@ -784,6 +784,8 @@ func scrollContentOf[T unit](h sized[T], viewport T) T {
 type painter[T unit] interface {
 	leaf(n Node, r, clip rect[T]) []hitOf[T]
 	chrome(n Node, r, clip rect[T])
+	// exit follows a container's children (chrome came before them).
+	exit(n Node)
 	// layer starts an overlay layer at r: cleared, unless seeThrough.
 	layer(r rect[T], seeThrough bool)
 }
@@ -994,6 +996,7 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 	}
 	if s.paint != nil {
 		s.paint.chrome(n, r, s.clip)
+		defer s.paint.exit(n)
 	}
 	allChildren := container.GetChildren()
 	children := nonOverlayChildren(allChildren)
@@ -1055,6 +1058,7 @@ func (s *solver[T]) walkScroll(n Node, sc scroller, r rect[T]) {
 	m := s.m
 	if s.paint != nil {
 		s.paint.chrome(n, r, s.clip)
+		defer s.paint.exit(n)
 	}
 	child, offset := sc.scroll()
 	if child == nil {

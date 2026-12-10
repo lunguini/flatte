@@ -204,8 +204,9 @@ func (r ListRow) Layout() layout.Node {
 		box.Fill = layout.FillSelectionInactive
 	}
 	return layout.Row{
-		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip},
-		Align:    layout.AlignCenter, Children: kids,
+		NodeBase: layout.NodeBase{ID: r.ID, H: layout.RowSize(), Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip,
+			Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}},
+		Align: layout.AlignCenter, Children: kids,
 	}
 }
 
