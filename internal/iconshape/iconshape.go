@@ -282,14 +282,16 @@ func hexagon() Shape {
 	return Shape{Strokes: []Stroke{closed(pts...)}}
 }
 
-// puzzle is a square piece with a round knob on its top edge and one on
-// its right.
+// puzzle is a square piece with a round knob, on a neck, on its top edge
+// and one on its right.
 func puzzle() Shape {
-	const left, right, top, bottom, r = -0.4, 0.26, -0.2, 0.3, 0.13
-	pts := []Point{{left, top}, {-0.2, top}}
-	pts = append(pts, arc(Point{-0.07, top}, r, r, 180, 360)...)
-	pts = append(pts, Point{right, top}, Point{right, 0.0})
-	pts = append(pts, arc(Point{right, 0.11}, r, r, 270, 450)...)
+	const left, right, top, bottom = -0.4, 0.2, -0.2, 0.4
+	const r, lift, neck = 0.14, 0.1, 0.098 // the knob's radius, how far its centre stands off the edge, half its neck
+	const tx, ry = -0.1, 0.1               // where on the edges the knobs sit
+	pts := []Point{{left, top}, {tx - neck, top}}
+	pts = append(pts, arc(Point{tx, top - lift}, r, r, 134, 406)...)
+	pts = append(pts, Point{right, top}, Point{right, ry - neck})
+	pts = append(pts, arc(Point{right + lift, ry}, r, r, 224, 496)...)
 	pts = append(pts, Point{right, bottom}, Point{left, bottom})
 	return Shape{Strokes: []Stroke{closed(pts...)}}
 }
