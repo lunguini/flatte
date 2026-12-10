@@ -47,7 +47,7 @@ type theme struct {
 	// ansi is the palette cell grids draw ANSI colors 0–15 in.
 	ansi [16]color.Color
 	// pal and ts are the design palette and type scale layout's newer
-	// roles resolve in (resolveStyle).
+	// roles resolve in (layout.TextStyle.Look).
 	pal *ds.Palette
 	ts  ds.TypeScale
 	// lk is the control recipe: radii, washes, focus (Theme.look).
@@ -307,11 +307,8 @@ func (th theme) font(k fontKey) font {
 }
 
 func (th theme) styleFont(s layout.TextStyle) font {
-	kern := 0.0
-	if s.Role == layout.TextCaption { // the type scale's tracking, in ems of the caption's size
-		kern = th.ts.Caption.Tracking
-	}
-	s = resolveStyle(s, th.pal, th.ts)
+	look := s.Look(th.pal, th.ts)
+	s, kern := look.Style, look.Tracking // tracking in ems of the size
 	if kern != 0 {
 		size := s.Size
 		if size <= 0 {
@@ -902,7 +899,7 @@ func strokeRect(r layout.PointRect, width float64) CGRect {
 }
 
 func (p *painter) roleColor(s layout.TextStyle) rgba {
-	s = resolveStyle(s, p.th.pal, p.th.ts)
+	s = s.Look(p.th.pal, p.th.ts).Style
 	return roleRGBA(s, p.th.text, p.th.subtle, p.th.title)
 }
 

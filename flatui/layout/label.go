@@ -283,7 +283,7 @@ func (l Label) runs() []Run {
 // cased is text as its role shows it: captions in upper case, in every
 // renderer (so a GUI measures what it draws).
 func cased(text string, s TextStyle) string {
-	if s.Role == TextCaption {
+	if s.upper() {
 		return strings.ToUpper(text)
 	}
 	return text

@@ -25,7 +25,7 @@ type canvasFont struct {
 
 func (t canvasTextLayout) font(style layout.TextStyle) canvasFont {
 	th := t.theme
-	style = resolveStyle(style, th.palette(), th.typeScale())
+	style = style.Look(th.palette(), th.typeScale()).Style
 	size, family := th.FontSize, th.Font
 	if style.Role == layout.TextCode { // the code font at the code size
 		size, family = th.monoSize(), th.MonoFont

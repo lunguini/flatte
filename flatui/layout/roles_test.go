@@ -124,3 +124,42 @@ func TestCaptionIsUpperCaseInEveryHost(t *testing.T) {
 		t.Fatalf("points: %q", texts)
 	}
 }
+
+// Look is the one decision of how a text role is set: size, weight,
+// case, tracking and color from the theme, the role left one a renderer
+// has a font for.
+func TestTextStyleLook(t *testing.T) {
+	d := theme.Default()
+	p, ts := &d.Dark, d.Type
+	for _, c := range []struct {
+		name string
+		in   TextStyle
+		want TextLook
+	}{
+		{"caption", TextStyle{Role: TextCaption}, TextLook{Style: TextStyle{Role: TextBody, Size: ts.Caption.Size, Bold: true, Fg: p.TextMuted}, Tracking: ts.Caption.Tracking, Upper: true}},
+		{"caption sized", TextStyle{Role: TextCaption, Size: 20, Color: ColorAccent}, TextLook{Style: TextStyle{Role: TextBody, Size: 20, Bold: true, Color: ColorAccent, Fg: p.Accent}, Tracking: ts.Caption.Tracking, Upper: true}},
+		{"meta", TextStyle{Role: TextMeta}, TextLook{Style: TextStyle{Role: TextBody, Size: ts.Meta.Size, Fg: p.TextSecondary}}},
+		{"strong", TextStyle{Role: TextStrong}, TextLook{Style: TextStyle{Role: TextBody, Bold: true}}},
+		{"page title", TextStyle{Role: TextPageTitle}, TextLook{Style: TextStyle{Role: TextTitle, Size: ts.PageTitle.Size}}},
+		{"body", TextStyle{}, TextLook{}},
+		{"code danger", TextStyle{Role: TextCode, Color: ColorDanger}, TextLook{Style: TextStyle{Role: TextCode, Color: ColorDanger, Fg: p.Danger}}},
+	} {
+		if got := c.in.Look(p, ts); !sameLook(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func sameLook(a, b TextLook) bool {
+	fg := func(c color.Color) any {
+		if c == nil {
+			return nil
+		}
+		return color.NRGBAModel.Convert(c)
+	}
+	if fg(a.Style.Fg) != fg(b.Style.Fg) {
+		return false
+	}
+	a.Style.Fg, b.Style.Fg = nil, nil
+	return a.Style == b.Style && a.Tracking == b.Tracking && a.Upper == b.Upper
+}

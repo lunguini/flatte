@@ -233,6 +233,68 @@ func TextColorOf(p *theme.Palette, s TextStyle) color.Color {
 	return p.Text
 }
 
+// TextLook is how a renderer sets a TextStyle in a theme (TextStyle.Look).
+type TextLook struct {
+	// Style is the style with its role's size, weight and color filled
+	// in, its Role left one a renderer has a font for: Body, Title, Subtle
+	// or Code. Fg stays nil for text in the renderer's own text color.
+	Style TextStyle
+	// Tracking is the letter spacing, in ems of the size (a caption's).
+	Tracking float64
+	// Upper is text drawn in upper case (a caption; a Label's text
+	// already is, so a renderer measures what it draws).
+	Upper bool
+}
+
+// Look is the one place the text roles are decided, for the window
+// painters and terminal cells alike: captions and meta a size from ts and
+// a color from p (muted, secondary), captions upper case, tracked and
+// bold at a semibold weight, strong text bold, page titles a title at
+// their size, and a Color role an explicit Fg. A Size, Bold or Fg already
+// set wins. Body, title, subtle and code text keep their role, so the
+// renderer's own fonts apply.
+func (s TextStyle) Look(p *theme.Palette, ts theme.TypeScale) TextLook {
+	l := TextLook{Upper: s.upper()}
+	size := func(spec theme.TextSpec) {
+		if s.Size == 0 {
+			s.Size = spec.Size
+		}
+	}
+	switch s.Role {
+	case TextCaption:
+		size(ts.Caption)
+		s.Bold = s.Bold || ts.Caption.Weight >= 600
+		l.Tracking = ts.Caption.Tracking
+		s.Role = TextBody
+		if s.Fg == nil && s.Color == ColorDefault {
+			s.Fg = p.TextMuted
+		}
+	case TextMeta:
+		size(ts.Meta)
+		s.Role = TextBody
+		if s.Fg == nil && s.Color == ColorDefault {
+			s.Fg = p.TextSecondary
+		}
+	case TextStrong:
+		s.Bold = true
+		s.Role = TextBody
+	case TextPageTitle:
+		size(ts.PageTitle)
+		s.Role = TextTitle
+	}
+	if s.Fg == nil && s.Color != ColorDefault {
+		s.Fg = TextColorOf(p, s)
+	}
+	l.Style = s
+	return l
+}
+
+// upper reports text of the style drawn in upper case: a caption.
+func (s TextStyle) upper() bool { return s.Role == TextCaption }
+
+// cellType is the type scale terminal cells decide weights from.
+var cellType = theme.Default().Type
+
 // cellPalette is the palette terminal cells resolve roles from; nil keeps
 // the terminal's own colors (the look before themes).
 var cellPalette atomic.Pointer[theme.Palette]
@@ -242,22 +304,19 @@ var cellPalette atomic.Pointer[theme.Palette]
 // the app's theme (flatte.WithTheme); a window resolves roles itself.
 func UseCellTheme(p *theme.Palette) { cellPalette.Store(p) }
 
-// themed is s's terminal style with p's colors: weights by role (captions
-// upper case, titles and strong text bold), colors by role.
+// themed is s's terminal style with p's colors: weights and case by role
+// (Look; titles bold, as a terminal has no title font), colors by role.
 func (s TextStyle) themed(st lipgloss.Style, p *theme.Palette) lipgloss.Style {
 	st = st.Foreground(TextColorOf(p, s))
-	switch s.Role {
-	case TextTitle, TextPageTitle, TextStrong, TextCaption:
+	l := s.Look(p, cellType)
+	if l.Style.Bold || l.Style.Role == TextTitle {
 		st = st.Bold(true)
 	}
-	if s.Role == TextCaption {
+	if l.Upper {
 		st = st.Transform(strings.ToUpper)
 	}
 	if s.Bg != nil {
 		st = st.Background(s.Bg)
-	}
-	if s.Bold {
-		st = st.Bold(true)
 	}
 	if s.Italic {
 		st = st.Italic(true)

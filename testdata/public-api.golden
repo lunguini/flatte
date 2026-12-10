@@ -1503,6 +1503,7 @@ flatui/layout package layout
   method Slider.ValueAt(x int, width int) float64
   method Text.Render(r Rect) string
   method Text.Size()(Size, Size)
+  method TextStyle.Look(p*theme.Palette, ts theme.TypeScale) TextLook
   method TextStyle.Render(text string) string
   method Toggle.Render(r Rect) string
   method Toggle.Size()(Size, Size)
@@ -1975,6 +1976,11 @@ flatui/layout package layout
   field Text.Prose []ProseLine [order=10]
   struct Text fields=11 comparable=false
   type TextColor int
+  type TextLook struct
+  field TextLook.Style TextStyle [order=0]
+  field TextLook.Tracking float64 [order=1]
+  field TextLook.Upper bool [order=2]
+  struct TextLook fields=3 comparable=true
   type TextOp struct
   field TextOp.Rect PointRect [order=0]
   field TextOp.Clip PointRect [order=1]

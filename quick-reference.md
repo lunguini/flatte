@@ -596,7 +596,11 @@ buttons stay as written), `TextMeta` (paths, counts, a row's second line), `Text
 names and signatures: a window sets it in the theme's code font,
 `window.Theme.MonoFont`, at the code size; a terminal as body text), and `TextStyle.Color` names a color by role
 (`ColorSecondary`, `ColorMuted`, `ColorAccent`, `ColorOnAccent`,
-`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, …). Box fills by
+`ColorSuccess`, `ColorWarning`, `ColorDanger`, `ColorInfo`, …).
+`TextStyle.Look(palette, typeScale)` is where every host decides these
+(a `TextLook`: the style with its role's size, weight and color filled
+in, plus `Tracking` and `Upper`); a renderer of your own calls it rather
+than re-deciding the roles. Box fills by
 role follow the same palette: `FillCanvas`, `FillChrome` (headers,
 sidebars), `FillContent` (where work is read), `FillRaised`, `FillAccent`,
 `FillSelection` / `FillSelectionInactive` (`FillSelectionRaised` for a row

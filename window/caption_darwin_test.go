@@ -13,7 +13,7 @@ func TestCaptionIsTracked(t *testing.T) {
 		t.Fatal(err)
 	}
 	cap := darkTheme.styleFont(layout.TextStyle{Role: layout.TextCaption})
-	plain := darkTheme.styleFont(resolveStyle(layout.TextStyle{Role: layout.TextCaption}, darkTheme.pal, darkTheme.ts))
+	plain := darkTheme.styleFont(layout.TextStyle{Role: layout.TextCaption}.Look(darkTheme.pal, darkTheme.ts).Style)
 	if cap.kern <= 0 || plain.kern != 0 {
 		t.Fatalf("kern: caption %v, plain %v", cap.kern, plain.kern)
 	}
