@@ -409,6 +409,7 @@ shared geometry and add their own fields.
 | `Overlay` | `bool` | Treat this node as a centered overlay layer (see below). An overlay does not size its parent. |
 | `Anchor` | `string` | For an `Overlay`: place it just below the node with this ID, left-aligned, above it when there is no room, inside the frame (dropdowns, context menus). An anchor not laid out centers it. |
 | `Beside` | `bool` | With `Anchor`, place the `Overlay` beside the anchor instead of below it: top-aligned, on its right, on its left when only that side has room (else the side with more), inside the frame, at its own height (a completion list's documentation). |
+| `Over` | `bool` | With `Anchor`, place the `Overlay` over the anchor instead of below it: centered on it across, level with its top, at its own size, inside the frame (a title bar search field opening into its results). `Beside` wins. |
 | `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). Placed on a laid-out `Anchor`, `Grow` and `Auto` share the anchor's size, so `Grow(1)` covers it in the frame being drawn. |
 | `Tooltip` | `string` | Help text a window shows while the pointer rests on the node (the innermost one with a tooltip): a raised bubble the window draws near the pointer after about 0.6s, hidden by a press or moving off; the terminal ignores it. |
 | `ID` | `string` | Record this node's solved rect under `ID` for hit-testing. |
@@ -645,8 +646,11 @@ A long list of choices reads best as a searchable dropdown:
 `flatui.Select.SetSearchable(true)` puts a query field atop its popup
 (`Edit(key)` types into it; the highlight, `Confirm` and clicks work on
 the options shown) and widens the popup to 220pt so the query has room
-beside the names. The popup is a raised menu; a window checks the chosen
-option and fills the highlighted row (a terminal marks it `> `).
+beside the names. The popup is a `kit.Popover` (the one menu recipe: a
+raised panel, rows inset, the query bare over a hairline with a search
+icon); a window checks the chosen option and fills the highlighted row (a
+terminal marks it `> `). A narrow `kit.Segmented`'s popup is the same
+recipe.
 Seeds apply on top. A scheme of your own is a `theme.Scheme` — the
 surfaces, text shades, accent, statuses and syntax colors you choose per
 appearance — and `Scheme.Theme()` derives the rest (accent family, tints,
@@ -682,6 +686,10 @@ follow them when composing beyond the kit:
   case. Two weights (400, 600).
 - **Spacing on a 4/8 grid** (`Space`), radii by size: 6 rows and badges, 8
   controls, tabs and panes, 12 popovers and cards.
+- **Every dropdown is one recipe**: `kit.Popover` — raised, hairline
+  edge, rows a step in, sentence-case group captions, a bare search field
+  over a hairline. A title bar field opens *into* its results (`Over`),
+  never a box under a box.
 - **Motion answers the user**: hover fades over 140 ms and press over
   80 ms; nothing moves on its own.
 
@@ -861,12 +869,13 @@ button with a short `Label` or an `Icon`: a control-sized square in a
 window, selected while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room — `Height` (zero: its content's), `Width`
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent and shows the `ResetID` reset, a small round button, in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room, or over it with `Over`, centered on it and level with its top, so a title bar's search field opens into its results as one surface, its `Field` row at the field's height — `Height` (zero: its content's), `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the
 top a `Header` line — a mode switch, a status, actions, a cell apart —
-an optional `Field` — a quick open's query, spanning the panel; an `Input` is drawn bare, a bar tall, its text in line with the rows' and a hairline under it, so the panel is the field —
+an optional `Field` — a quick open's query, spanning the panel; an `Input` is drawn bare, a bar tall, its text in line with the rows' and a hairline under it, so the panel is the field, `FieldIcon` (a search glass) before it in the rows' icon column —
 `Children` (past a hairline from a list under them), then `Rows
-[]kit.ListRow` as a menu: a step in from the
+[]kit.ListRow` (or `List`, a list the caller builds — a `flatui.Select`'s
+rows — inset as rows are) as a menu: a step in from the
 panel's edges in a window so the selection's rounded fill floats inside
 it, details lined up, each `Group`'s caption over its rows; `Empty` for no
 rows, `ListRows` to hold the list that many rows tall (the app scrolls and

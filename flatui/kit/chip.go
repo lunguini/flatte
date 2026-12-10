@@ -19,6 +19,9 @@ type Chip struct {
 	Tone    Tone
 }
 
+// chipIconGap is the room between a chip's icon and its text, in points.
+const chipIconGap = 3
+
 func (c Chip) Layout() layout.Node {
 	// A neutral chip's text is the accent: on the same tint as a neutral
 	// Badge, it is what says "this is a button".
@@ -32,7 +35,10 @@ func (c Chip) Layout() layout.Node {
 		if g == "" {
 			g = glyph(c.Icon)
 		}
-		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(actionPoints)}, Name: c.Icon, Text: g, Style: layout.TextStyle{Color: style.Color}})
+		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(actionPoints)}, Name: c.Icon, Text: g, Style: layout.TextStyle{Color: style.Color}},
+			// A little room between the icon and its text in a window (a
+			// terminal's glyph already has its cell).
+			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(chipIconGap).Cells(0)}})
 	}
 	kids = append(kids, layout.Label{Text: c.Text, Style: style})
 	return layout.Row{

@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -322,5 +323,41 @@ func TestPopoverBesideAnother(t *testing.T) {
 	}
 	if doc = layout.Compose(root(layout.Fixed(9)), 80, 24).Rects["doc"]; doc.H != 9 {
 		t.Fatalf("Height 9: %+v", doc)
+	}
+}
+
+// A popover Over its anchor grows out of it: centered on it, level with
+// its top, its bare field a control tall with the search icon in the
+// rows' icon column, the query's text after it.
+func TestPopoverOverItsFieldWithIcon(t *testing.T) {
+	field := layout.Input{NodeBase: layout.NodeBase{ID: "q", W: layout.Grow(1)}, Focused: true}
+	root := layout.Col{Children: []layout.Node{
+		layout.Col{NodeBase: layout.NodeBase{H: layout.Points(20)}},
+		layout.Row{Children: []layout.Node{layout.NewSpacer(), layout.Col{NodeBase: layout.NodeBase{ID: "title", W: layout.Points(200), H: layout.ControlSize()}}, layout.NewSpacer()}},
+		layout.Col{NodeBase: layout.NodeBase{H: layout.Grow(1)}},
+		Popover{ID: "pop", Anchor: "title", Over: true, FieldIcon: layout.IconSearch, Width: layout.Points(400), Field: field,
+			Rows: []ListRow{{ID: "r0", Icon: layout.IconFile, Title: "main.go"}}}.Layout(),
+	}}
+	s := layout.LayoutScene(root, 800, 500, points)
+	a, p, q := s.Rects["title"], s.Rects["pop"], s.Rects["q"]
+	if p.X+p.W/2 != a.X+a.W/2 || p.Y > a.Y || a.Y-p.Y > points.Border {
+		t.Errorf("popover %+v over the field %+v", p, a)
+	}
+	var icon, rowIcon layout.PointRect
+	for _, op := range s.Ops {
+		if o, ok := op.(layout.IconOp); ok {
+			switch o.Name {
+			case layout.IconSearch:
+				icon = o.Rect
+			case layout.IconFile:
+				rowIcon = o.Rect
+			}
+		}
+	}
+	if icon.W == 0 || icon.X != rowIcon.X || q.X < icon.X+icon.W {
+		t.Errorf("search icon %+v, row icon %+v, query %+v", icon, rowIcon, q)
+	}
+	if math.Abs((q.Y+q.H/2)-(a.Y+a.H/2)) > points.Border {
+		t.Errorf("the query %+v is not where the field %+v was", q, a)
 	}
 }

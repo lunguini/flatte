@@ -160,8 +160,10 @@ func TestSelectHasCompactNativeOuterInsetsAndInteractiveOptions(t *testing.T) {
 	selectMenu.SetOptions([]string{"First", "Second"})
 	selectMenu.Open()
 	scene := layout.LayoutScene(layout.Col{Children: []layout.Node{selectMenu.Layout("sort", false)}}, 400, 250, layout.Metrics{Column: 8, Line: 20, Step: 4, Border: 1, DefaultPadding: true, ControlHeight: 32})
+	// A popover's rows: the border band, then the list's inset (4pt), so
+	// the highlight's rounded fill floats inside the panel.
 	menu, row := scene.Rects["sort:menu"], scene.Rects["sort:option:0"]
-	if row.X-menu.X != 1 || row.Y-menu.Y != 1 {
+	if row.X-menu.X != 5 || row.Y-menu.Y != 5 {
 		t.Fatalf("popup outerinset menu=%v row=%v", menu, row)
 	}
 	found := 0
@@ -246,9 +248,15 @@ func TestSelectSearchLayout(t *testing.T) {
 	s.SetSearchable(true)
 	s.Open()
 	menu := s.Layout("theme", true).(layout.Row).Children[1].(layout.Col)
-	in, ok := menu.Children[0].(layout.Input)
-	if !ok || in.ID != "theme:search" || !in.Focused || in.Placeholder == "" {
-		t.Fatalf("first popup child %#v", menu.Children[0])
+	head, _ := menu.Children[0].(layout.Row) // the popover's field row
+	var in layout.Input
+	for _, c := range head.Children {
+		if i, ok := c.(layout.Input); ok {
+			in = i
+		}
+	}
+	if in.ID != "theme:search" || !in.Focused || in.Placeholder == "" || !in.Bare {
+		t.Fatalf("first popup row %#v", menu.Children[0])
 	}
 	frame := ansi.Strip(layout.Compose(layout.Col{Children: []layout.Node{s.Layout("theme", true), layout.NewSpacer()}}, 30, 8).Frame)
 	if !strings.Contains(frame, "Gruvbox") {

@@ -1154,7 +1154,10 @@ flatui/kit package kit
   field Popover.Header []layout.Node [order=10]
   field Popover.ListRows int [order=11]
   field Popover.Preview layout.Node [order=12]
-  struct Popover fields=13 comparable=false
+  field Popover.Over bool [order=13]
+  field Popover.FieldIcon layout.IconName [order=14]
+  field Popover.List layout.Node [order=15]
+  struct Popover fields=16 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]
@@ -1809,7 +1812,8 @@ flatui/layout package layout
   field NodeBase.ItemPadding bool [order=17]
   field NodeBase.PanePadding bool [order=18]
   field NodeBase.At *Point [order=19]
-  struct NodeBase fields=20 comparable=false
+  field NodeBase.Over bool [order=20]
+  struct NodeBase fields=21 comparable=false
   type Op interface
   interface Op method isOp()
   type Point struct

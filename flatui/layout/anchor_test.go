@@ -211,3 +211,31 @@ func TestOverlayBesideItsAnchor(t *testing.T) {
 		t.Errorf("points: %+v beside %+v", d, a)
 	}
 }
+
+// Over places an anchored overlay over its anchor, centered on it and
+// level with its top, at its own size, inside the frame: a search field
+// that opens into its results. A bordered one's drawn border sits on the
+// anchor's top edge.
+func TestOverlayOverItsAnchor(t *testing.T) {
+	root := func(x int, border BorderKind) Node {
+		return Col{Children: []Node{
+			Col{NodeBase: NodeBase{H: Fixed(2)}},
+			Row{NodeBase: NodeBase{H: Fixed(3)}, Children: []Node{Col{NodeBase: NodeBase{W: Fixed(x)}}, Col{NodeBase: NodeBase{ID: "field", W: Fixed(10), H: Fixed(1)}}, NewSpacer()}},
+			Col{NodeBase: NodeBase{ID: "pop", Overlay: true, Anchor: "field", Over: true, W: Fixed(20), NoPadding: true, Box: Box{Border: border}},
+				Children: []Node{Label{Text: "one"}, Label{Text: "two"}}},
+		}}
+	}
+	c := Compose(root(20, BorderNone), 60, 20)
+	if a, p := c.Rects["field"], c.Rects["pop"]; p != (Rect{X: a.X - 5, Y: a.Y, W: 20, H: 2}) {
+		t.Errorf("over %+v: %+v", a, p)
+	}
+	c = Compose(root(0, BorderNone), 60, 20) // no room on the left: kept inside the frame
+	if p := c.Rects["pop"]; p.X != 0 {
+		t.Errorf("at the edge: %+v", p)
+	}
+	m := Metrics{Column: 8, Line: 16, Step: 8, Border: 12, DefaultPadding: true}
+	s := LayoutScene(root(20, BorderRounded), 800, 300, m)
+	if a, p := s.Rects["field"], s.Rects["pop"]; p.X+p.W/2 != a.X+a.W/2 || p.Y != a.Y-m.Border/2 {
+		t.Errorf("points: %+v over %+v", p, a)
+	}
+}

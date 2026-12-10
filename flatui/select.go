@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -207,23 +208,20 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		marker.W = layout.Points(22).Cells(2) // the check and a space before the name (a terminal: "> ")
 		return layout.Row{NodeBase: layout.NodeBase{ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
 	})
-	// A raised menu, as kit's popovers are, so it stands off what it
-	// covers.
-	menu := layout.Col{
-		NodeBase: layout.NodeBase{ID: id + ":menu", Overlay: true, Anchor: id, NoPadding: true, Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
-		Children: []layout.Node{rows},
-	}
+	// The popover recipe (kit.Popover), as every menu's: a raised panel,
+	// its rows a step in from its edges, the query bare at its top over a
+	// hairline, the panel being the field.
+	menu := kit.Popover{ID: id + ":menu", Anchor: id, List: rows}
 	if s.searchable {
 		// Room for a query beside the longest names: a menu no wider than
 		// its trigger reads as part of the form under it.
-		menu.W = layout.Points(searchMenuPoints).Cells(searchMenuCells)
+		menu.Width = layout.Points(searchMenuPoints).Cells(searchMenuCells)
 		in := s.query.Layout(id+":search", true)
 		in.Placeholder, in.W = "Search", layout.Grow(1)
-		var list layout.Node = rows
+		menu.Field, menu.FieldIcon = in, layout.IconSearch
 		if len(s.shown) == 0 {
-			list = layout.Label{NodeBase: layout.NodeBase{ItemPadding: true}, Text: "No matches", Style: layout.TextStyle{Role: layout.TextMeta}}
+			menu.List, menu.Empty = nil, "No matches"
 		}
-		menu.Children = []layout.Node{in, list}
 	}
-	return layout.Row{Children: []layout.Node{button, menu}}
+	return layout.Row{Children: []layout.Node{button, menu.Layout()}}
 }

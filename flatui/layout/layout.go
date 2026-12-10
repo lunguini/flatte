@@ -342,6 +342,13 @@ type NodeBase struct {
 	// the anchor's size instead of the frame's: Grow(1) covers the anchor,
 	// sized in the frame it is drawn in.
 	At *Point
+
+	// Over places an anchored Overlay over its Anchor instead of below
+	// it: centered on it across and level with its top, at its own size,
+	// kept inside the frame — a search field that opens into its results,
+	// the panel taking the field's place. A bordered overlay's drawn
+	// border sits on the anchor's top edge. Beside wins over Over.
+	Over bool
 }
 
 func (n NodeBase) noPadding() bool   { return n.NoPadding }
@@ -753,6 +760,15 @@ func getAt(n Node) *Point {
 func (n NodeBase) at() *Point { return n.At }
 
 func (n NodeBase) beside() bool { return n.Beside }
+
+func (n NodeBase) over() bool { return n.Over }
+
+func getOver(n Node) bool {
+	if b, ok := n.(interface{ over() bool }); ok {
+		return b.over()
+	}
+	return false
+}
 
 func getBeside(n Node) bool {
 	if b, ok := n.(interface{ beside() bool }); ok {

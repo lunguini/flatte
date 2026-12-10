@@ -737,6 +737,15 @@ func besideOf[T unit](r, anchor rect[T], vpW, vpH, pull T) rect[T] {
 	return r
 }
 
+// overOf places a layer of r's size over anchor: centered on it across,
+// its top pull above the anchor's, inside the frame.
+func overOf[T unit](m metric[T], r, anchor rect[T], vpW, vpH, pull T) rect[T] {
+	r.X = m.sub(m.add(anchor.X, m.half(anchor.W)), m.half(r.W))
+	r.X = min(max(r.X, 0), max(vpW-r.W, 0))
+	r.Y = min(max(anchor.Y-pull, 0), max(vpH-r.H, 0))
+	return r
+}
+
 // placedOf places a layer of r's size with its top-left at (x, y), inside
 // the frame.
 func placedOf[T unit](r rect[T], x, y, vpW, vpH T) rect[T] {
@@ -846,6 +855,12 @@ func (s *solver[T]) walkOverlay(o Node, w, h T) {
 			px, _ = m.anchorPull()
 		}
 		r = besideOf(r, a, w, h, px)
+	case anchored && getOver(o):
+		var py T
+		if getBox(o).hasBorder() {
+			py, _ = m.anchorPull() // the band's half: its stroke on the anchor's top
+		}
+		r = overOf(m, r, a, w, h, py)
 	case anchored:
 		var px, py T
 		if getBox(o).hasBorder() {

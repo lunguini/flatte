@@ -56,6 +56,17 @@ type Popover struct {
 	// Preview is a body under the list past a hairline, edge to edge: the
 	// picked item's lines.
 	Preview layout.Node
+	// Over places it over Anchor, centered on it and level with its top
+	// (layout.NodeBase.Over): a title bar's search field opening into its
+	// results, the Field row taking the field's place at its height.
+	Over bool
+	// FieldIcon leads a bare Field (a search glass), in the icon column
+	// the rows' icons use, so the query reads as the field it opened from.
+	FieldIcon layout.IconName
+	// List is a list the caller builds itself (a flatui.List's or
+	// Select's rows, which keep their own IDs and scrolling), set where
+	// Rows go and inset as they are; Rows wins when both are set.
+	List layout.Node
 }
 
 func (p Popover) Layout() layout.Node {
@@ -77,9 +88,19 @@ func (p Popover) Layout() layout.Node {
 				in.PadLeft, in.PadRight = 1, 1
 			}
 			field, h, bare = in, layout.BarSize(), true
+			if p.Over { // the anchor's height: the field it opened from, in place
+				h = layout.ControlSize()
+			}
 			edge = layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuInset).Cells(0), NoPadding: true}}
 		}
-		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: h, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{edge, field, edge}})
+		row := []layout.Node{edge, field, edge}
+		if bare && p.FieldIcon != layout.IconNone {
+			// The icon a row's step in, as a row's icon sits; the field's
+			// own step then parts it from the text.
+			icon := layout.Row{NodeBase: layout.NodeBase{PadLeft: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{Icon(p.FieldIcon, layout.ColorSecondary)}}
+			row = []layout.Node{edge, icon, field, edge}
+		}
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: h, NoPadding: true}, Align: layout.AlignCenter, Children: row})
 		if bare { // a hairline under it in a window, a blank line in a terminal
 			kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed}}})
 		}
@@ -97,7 +118,7 @@ func (p Popover) Layout() layout.Node {
 	}
 	return layout.Col{
 		// The border band is the inset: no padding on top of it.
-		NodeBase: layout.NodeBase{ID: p.ID, Overlay: true, Anchor: p.Anchor, Beside: p.Beside, W: p.Width, H: p.Height, NoPadding: true,
+		NodeBase: layout.NodeBase{ID: p.ID, Overlay: true, Anchor: p.Anchor, Beside: p.Beside, Over: p.Over, W: p.Width, H: p.Height, NoPadding: true,
 			Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
 		Children: kids,
 	}
@@ -116,7 +137,10 @@ func (p Popover) list() layout.Node {
 	}
 	items := listRows(rows)
 	shown := len(p.Rows)
-	if len(p.Rows) == 0 && p.Empty != "" {
+	if len(p.Rows) == 0 && p.List != nil { // the caller's list: its own rows and height
+		items, shown = []layout.Node{p.List}, max(p.ListRows, 1)
+	}
+	if shown == 0 && p.Empty != "" {
 		items = append(items, layout.Label{NodeBase: layout.NodeBase{H: layout.RowSize(), PadLeft: 1, PadRight: 1}, Text: p.Empty,
 			Style: layout.TextStyle{Color: layout.ColorSecondary}, Truncate: true})
 		shown++

@@ -65,21 +65,15 @@ func (s Segmented) popup() layout.Node {
 	if highlighted < 0 || highlighted >= len(s.Options) {
 		highlighted = selected
 	}
-	rows := make([]layout.Node, len(s.Options))
+	// The menu is the popover recipe's: a check on the chosen option, the
+	// highlight the row's selection, rows inset in a raised panel.
+	rows := make([]ListRow, len(s.Options))
 	for i, option := range s.Options {
-		style := layout.TextStyle{Color: layout.ColorSecondary}
+		rows[i] = ListRow{ID: OptionID(s.ID, i), Icon: layout.IconBlank, Glyph: " ", Title: option, Selected: i == highlighted, Active: true}
 		if i == selected {
-			style.Role = layout.TextStrong
-		}
-		rows[i] = layout.Row{
-			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), ItemPadding: true, Box: layout.Box{Interactive: true, Selected: i == highlighted}},
-			Align:    layout.AlignCenter,
-			Children: []layout.Node{layout.Label{Text: option, Style: style}},
+			rows[i].Icon, rows[i].Glyph = layout.IconCheck, "✓"
 		}
 	}
-	menu := layout.Col{
-		NodeBase: layout.NodeBase{ID: s.ID + ":menu", Overlay: true, Anchor: s.ID, Bordered: true, NoPadding: true},
-		Children: rows,
-	}
+	menu := Popover{ID: s.ID + ":menu", Anchor: s.ID, Rows: rows}.Layout()
 	return layout.Row{Children: []layout.Node{button, menu}}
 }
