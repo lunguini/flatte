@@ -2,22 +2,44 @@ package window
 
 import (
 	"testing"
+	"time"
 
 	"github.com/ebitengine/purego/objc"
 
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
-// fakeLink records what the pacer asks of its display link.
-type fakeLink struct{ starts, stops, shows int }
+// fakeLink records what the pacer asks of its display link and of
+// AppKit, and holds the grace checks it scheduled.
+type fakeLink struct {
+	starts, stops, resets, shows, fallbacks int
+	hidden                                  bool // the window is not on screen
+	checks                                  []func()
+}
 
 func newFakePacer(link bool) (*pacer, *fakeLink) {
 	f := &fakeLink{}
-	p := &pacer{show: func() { f.shows++ }}
+	p := &pacer{show: func() { f.shows++ }, fallback: func() { f.fallbacks++ }}
 	if link {
-		p.start, p.stop = func() { f.starts++ }, func() { f.stops++ }
+		p.start, p.stop, p.reset = func() { f.starts++ }, func() { f.stops++ }, func() { f.resets++ }
+		p.onScreen = func() bool { return !f.hidden }
+		p.after = func(d time.Duration, check func()) {
+			if d != linkGrace {
+				panic("unexpected wait")
+			}
+			f.checks = append(f.checks, check)
+		}
 	}
 	return p, f
+}
+
+// runChecks runs the grace checks scheduled so far, as their time passing.
+func (f *fakeLink) runChecks() {
+	checks := f.checks
+	f.checks = nil
+	for _, c := range checks {
+		c()
+	}
 }
 
 // Requests between two refreshes make one frame, drawn on the refresh.
@@ -87,6 +109,82 @@ func TestPacerWithoutLinkShowsAtOnce(t *testing.T) {
 	}
 }
 
+// Before the window shows, frames go through AppKit and no link starts: a
+// link made then never fires. Once it shows, the link paces them.
+func TestPacerWaitsForTheWindowOnScreen(t *testing.T) {
+	p, f := newFakePacer(true)
+	f.hidden = true
+	p.request()
+	p.request()
+	if f.fallbacks != 2 || f.starts != 0 || p.due {
+		t.Fatalf("hidden: fallbacks %d starts %d due %v, want 2, 0, false", f.fallbacks, f.starts, p.due)
+	}
+	f.hidden = false
+	p.request()
+	if f.starts != 1 || f.fallbacks != 2 {
+		t.Fatalf("shown: starts %d fallbacks %d, want 1 and 2", f.starts, f.fallbacks)
+	}
+	p.tick()
+	if f.shows != 1 {
+		t.Fatalf("shows %d, want 1", f.shows)
+	}
+}
+
+// A link that never refreshes (the startup freeze: a link made too early
+// stayed silent, so every frame after the first waited forever) is dropped
+// after linkGrace; its frame shows through AppKit and the next request
+// makes a new link.
+func TestPacerDropsASilentLink(t *testing.T) {
+	p, f := newFakePacer(true)
+	p.request()
+	p.request()
+	if len(f.checks) != 1 {
+		t.Fatalf("grace checks %d, want 1", len(f.checks))
+	}
+	f.runChecks()
+	if f.stops != 1 || f.resets != 1 || f.fallbacks != 1 || p.due || p.running {
+		t.Fatalf("after grace: stops %d resets %d fallbacks %d due %v running %v", f.stops, f.resets, f.fallbacks, p.due, p.running)
+	}
+	p.tick() // a late refresh from the dropped link changes nothing
+	if f.shows != 0 {
+		t.Fatalf("shows %d from a dropped link", f.shows)
+	}
+	p.request()
+	if f.starts != 2 {
+		t.Fatalf("starts %d, want a new link (2)", f.starts)
+	}
+	p.tick()
+	f.runChecks()
+	if f.shows != 1 || f.resets != 1 {
+		t.Fatalf("live link: shows %d resets %d, want 1 and 1", f.shows, f.resets)
+	}
+}
+
+// The grace check keeps a link that refreshed, and one resumed again
+// since: only the resume it was scheduled for counts.
+func TestPacerKeepsALiveLink(t *testing.T) {
+	p, f := newFakePacer(true)
+	p.request()
+	p.tick()
+	f.runChecks()
+	if f.resets != 0 || !p.running {
+		t.Fatalf("refreshed link dropped: resets %d running %v", f.resets, p.running)
+	}
+	for range pacerIdleTicks {
+		p.tick()
+	}
+	p.request() // resumed after idling: a check of its own
+	stale := f.checks
+	f.checks = nil
+	p.started++ // as if resumed once more before the check ran
+	for _, c := range stale {
+		c()
+	}
+	if f.resets != 0 {
+		t.Fatalf("a stale check dropped the link: resets %d", f.resets)
+	}
+}
+
 // A closed window's pacer stops its link and ignores requests.
 func TestPacerClose(t *testing.T) {
 	p, f := newFakePacer(true)
@@ -128,13 +226,18 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 		unregister(st)
 		t.Skip("no NSView display link before macOS 14")
 	}
-	if st.link == 0 || st.pace == nil || st.pace.start == nil {
-		t.Fatal("no display link")
+	if st.pace == nil || st.pace.start == nil {
+		t.Fatal("not paced on a display link")
 	}
-	if !objc.Send[bool](st.link, sel("isPaused")) {
-		t.Error("an idle window's link runs")
+	st.requestFrame() // the view is in no window: AppKit draws it, no link yet
+	if st.link != 0 || st.pace.running {
+		t.Fatal("a link made before the window shows")
 	}
+	st.pace.onScreen = func() bool { return true }
 	st.requestFrame()
+	if st.link == 0 {
+		t.Fatal("no display link once on screen")
+	}
 	if objc.Send[bool](st.link, sel("isPaused")) {
 		t.Error("a requested frame left the link paused")
 	}
