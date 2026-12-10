@@ -55,6 +55,9 @@ func TestSettleFrameDeliversBeforePaintThenStabilizes(t *testing.T) {
 	if r := got[0].Rects["list"]; r != (layout.Rect{W: 10, H: 1}) {
 		t.Fatalf("delivered list rect = %+v", r)
 	}
+	if got[0].Frame != (layout.Rect{W: 10, H: 6}) {
+		t.Fatalf("delivered frame = %+v, want the 10x6 it was composed at", got[0].Frame)
+	}
 	if !strings.Contains(frame.Content, "rows=1") || len(last) != 2 || len(comp.Rects) != 2 {
 		t.Fatalf("frame=%q last=%v", frame.Content, last)
 	}

@@ -273,7 +273,7 @@ func TestSessionDeliversTheWholeLayoutEvent(t *testing.T) {
 		}
 	}})
 	sent := LayoutEvent{
-		Rects: map[string]layout.Rect{"a": {H: 2}}, PointRects: map[string]layout.PointRect{"a": {H: 33}}, Line: 16.5, Window: "w",
+		Rects: map[string]layout.Rect{"a": {H: 2}}, Frame: layout.Rect{W: 80, H: 24}, FramePoints: layout.PointRect{W: 640, H: 480}, PointRects: map[string]layout.PointRect{"a": {H: 33}}, Line: 16.5, Window: "w",
 		Faces:        map[layout.Face]layout.CellSize{layout.FaceTerminal: {Column: 9, Line: 21}},
 		MeasureProse: func([]layout.Run, float64) []float64 { return []float64{42} },
 	}

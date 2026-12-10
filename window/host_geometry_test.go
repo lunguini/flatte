@@ -100,3 +100,54 @@ func TestHostLayoutGeometryMapsAreOwnedByRecipient(t *testing.T) {
 		t.Fatal("recipient changed native scene geometry")
 	}
 }
+
+// The frame's size comes with every LayoutEvent, so an app need not give its
+// root an ID to learn it, and a resize that moves no ID'd rect still arrives.
+func TestHostLayoutEventCarriesTheFrameSize(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{layout.Label{NodeBase: layout.NodeBase{ID: "top"}, Text: "x"}}}
+	}}
+	h, _ := newTestHost(t, s)
+	h.start(160, 64)
+	h.render()
+	last := func() flatte.LayoutEvent {
+		for i := len(s.events) - 1; i >= 0; i-- {
+			if e, ok := s.events[i].(flatte.LayoutEvent); ok {
+				return e
+			}
+		}
+		t.Fatal("no LayoutEvent")
+		return flatte.LayoutEvent{}
+	}
+	if e := last(); e.Frame != (layout.Rect{W: 20, H: 4}) || e.FramePoints != (layout.PointRect{W: 160, H: 64}) {
+		t.Fatalf("frame %+v / %+v", e.Frame, e.FramePoints)
+	}
+	h.resize(200, 80)
+	h.render()
+	if e := last(); e.Frame != (layout.Rect{W: 25, H: 5}) || e.FramePoints != (layout.PointRect{W: 200, H: 80}) {
+		t.Fatalf("after a resize that moves no rect: frame %+v / %+v", e.Frame, e.FramePoints)
+	}
+}
+
+// A frame root with an ID (to read the size, say) covers every point, so it
+// must not make the title strip count as an app's control: only a node smaller
+// than the frame takes the press away from the window.
+func TestHostBareIgnoresAFrameFillingRoot(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{NodeBase: layout.NodeBase{ID: "frame"}, Children: []layout.Node{
+			layout.Label{NodeBase: layout.NodeBase{ID: "tab"}, Text: "tab"},
+		}}
+	}}
+	h, _ := newTestHost(t, s)
+	h.start(160, 64)
+	r := h.fresh().Rects["tab"]
+	if got := h.hit(150, 60); got != "frame" {
+		t.Fatalf("hit on the backdrop = %q, want the root", got)
+	}
+	if !h.bare(150, 60) {
+		t.Error("the root's backdrop is not bare")
+	}
+	if h.bare(r.X+1, r.Y+1) {
+		t.Error("a press on a tab is bare")
+	}
+}

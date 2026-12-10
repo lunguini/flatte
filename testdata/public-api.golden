@@ -302,12 +302,14 @@ flatte package flatte
   struct KeyEvent fields=5 comparable=true
   type LayoutEvent struct
   field LayoutEvent.Rects map[string] layout.Rect [order=0]
-  field LayoutEvent.PointRects map[string] layout.PointRect [order=1]
-  field LayoutEvent.Line float64 [order=2]
-  field LayoutEvent.Window string [order=3]
-  field LayoutEvent.Faces map[layout.Face] layout.CellSize [order=4]
-  field LayoutEvent.MeasureProse layout.ProseMeasure [order=5]
-  struct LayoutEvent fields=6 comparable=false
+  field LayoutEvent.Frame layout.Rect [order=1]
+  field LayoutEvent.FramePoints layout.PointRect [order=2]
+  field LayoutEvent.PointRects map[string] layout.PointRect [order=3]
+  field LayoutEvent.Line float64 [order=4]
+  field LayoutEvent.Window string [order=5]
+  field LayoutEvent.Faces map[layout.Face] layout.CellSize [order=6]
+  field LayoutEvent.MeasureProse layout.ProseMeasure [order=7]
+  struct LayoutEvent fields=8 comparable=false
   type LeaveEvent struct
   field LeaveEvent.ID string [order=0]
   field LeaveEvent.Window string [order=1]

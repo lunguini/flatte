@@ -145,6 +145,12 @@ const (
 // Rects is the handler's own copy.
 type LayoutEvent struct {
 	Rects map[string]layout.Rect
+	// Frame is the size of the whole frame in cells (X and Y 0), for every
+	// window, the main one included: how an app reads a window's size
+	// without giving its root an ID. FramePoints is the same in points,
+	// set by window hosts only.
+	Frame       layout.Rect
+	FramePoints layout.PointRect
 	// PointRects preserves native point geometry before conversion to cells.
 	// Window hosts populate it; terminal hosts leave it nil. Like Rects,
 	// this is the handler's own copy. Prefer it for native measurements.

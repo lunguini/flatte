@@ -567,6 +567,12 @@ there in points: `LayoutEvent.Line` is the window's line height (what
 `OffsetY` and `MouseEvent.Scroll` count), and the content's end is
 `(PointRects[content].H - PointRects[view].H) / Line` lines.
 
+`LayoutEvent.Frame` is the whole frame's size in cells (and `FramePoints` in
+points, windows only), for the main window and every secondary one, so an app
+reads a window's size without giving its root an ID. A window under
+`HideTitleBar` drags from a press on nothing, and a node that fills the whole
+frame (such a root) counts as nothing, so an ID on the root does no harm.
+
 Clamping in state matters: an offset left past the end makes scrolling back
 appear stuck. Put chrome (borders, padding) on a wrapping container so the
 Scroll's rect is exactly its window. To keep a row visible, compare its

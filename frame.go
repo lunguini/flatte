@@ -157,12 +157,13 @@ func settleFrameWithHeightProfile(view func() Frame, handle func(LayoutEvent), l
 		if frame.Root == nil {
 			return frame, layout.Composition{}, last
 		}
-		frame, comp := composeFrameWithColorProfile(frame, width, heightFor(frame.Root), profile)
+		height := heightFor(frame.Root)
+		frame, comp := composeFrameWithColorProfile(frame, width, height, profile)
 		if handle == nil || pass == maxLayoutPasses || maps.Equal(comp.Rects, last) {
 			return frame, comp, last
 		}
 		last = comp.Rects
-		handle(LayoutEvent{Rects: maps.Clone(last)})
+		handle(LayoutEvent{Frame: layout.Rect{W: width, H: height}, Rects: maps.Clone(last)})
 	}
 }
 

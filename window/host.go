@@ -106,7 +106,8 @@ type surface struct {
 	delivered       map[string]layout.Rect
 	deliveredPoints map[string]layout.PointRect
 	deliveredFaces  map[layout.Face]layout.CellSize
-	deliveredTheme  uint64 // the theme version the last LayoutEvent measured prose in
+	deliveredSize   layout.PointRect // the frame size the last LayoutEvent carried
+	deliveredTheme  uint64           // the theme version the last LayoutEvent measured prose in
 	// dirty marks the scene stale: the app changed since it was rendered,
 	// so carets must be read from a fresh one.
 	dirty bool
@@ -189,6 +190,10 @@ type ui interface {
 	mouseClicks(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod, clicks int)
 	// hit is the ID of the node at (x, y) in a fresh scene ("": none).
 	hit(x, y float64) string
+	// bare reports whether nothing of the app's is at (x, y) but, at most,
+	// a node filling the whole frame (a root with an ID): the press is the
+	// window's own, as on a title strip (see surface.bare).
+	bare(x, y float64) bool
 	// press clicks the node id itself, as assistive technology presses
 	// an element (false: no such node).
 	press(id string) bool

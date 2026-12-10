@@ -160,6 +160,15 @@ func (s *surface) hit(x, y float64) string {
 	return id
 }
 
+// bare reports whether (x, y) is on nothing of the app's: no ID'd node, or
+// only one that fills the whole frame, as a frame's root does when the app
+// gives it an ID to read its size. Such a node is the backdrop, not a
+// control, so a title strip over it still drags the window.
+func (s *surface) bare(x, y float64) bool {
+	id, r := s.fresh().HitTest(x, y)
+	return id == "" || r.W >= s.width-0.5 && r.H >= s.height-0.5
+}
+
 // press delivers a left press and release targeting id at its middle,
 // without a hit test: a node inside it there (a list's row, a group's
 // option) does not take the press.

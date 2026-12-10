@@ -79,13 +79,14 @@ func (s *surface) render() layout.Scene {
 			rects[id] = r.Cells(h.metrics)
 		}
 		faces := h.faces()
-		if maps.Equal(rects, s.delivered) && maps.Equal(s.scene.Rects, s.deliveredPoints) && maps.Equal(faces, s.deliveredFaces) && s.deliveredTheme == h.themeVersion {
+		size := layout.PointRect{W: s.width, H: s.height}
+		if maps.Equal(rects, s.delivered) && maps.Equal(s.scene.Rects, s.deliveredPoints) && maps.Equal(faces, s.deliveredFaces) && s.deliveredTheme == h.themeVersion && size == s.deliveredSize {
 			return s.scene
 		}
 		s.delivered = rects
 		s.deliveredPoints = maps.Clone(s.scene.Rects)
-		s.deliveredFaces, s.deliveredTheme = faces, h.themeVersion
-		ev := flatte.LayoutEvent{Rects: maps.Clone(rects), PointRects: maps.Clone(s.deliveredPoints), Line: h.metrics.Line, Faces: maps.Clone(faces), Window: s.id, MeasureProse: h.metrics.MeasureProse}
+		s.deliveredFaces, s.deliveredTheme, s.deliveredSize = faces, h.themeVersion, size
+		ev := flatte.LayoutEvent{Frame: layout.Rect{W: h.cols(s.width), H: h.lines(s.height)}, FramePoints: size, Rects: maps.Clone(rects), PointRects: maps.Clone(s.deliveredPoints), Line: h.metrics.Line, Faces: maps.Clone(faces), Window: s.id, MeasureProse: h.metrics.MeasureProse}
 		step := h.session.Step(flatte.StepInput{Events: []flatte.Event{ev}})
 		h.state = h.session.State()
 		if step.Quit {

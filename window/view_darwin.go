@@ -358,7 +358,7 @@ func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(obj
 			// Under a hidden title bar, a press on nothing in the strip is
 			// the title bar's: it drags the window, and a double click
 			// zooms it.
-			if st.hideTitle && button == flatte.MouseLeft && action == flatte.MousePress && p.Y < st.titleH && st.ui.hit(p.X, p.Y) == "" {
+			if st.hideTitle && button == flatte.MouseLeft && action == flatte.MousePress && p.Y < st.titleH && st.ui.bare(p.X, p.Y) {
 				if objc.Send[int](event, sel("clickCount")) == 2 {
 					st.window.Send(sel("performZoom:"), objc.ID(0))
 				} else {
