@@ -33,12 +33,12 @@ func TestNativeWindowsTabsAndDocuments(t *testing.T) {
 				return
 			}
 			defer delegate.Send(sel("release"))
-			tabs, err := newTabDelegate(func(id string) { newTabs = append(newTabs, id) })
+			tabs, done, err := newTabDelegate(func(id string) { newTabs = append(newTabs, id) })
 			if err != nil {
 				t.Error(err)
 				return
 			}
-			defer tabs.Send(sel("release"))
+			defer done()
 			h, _ := newTestHost(t, &testState{content: "x"})
 			m := layout.Metrics{Column: 8, Line: 20}
 			win, view := makeWindow(cls, m, "main", 40, 10, 20, 4, "", chrome{})
@@ -139,5 +139,36 @@ func TestDelegateReopen(t *testing.T) {
 		if objc.Send[bool](delegate, reopen, app, false) != true {
 			t.Error("an app that does not open one: AppKit did not act")
 		}
+	})
+}
+
+// Once Run ends, the tab bar's "+" reaches no host: done lets go of the
+// callback, as Run's other delegate callbacks are.
+func TestTabDelegateDoneForgetsTheHost(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	defer func(f func(string)) { delegateNewTab = f }(delegateNewTab)
+	onMain(func() {
+		withPool(func() {
+			delegate, err := newDelegate(func() {})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer delegate.Send(sel("release"))
+			_, done, err := newTabDelegate(func(string) {})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if delegateNewTab == nil {
+				t.Error("no callback while running")
+			}
+			done()
+			if delegateNewTab != nil {
+				t.Error("the callback outlives the run")
+			}
+		})
 	})
 }

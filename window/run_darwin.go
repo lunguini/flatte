@@ -474,11 +474,11 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		}
 		return st.m
 	}
-	tabs, err := newTabDelegate(h.newTab)
+	tabs, doneTabs, err := newTabDelegate(h.newTab)
 	if err != nil {
 		return err
 	}
-	defer tabs.Send(sel("release"))
+	defer doneTabs()
 	h.windows = nativeWindows{cls: cls, main: func() *windowState { return st }, follow: opts.follows(), delegate: delegate, tabs: tabs,
 		focused: h.focused, closeRequested: h.closeRequested}
 	barChosen = h.menuChosen
@@ -649,8 +649,9 @@ var (
 
 // newTabDelegate is the delegate of windows in a tab group: the window
 // delegate, also answering newWindowForTab:, which shows the "+" in their
-// tab bar and reports it pressed for the window whose tab bar it is.
-func newTabDelegate(newTab func(id string)) (objc.ID, error) {
+// tab bar and reports it pressed for the window whose tab bar it is. done
+// releases it and lets go of newTab, so a late "+" reaches no stopped host.
+func newTabDelegate(newTab func(id string)) (tabs objc.ID, done func(), err error) {
 	delegateNewTab = newTab
 	tabDelegateOnce.Do(func() {
 		tabDelegateClass, tabDelegateErr = objc.RegisterClass("FlatteTabWindowDelegate", delegateClass, nil, nil,
@@ -667,9 +668,14 @@ func newTabDelegate(newTab func(id string)) (objc.ID, error) {
 			})
 	})
 	if tabDelegateErr != nil {
-		return 0, tabDelegateErr
+		delegateNewTab = nil
+		return 0, nil, tabDelegateErr
 	}
-	return objc.ID(tabDelegateClass).Send(sel("new")), nil
+	tabs = objc.ID(tabDelegateClass).Send(sel("new"))
+	return tabs, func() {
+		tabs.Send(sel("release"))
+		delegateNewTab = nil
+	}, nil
 }
 
 // --- Snapshot ---
