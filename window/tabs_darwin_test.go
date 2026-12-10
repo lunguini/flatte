@@ -85,6 +85,13 @@ func TestNativeWindowsTabsAndDocuments(t *testing.T) {
 			if group := c.window.Send(sel("tabbedWindows")); group == 0 || !objc.Send[bool](group, sel("containsObject:"), b.window) {
 				t.Error("TabWith: c is not a tab of b")
 			}
+			// A window of another group never joins one: TabWith "" (the
+			// main window) or a window of its own group only.
+			n.openWindow(flatte.Window{ID: "d", TabGroup: "notes", TabWith: "b"}, &surface{h: h, id: "d", invalidate: func() {}})
+			defer n.closeWindow("d")
+			if group := b.window.Send(sel("tabbedWindows")); group != 0 && objc.Send[bool](group, sel("containsObject:"), stateByID("d").window) {
+				t.Error("TabWith joined a window of another tab group")
+			}
 			tabs.Send(sel("newWindowForTab:"), c.window)
 			if len(newTabs) != 1 || newTabs[0] != "c" {
 				t.Errorf("new tab requested for %v", newTabs)

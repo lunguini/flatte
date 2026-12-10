@@ -19,8 +19,9 @@ import (
 // A desktop host also reads the rest, as declared after every change:
 // TabGroup lets windows that share it be tabs of one window (macOS
 // window tabbing: the system's tab preference, Merge All Windows, ⌘`, a
-// tab dragged out into its own window); TabWith, when it names an open
-// window as the window opens, opens it as that window's next tab. File is
+// tab dragged out into its own window); TabWith, when it names a window
+// showing in the same TabGroup as the window opens ("" is the main
+// window, as everywhere), opens it as that window's next tab. File is
 // the document the window shows (its title bar's proxy icon) and Edited
 // marks it unsaved (the close button's dot). Terminals and browsers
 // ignore them.

@@ -290,10 +290,12 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 const nsWindowAbove = 1
 
 // show configures st's window as w declares it and brings it to the
-// front: as the next tab of w.TabWith's window when that is open.
+// front: as the next tab of w.TabWith's window when that shows and is of
+// w's tab group.
 func (n nativeWindows) show(st *windowState, w flatte.Window) {
 	n.apply(st, w)
-	if with := stateByID(w.TabWith); with != nil && with != st && w.TabWith != w.ID {
+	if with := stateByID(w.TabWith); with != nil && with != st && w.TabWith != w.ID && w.TabGroup != "" &&
+		with.declared.TabGroup == w.TabGroup && objc.Send[bool](with.window, sel("isVisible")) {
 		with.window.Send(sel("addTabbedWindow:ordered:"), st.window, nsWindowAbove)
 	}
 	st.window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
