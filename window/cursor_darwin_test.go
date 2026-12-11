@@ -68,8 +68,8 @@ func TestViewOwnsTheCursor(t *testing.T) {
 		register(st)
 		defer unregister(st)
 		cursor := func(name string) objc.ID { return class("NSCursor").Send(sel(name)) }
-		arrow := func() { cursor("arrowCursor").Send(sel("set")) }
-		current := func() objc.ID { return class("NSCursor").Send(sel("currentCursor")) }
+		arrow := func() { setCursor(cursor("arrowCursor")) }
+		current := currentCursor
 		for _, shape := range []pointer{pointerResizeColumns, pointerResizeRows} {
 			want := cursor(cursorName(shape))
 			st.showPointer(shape)
@@ -104,7 +104,7 @@ func TestViewOwnsTheCursor(t *testing.T) {
 		}
 		st.inside = true
 		st.showPointer(pointerArrow)
-		cursor("IBeamCursor").Send(sel("set"))
+		setCursor(cursor("IBeamCursor"))
 		view.Send(sel("cursorUpdate:"), objc.ID(0))
 		if current() != cursor("arrowCursor") {
 			t.Error("a cursor update did not show the arrow asked for")
@@ -144,10 +144,10 @@ func TestResizePointerSurvivesAppKitResettingIt(t *testing.T) {
 		register(st)
 		defer unregister(st)
 		cursor := func(name string) objc.ID { return class("NSCursor").Send(sel(name)) }
-		current := func() objc.ID { return class("NSCursor").Send(sel("currentCursor")) }
+		current := currentCursor
 
 		st.showPointer(pointerResizeColumns)
-		cursor("arrowCursor").Send(sel("set")) // AppKit, after the event
+		setCursor(cursor("arrowCursor")) // AppKit, after the event
 		runPosted()
 		if current() != cursor("resizeLeftRightCursor") {
 			t.Error("the resize pointer was not shown again after the event")
@@ -170,13 +170,13 @@ func TestResizePointerSurvivesAppKitResettingIt(t *testing.T) {
 		// cursor it has, and outside the view it sets none.
 		asked := ui.asked
 		st.moved = false
-		cursor("arrowCursor").Send(sel("set"))
+		setCursor(cursor("arrowCursor"))
 		st.followPointer()
 		if ui.asked != asked || current() != cursor("resizeUpDownCursor") {
 			t.Errorf("an unmoved pointer was asked for (%d, was %d) or the cursor not kept", ui.asked, asked)
 		}
 		st.inside = false
-		cursor("arrowCursor").Send(sel("set"))
+		setCursor(cursor("arrowCursor"))
 		st.followPointer()
 		if current() != cursor("arrowCursor") {
 			t.Error("a frame set the cursor with the pointer outside")
@@ -207,8 +207,8 @@ func TestRestingPointerWritesTheCursorOnce(t *testing.T) {
 		register(st)
 		defer unregister(st)
 		cursor := func(name string) objc.ID { return class("NSCursor").Send(sel(name)) }
-		current := func() objc.ID { return class("NSCursor").Send(sel("currentCursor")) }
-		cursor("arrowCursor").Send(sel("set"))
+		current := currentCursor
+		setCursor(cursor("arrowCursor"))
 
 		for range 20 { // moves over the button, a frame after each
 			st.showPointer(pointerHand)
@@ -219,7 +219,7 @@ func TestRestingPointerWritesTheCursorOnce(t *testing.T) {
 			t.Errorf("a resting pointer wrote the cursor %d times, showing %v", st.cursorWrites, current())
 		}
 
-		cursor("arrowCursor").Send(sel("set")) // AppKit
+		setCursor(cursor("arrowCursor")) // AppKit
 		st.followPointer()
 		st.followPointer()
 		if st.cursorWrites != 2 || current() != cursor("pointingHandCursor") {

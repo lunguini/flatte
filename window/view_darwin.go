@@ -121,10 +121,10 @@ func (st *windowState) showPointer(shape pointer) {
 // whatever the current one is with force.
 func (st *windowState) applyCursor(force bool) {
 	want := nsCursor(st.cursor)
-	if !force && class("NSCursor").Send(sel("currentCursor")) == want {
+	if !force && currentCursor() == want {
 		return
 	}
-	want.Send(sel("set"))
+	setCursor(want)
 	st.cursorWrites++
 }
 

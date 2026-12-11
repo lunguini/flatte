@@ -59,6 +59,9 @@ type nativeMenus struct {
 }
 
 func (n nativeMenus) setBar(menus []flatte.Menu) {
+	if quiet {
+		return // the menu bar stays the system's
+	}
 	withPool(func() {
 		bar := mainMenu(n.title, menus)
 		class("NSApplication").Send(sel("sharedApplication")).Send(sel("setMainMenu:"), bar)
@@ -67,6 +70,9 @@ func (n nativeMenus) setBar(menus []flatte.Menu) {
 }
 
 func (n nativeMenus) popUp(id string, items []flatte.MenuItem, x, y float64) string {
+	if quiet {
+		return "" // dismissed unseen
+	}
 	var view objc.ID
 	for v, st := range states {
 		if st.id == id {
@@ -182,6 +188,9 @@ func mainMenu(title string, menus []flatte.Menu) objc.ID {
 // icon from the bundle's Info.plist; outside a bundle it names the app
 // with the window's title and shows the application icon.
 func showAbout() {
+	if quiet {
+		return
+	}
 	nsApp := class("NSApplication").Send(sel("sharedApplication"))
 	if bundleName() != "" {
 		nsApp.Send(sel("orderFrontStandardAboutPanel:"), objc.ID(0))

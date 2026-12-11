@@ -19,7 +19,7 @@ type osNotifier struct{}
 const notifyTimeout = 10 * time.Second
 
 func (osNotifier) notify(n flatte.Notification) {
-	if n.Title == "" && n.Body == "" {
+	if quiet || n.Title == "" && n.Body == "" {
 		return
 	}
 	go func() {
@@ -31,7 +31,11 @@ func (osNotifier) notify(n flatte.Notification) {
 }
 
 // beep plays the system's alert sound.
-func (osNotifier) beep() { post(func() { nsBeep() }) }
+func (osNotifier) beep() {
+	if !quiet {
+		post(func() { nsBeep() })
+	}
+}
 
 func notificationCommand(ctx context.Context, n flatte.Notification) *exec.Cmd {
 	return exec.CommandContext(ctx, "osascript",

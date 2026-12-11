@@ -21,6 +21,9 @@ const (
 type nativeDialogs struct{}
 
 func (nativeDialogs) run(d flatte.Dialog) flatte.DialogResult {
+	if quiet {
+		return flatte.DialogResult{Button: -1} // dismissed unseen
+	}
 	var r flatte.DialogResult
 	withPool(func() {
 		switch {

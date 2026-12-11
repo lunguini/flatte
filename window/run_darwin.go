@@ -196,6 +196,7 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 	win = alloc("NSWindow").Send(sel("initWithContentRect:styleMask:backing:defer:"),
 		cgRect(0, 0, width, height), mask, uint(nsBackingStoreBuffered), false)
 	win.Send(sel("setReleasedWhenClosed:"), false)
+	quietWindow(win)
 	// The view owns the cursor (see showPointer): AppKit's cursor rects would
 	// put their own back.
 	win.Send(sel("disableCursorRects"))
@@ -301,7 +302,7 @@ func (n nativeWindows) show(st *windowState, w flatte.Window) {
 		with.declared.TabGroup == w.TabGroup && objc.Send[bool](with.window, sel("isVisible")) {
 		with.window.Send(sel("addTabbedWindow:ordered:"), st.window, nsWindowAbove)
 	}
-	st.window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+	orderFront(st.window)
 	st.window.Send(sel("makeFirstResponder:"), st.view)
 }
 
@@ -377,7 +378,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	if opts.Desktop != nil {
 		policy = 1
 	} // accessory: menu-bar utility, no Dock icon
-	nsApp.Send(sel("setActivationPolicy:"), policy)
+	nsApp.Send(sel("setActivationPolicy:"), activationPolicy(policy))
 	cls, err := registerViewClass()
 	if err != nil {
 		return err
@@ -508,7 +509,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	}()
 
 	if desktop == nil {
-		win.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+		orderFront(win)
 		win.Send(sel("makeFirstResponder:"), view)
 	}
 	// Launch Services hands a launch's files to the delegate as the app
@@ -520,7 +521,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	}
 	if !stopped {
 		if desktop == nil {
-			nsApp.Send(sel("activateIgnoringOtherApps:"), true)
+			activateApp(nsApp)
 		}
 		nsApp.Send(sel("run"))
 	}
@@ -830,6 +831,9 @@ type pasteboard struct{ name string }
 const nsPasteboardTypeString = "public.utf8-plain-text"
 
 func (b pasteboard) board() objc.ID {
+	if b.name == "" && quiet {
+		b.name = quietPasteboard // the user's clipboard stays theirs
+	}
 	if b.name == "" {
 		return class("NSPasteboard").Send(sel("generalPasteboard"))
 	}

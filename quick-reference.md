@@ -1538,6 +1538,20 @@ window, use `layout.Scroll` (see [Scrolling](#scrolling)).
 | Test frame sequences | `flatest.AssertFrames` |
 | Strip ANSI for assertions | `flatest.CleanFrame` |
 | Record/replay an event script | `flatest.Recorder` + `flatest.Replay` |
+| Keep window tests off the desktop | Automatic under `go test`; `windowtest.Main(m)` in `TestMain` fails a run that shows itself |
+
+Under `go test` the macOS window host is quiet: the app never activates or
+takes a Dock icon, its windows are made and ordered but fully transparent,
+click-through and never key, and it installs no menu bar, status item or
+global shortcut, sets no cursor, plays no sound, posts no notification, shows
+no dialog (answered as dismissed), and copies to a private pasteboard instead
+of the user's clipboard. Drawing and `Snapshot` pixels are unchanged.
+`FLAT_TEST_ONSCREEN=1 go test ...` shows the windows to watch a test.
+`window/windowtest.Main` (in `TestMain`: `os.Exit(windowtest.Main(m))`) fails
+the run if a test still showed a window, activated the app, installed a menu
+bar or changed the general pasteboard; with `FLAT_TEST_ONSCREEN=1` it only
+reports. It cannot see windows inside a sandbox that hides the window server's
+list, and says so under `-v`.
 
 `flatest.Driver` is a deterministic logic harness, not a terminal emulator.
 It drains queued updates synchronously to completion, whereas `Run` drains a

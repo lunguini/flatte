@@ -181,6 +181,21 @@ func newNativeDesktop(app, win, view objc.ID, st *windowState, send func(flatte.
 	}
 	d := &nativeDesktop{app: app, window: win, view: view, state: st, send: send}
 	d.target = objc.ID(desktopNative.target).Send(sel("new"))
+	if !quiet { // no status item or global shortcut from a test
+		if err := d.install(title); err != nil {
+			return nil, err
+		}
+	}
+	win.Send(sel("setLevel:"), int(3)) // NSFloatingWindowLevel
+	win.Send(sel("setRestorable:"), false)
+	win.Send(sel("setCollectionBehavior:"), uint((1<<0)|(1<<8))) // active space/fullscreen auxiliary
+	desktopCurrent = d
+	return d, nil
+}
+
+// install puts d's status item in the menu bar and its global shortcut's
+// handler on the application's event target.
+func (d *nativeDesktop) install(title string) error {
 	statusBar := class("NSStatusBar").Send(sel("systemStatusBar"))
 	d.status = statusBar.Send(sel("statusItemWithLength:"), float64(-1)) // variable length
 	d.status.Send(sel("retain"))
@@ -196,13 +211,9 @@ func newNativeDesktop(app, win, view objc.ID, st *windowState, send func(flatte.
 	spec := carbonEventType{Class: 0x6b657962, Kind: 5}
 	if status := desktopNative.installHandler(desktopNative.applicationTarget(), desktopNative.callback, 1, &spec, 0, &d.handler); status != 0 {
 		d.close()
-		return nil, fmt.Errorf("window: install global shortcut handler: %d", status)
+		return fmt.Errorf("window: install global shortcut handler: %d", status)
 	}
-	win.Send(sel("setLevel:"), int(3)) // NSFloatingWindowLevel
-	win.Send(sel("setRestorable:"), false)
-	win.Send(sel("setCollectionBehavior:"), uint((1<<0)|(1<<8))) // active space/fullscreen auxiliary
-	desktopCurrent = d
-	return d, nil
+	return nil
 }
 
 func (d *nativeDesktop) activate(shortcut *flatte.KeyEvent) {
@@ -215,7 +226,7 @@ func (d *nativeDesktop) setShortcut(key *flatte.KeyEvent) {
 		desktopNative.unregisterHotkey(d.hotkey)
 		d.hotkey = 0
 	}
-	if key == nil {
+	if key == nil || quiet {
 		return
 	}
 	code, mods, ok := desktopHotkey(*key)
@@ -297,7 +308,8 @@ func selectedDesktopText(value objc.ID) (string, string) {
 
 func (d *nativeDesktop) show() {
 	front := class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("frontmostApplication"))
-	if front != 0 && objc.Send[int32](front, sel("processIdentifier")) != objc.Send[int32](class("NSProcessInfo").Send(sel("processInfo")), sel("processIdentifier")) {
+	// Quiet, the app never takes the front, so there is none to hand back.
+	if front != 0 && !quiet && objc.Send[int32](front, sel("processIdentifier")) != objc.Send[int32](class("NSProcessInfo").Send(sel("processInfo")), sel("processIdentifier")) {
 		if d.previous != 0 {
 			d.previous.Send(sel("release"))
 		}
@@ -307,8 +319,8 @@ func (d *nativeDesktop) show() {
 	// old selection must never flash while a new capture is being handled.
 	d.view.Send(sel("setNeedsDisplay:"), true)
 	d.view.Send(sel("displayIfNeeded"))
-	d.app.Send(sel("activateIgnoringOtherApps:"), true)
-	d.window.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+	activateApp(d.app)
+	orderFront(d.window)
 	d.window.Send(sel("makeFirstResponder:"), d.view)
 }
 

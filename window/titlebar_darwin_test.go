@@ -8,6 +8,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 
 	"github.com/lunguini/flatte/flatui/layout"
+	"github.com/lunguini/flatte/window/windowtest"
 )
 
 // mainThread runs a function on the process's main thread, where AppKit
@@ -16,7 +17,10 @@ var mainThread = make(chan func())
 
 func init() { runtime.LockOSThread() }
 
+// TestMain runs the tests off the main thread, which serves onMain, and
+// fails the run when a test showed itself on the desktop (see quiet).
 func TestMain(m *testing.M) {
+	done := windowtest.Watch()
 	code := make(chan int, 1)
 	go func() { code <- m.Run() }()
 	for {
@@ -24,7 +28,7 @@ func TestMain(m *testing.M) {
 		case f := <-mainThread:
 			f()
 		case c := <-code:
-			os.Exit(c)
+			os.Exit(done(c))
 		}
 	}
 }
