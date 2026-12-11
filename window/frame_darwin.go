@@ -70,7 +70,7 @@ func (st *windowState) drawView() {
 	ctx := uintptr(class("NSGraphicsContext").Send(sel("currentContext")).Send(sel("CGContext")))
 	scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
 	style := st.ui.frameCursorStyle()
-	p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, translucent: st.translucent, cellCaret: style, dirty: dirty, presentation: f.pres}
+	p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, glass: st.glass, cellCaret: style, dirty: dirty, presentation: f.pres}
 	st.ui.survive("Draw", func() { p.draw(f.scene, f.width, f.height) })
 	switch {
 	case p.moving:
@@ -142,8 +142,8 @@ func (st *windowState) applyFrame() { st.ui.survive("Draw", st.applyFrameNow) }
 func (st *windowState) applyFrameNow() {
 	st.setTitle(st.ui.frameTitle())
 	st.followPointer() // whatever reset it or moved under it since
-	if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
-		post(func() { st.setTranslucent(on) }) // not while drawing
+	if level := windowGlass(st.ui.frameTranslucency(), st.always); level != st.glass {
+		post(func() { st.setTranslucent(level) }) // not while drawing
 	}
 	if a := st.ui.frameAppearance(); st.follow && a != st.asked {
 		st.asked = a

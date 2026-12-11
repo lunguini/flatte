@@ -39,8 +39,17 @@ type Frame struct {
 	// Translucent, in a native window, shows what is behind the window,
 	// blurred, wherever the frame draws no background — as the window's
 	// Options.Translucent does (either turns it on), but changeable frame
-	// by frame: a setting can switch it live. Terminals ignore it.
+	// by frame: a setting can switch it live. It is shorthand for
+	// Translucency at DefaultTranslucency. Terminals ignore it.
 	Translucent bool
+	// Translucency, above 0, is how much of the blur a native window
+	// shows through where the frame draws no background, up to 1 (and
+	// turns translucency on, as Translucent does): the window lays its
+	// background over the blur at an opacity that falls as Translucency
+	// rises, from opaque at 0 to the most see-through tint at which the
+	// theme's text still reads over any desktop at 1 (see
+	// TranslucencyLevel). Terminals and pages ignore it.
+	Translucency float64
 	// Appearance, in a native macOS window, fixes it light or dark from
 	// this frame on, its title bar and menus included (AppearanceUnknown:
 	// it follows the system), so a setting can switch it live. A window
@@ -57,6 +66,25 @@ type Frame struct {
 	// and MouseEvent.Target names the ID'd node under the pointer. Frames
 	// whose Root holds a container (Row, Col) are not comparable with ==.
 	Root layout.Node
+}
+
+// DefaultTranslucency is the Translucency that Translucent (a frame's or a
+// window's Options) stands for: the most see-through readable tint.
+const DefaultTranslucency = 1.0
+
+// TranslucencyLevel is how translucent f asks a native window to be, 0
+// (opaque) to 1: its Translucency, clamped, or DefaultTranslucency when
+// only Translucent is set (a NaN Translucency counts as unset).
+func (f Frame) TranslucencyLevel() float64 {
+	switch t := f.Translucency; {
+	case t > 1:
+		return 1
+	case t > 0:
+		return t
+	case f.Translucent:
+		return DefaultTranslucency
+	}
+	return 0
 }
 
 // Cursor is a hardware-cursor position in frame cell coordinates.

@@ -16,8 +16,10 @@ type painter struct {
 	th  theme
 	// animated reports an animated icon drawn: the view draws again soon.
 	animated bool
-	// translucent leaves the background unpainted, for the blur behind.
-	translucent bool
+	// glass, above 0, is the window's translucency level (Frame.
+	// TranslucencyLevel): the background is laid over the blur behind at
+	// glassOpacity.
+	glass float64
 	// scale is device pixels per point, for snapping the cell grid.
 	scale float64
 	// marked is the input method's uncommitted text, shown at the focused
@@ -90,13 +92,12 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 		background = p.dirty
 	}
 	for _, r := range background {
-		if p.translucent {
-			if p.dirty != nil { // what was drawn there, over the blur
-				cgContextClearRect(p.ctx, rectOf(r))
-			}
-			continue
+		bg := p.th.bg
+		if p.glass > 0 { // what was drawn there goes; the blur shows through
+			cgContextClearRect(p.ctx, rectOf(r))
+			bg.A *= glassOpacity(p.glass, p.th.glassFloor)
 		}
-		p.fill(p.th.bg)
+		p.fill(bg)
 		cgContextFillRect(p.ctx, rectOf(r))
 	}
 	// The space is flipped; flip glyphs back.

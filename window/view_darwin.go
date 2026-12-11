@@ -38,10 +38,12 @@ type windowState struct {
 	// asked is the appearance the frames fix the window in (unknown: the
 	// system's), applied while follow.
 	asked flatte.Appearance
-	// translucent leaves the window's background to the blur behind it;
-	// hideTitle has the content under the title bar, its strip dragging the
-	// window where nothing is.
-	translucent, hideTitle bool
+	// glass, above 0, is the window's translucency level: its background
+	// lies over the blur behind it at glassOpacity. hideTitle has the
+	// content under the title bar, its strip dragging the window where
+	// nothing is.
+	glass     float64
+	hideTitle bool
 	// design is the app's design system (flatte.WithTheme; nil: the
 	// default), followed across appearance switches.
 	design *ds.Theme
@@ -284,21 +286,24 @@ func (st *windowState) effectiveAppearanceChanged(dark bool) bool {
 	return true
 }
 
-// setTranslucent puts the window's view over the blur, or takes it out,
-// as the frames ask.
-func (st *windowState) setTranslucent(on bool) {
-	if on == st.translucent || states[st.view] != st {
+// setTranslucent puts the window's view over the blur at level, or takes
+// it out (0), as the frames ask; a new level repaints the whole view.
+func (st *windowState) setTranslucent(level float64) {
+	if level == st.glass || states[st.view] != st {
 		return // done meanwhile, or the window closed
 	}
-	st.translucent = on
+	was, on := st.glass > 0, level > 0
+	st.glass = level
 	st.drawn = nil
-	if on {
+	switch {
+	case on == was:
+	case on:
 		if st.effect == 0 {
 			b := objc.Send[CGRect](st.view, sel("bounds"))
 			st.effect = newEffect(b.Size.Width, b.Size.Height)
 		}
 		putBehind(st.window, st.view, st.effect, st.nativeAppearance())
-	} else {
+	default:
 		takeOut(st.window, st.view)
 	}
 	st.view.Send(sel("setNeedsDisplay:"), true)
@@ -493,7 +498,7 @@ func viewMethods() []objc.MethodDef {
 		// Opaque unless translucent: AppKit then draws nothing behind it.
 		{Cmd: sel("isOpaque"), Fn: func(self objc.ID, _ objc.SEL) bool {
 			st := stateOf(self)
-			return st != nil && !st.translucent
+			return st != nil && st.glass == 0
 		}},
 		{Cmd: sel("keyDown:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			st := stateOf(self)

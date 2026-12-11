@@ -42,6 +42,9 @@ type theme struct {
 	ts  ds.TypeScale
 	// lk is the control recipe: radii, washes, focus (Theme.look).
 	lk look
+	// glassFloor is the least opacity bg is laid over a translucent
+	// window's blur at (glassFloor in glass.go).
+	glassFloor float64
 }
 
 // fill is th's color for a Box.Fill role, and whether the role has one.
@@ -70,7 +73,8 @@ func newTheme(t Theme) theme {
 		appearance: t.appearance(),
 		ansi:       t.ANSI,
 		pal:        t.palette(), ts: t.typeScale(),
-		lk: t.look(),
+		lk:         t.look(),
+		glassFloor: glassFloor(color.NRGBAModel.Convert(t.Background).(color.NRGBA), t.palette()),
 	}
 }
 

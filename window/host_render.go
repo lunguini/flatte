@@ -46,7 +46,7 @@ func (s *surface) render() layout.Scene {
 		frame := s.view()
 		h.followTheme()
 		s.title = frame.Title
-		s.translucent = frame.Translucent
+		s.translucency = frame.TranslucencyLevel()
 		s.asked = frame.Appearance
 		s.cursorStyle = frame.CursorStyle
 		s.pointer = frame.Pointer
@@ -123,8 +123,8 @@ func (s *surface) setAppearance(a flatte.Appearance) {
 
 func (s *surface) frameTitle() string { return s.title }
 
-// frameTranslucent reports the last frame's Translucent.
-func (s *surface) frameTranslucent() bool { return s.translucent }
+// frameTranslucency reports the last frame's TranslucencyLevel.
+func (s *surface) frameTranslucency() float64 { return s.translucency }
 
 // frameAppearance reports the last frame's Appearance.
 func (s *surface) frameAppearance() flatte.Appearance { return s.asked }

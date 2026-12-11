@@ -89,7 +89,7 @@ type surface struct {
 	width, height float64 // view size in points
 	scene         layout.Scene
 	title         string
-	translucent   bool                // the last frame's Translucent
+	translucency  float64             // the last frame's TranslucencyLevel
 	asked         flatte.Appearance   // the last frame's Appearance
 	cursorStyle   *flatte.CursorStyle // the last frame's CursorStyle
 	// cursor is a string frame's Frame.Cursor, in cells; Root frames show the
@@ -212,7 +212,7 @@ type ui interface {
 	// render on.
 	setAppearance(flatte.Appearance)
 	frameTitle() string
-	frameTranslucent() bool
+	frameTranslucency() float64
 	frameAppearance() flatte.Appearance
 	frameCursorStyle() *flatte.CursorStyle
 	frameCursor() *flatte.Cursor

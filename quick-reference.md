@@ -70,6 +70,15 @@ the window buttons sit in the middle of the system title bar nearest it (40 or
 macOS window, blurred, wherever the frame draws no background; a frame's
 `Frame.Translucent` does the same frame by frame, so an app can switch it live
 (either turns it on; terminals and pages ignore the frame field).
+`Frame.Translucency` (0 to 1) sets how much of the blur shows: the window lays
+its theme background over the blur at an opacity falling from opaque (0) to the
+theme's floor (1), the most see-through tint at which `Text` and
+`TextSecondary` keep 4.5:1 and `TextMuted` 3:1 over a black, white or grey
+desktop (the system material's own tint is not counted on). The floor is about
+0.72 light / 0.75 dark for Flatte's own palettes and higher for schemes whose
+secondary text sits near their ground. `Translucent` alone stands for
+`DefaultTranslucency` (1); `Frame.TranslucencyLevel()` is the level a frame
+asks for.
 `Frame.Appearance` (`AppearanceLight`/`AppearanceDark`; unknown follows the
 system) fixes a macOS window light or dark frame by frame, its title bar and
 menus included, for a live Light/Dark/Match System setting; Options that fix

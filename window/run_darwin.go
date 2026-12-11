@@ -419,7 +419,7 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 		}
 	})
 	defer h.cancel()
-	st := &windowState{ui: h.surface, m: m, th: th, follow: opts.follows(), dark: dark, window: win, view: view, title: title, translucent: opts.Translucent, always: opts.Translucent, hideTitle: opts.HideTitleBar, titleH: titleBarPoints(opts), design: design}
+	st := &windowState{ui: h.surface, m: m, th: th, follow: opts.follows(), dark: dark, window: win, view: view, title: title, glass: windowGlass(0, opts.Translucent), always: opts.Translucent, hideTitle: opts.HideTitleBar, titleH: titleBarPoints(opts), design: design}
 	if opts.Translucent {
 		st.effect = win.Send(sel("contentView")).Send(sel("retain"))
 	}
@@ -779,20 +779,20 @@ func (r *snapshotRenderer) snapshot() (image.Image, error) {
 		scene = r.render()
 	}
 	th, m := r.state.th, r.state.m
-	img := renderScene(scene, th, m, r.width, r.height, r.scale, r.host.frameCursor(), presentation{}, r.opts.Translucent || r.host.frameTranslucent(), r.host.frameCursorStyle())
+	img := renderScene(scene, th, m, r.width, r.height, r.scale, r.host.frameCursor(), presentation{}, windowGlass(r.host.frameTranslucency(), r.opts.Translucent), r.host.frameCursorStyle())
 	return img, nil
 }
 
 // renderImage draws scene offscreen into an RGBA image of width×height
 // points at scale pixels per point, with pres drawn over it.
 func renderImage(scene layout.Scene, th theme, m layout.Metrics, width, height, scale float64, cursor *flatte.Cursor, pres presentation) *image.RGBA {
-	return renderScene(scene, th, m, width, height, scale, cursor, pres, false, nil)
+	return renderScene(scene, th, m, width, height, scale, cursor, pres, 0, nil)
 }
 
-// renderScene is renderImage, translucent leaving the background
-// unpainted (transparent) as a translucent window does, cellCaret shaping
+// renderScene is renderImage, glass (a translucency level) laying the
+// background on transparency as a translucent window lays it on the blur, cellCaret shaping
 // the carets of cell grids (Frame.CursorStyle).
-func renderScene(scene layout.Scene, th theme, m layout.Metrics, width, height, scale float64, cursor *flatte.Cursor, pres presentation, translucent bool, cellCaret *flatte.CursorStyle) *image.RGBA {
+func renderScene(scene layout.Scene, th theme, m layout.Metrics, width, height, scale float64, cursor *flatte.Cursor, pres presentation, glass float64, cellCaret *flatte.CursorStyle) *image.RGBA {
 	pw, ph := int(math.Ceil(width*scale)), int(math.Ceil(height*scale))
 	cs := cgColorSpaceCreateDeviceRGB()
 	defer cgColorSpaceRelease(cs)
@@ -801,7 +801,7 @@ func renderScene(scene layout.Scene, th theme, m layout.Metrics, width, height, 
 	// Top-left origin points, as in the flipped view.
 	cgContextTranslateCTM(ctx, 0, float64(ph))
 	cgContextScaleCTM(ctx, scale, -scale)
-	p := &painter{ctx: ctx, m: m, th: th, scale: scale, presentation: pres, translucent: translucent, cellCaret: cellCaret}
+	p := &painter{ctx: ctx, m: m, th: th, scale: scale, presentation: pres, glass: glass, cellCaret: cellCaret}
 	withPool(func() {
 		// Fill the whole bitmap, including the partial pixel the point size
 		// rounds up to.

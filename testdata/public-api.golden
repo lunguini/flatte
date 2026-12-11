@@ -6,6 +6,7 @@ flatte package flatte
   const CursorShapeBlock CursorShape = 1
   const CursorShapeDefault CursorShape = 0
   const CursorShapeUnderline CursorShape = 2
+  const DefaultTranslucency untyped float = 1
   const KeyBackspace Key = 5
   const KeyCharacter Key = 6
   const KeyCtrlC Key = 4
@@ -136,6 +137,7 @@ flatte package flatte
   method Effects[S].SetClipboard(text string)
   method Effects[S].Stop()
   method Effects[S].Suspend()
+  method Frame.TranslucencyLevel() float64
   method Mod.Contains(mods Mod) bool
   method MouseEvent.Point()(x float64, y float64)
   method MouseEvent.ScrollLines() float64
@@ -269,10 +271,11 @@ flatte package flatte
   field Frame.Title string [order=4]
   field Frame.CellImages bool [order=5]
   field Frame.Translucent bool [order=6]
-  field Frame.Appearance Appearance [order=7]
-  field Frame.Theme *theme.Theme [order=8]
-  field Frame.Root layout.Node [order=9]
-  struct Frame fields=10 comparable=true
+  field Frame.Translucency float64 [order=7]
+  field Frame.Appearance Appearance [order=8]
+  field Frame.Theme *theme.Theme [order=9]
+  field Frame.Root layout.Node [order=10]
+  struct Frame fields=11 comparable=true
   type Host interface
   interface Host method Run(context.Context, *Session) error
   type HostServices struct

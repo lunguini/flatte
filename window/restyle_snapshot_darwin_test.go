@@ -146,5 +146,5 @@ func snapshotThemeReference(t *testing.T, app flatte.App[snapshotThemeState], op
 	h.setAppearance(th.appearance)
 	h.start(width, height)
 	scene := h.render()
-	return renderScene(scene, th, m, width, height, 1, h.frameCursor(), presentation{}, false, nil), scene
+	return renderScene(scene, th, m, width, height, 1, h.frameCursor(), presentation{}, 0, nil), scene
 }
