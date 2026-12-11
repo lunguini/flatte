@@ -13,28 +13,28 @@
   ✓  Inputs                 Gaps and insets, from an icon's to a page's margins.                                       █
   ⊢  Collections                                                                                                       █
   ❐  Structure                                                                                                         █
-  i  Feedback               TOKEN         VALUE    SCALE           USE                                                 █
+  i  Feedback               TOKEN          VALUE    SCALE           USE                                                █
                             ────────────────────────────────────────────────────────────────────────────────────────   █
-  PATTERNS                  space-1       4pt                      icon to label                                       █
-                            space-2       8pt                      items in a row                                      █
-  •  App shell              space-3       12pt                     pane inset                                          █
-                            space-4       16pt                     groups in a pane                                    █
-                            space-5       24pt                     sections                                            █
-                            space-6       32pt                     page margins                                        █
+  PATTERNS                  space-1        4pt                      icon to label                                      █
+                            space-2        8pt                      items in a row                                     █
+  •  App shell              space-3        12pt                     pane inset                                         █
+                            space-4        16pt                     groups in a pane                                   █
+                            space-5        24pt                     sections                                           █
+                            space-6        32pt                     page margins                                       █
                                                                                                                        █
                                                                                                                        █
                             Sizes                                                                                      █
                             The heights of rows, controls and bars, and an icon's size.                                █
                                                                                                                        █
                                                                                                                        █
-                            TOKEN         VALUE    SCALE           USE                                                 █
+                            TOKEN          VALUE    SCALE           USE                                                ░
                             ────────────────────────────────────────────────────────────────────────────────────────   ░
-                            row           24pt                     list, tree and tab rows                             ░
-                            control       28pt                     buttons, fields                                     ░
-                            bar           36pt                     pane headers, tab strips                            ░
-                            header        44pt                     the window header                                   ░
-                            icon          16pt                     icons in rows                                       ░
-                            menu-row      30pt                     popover and menu rows                               ░
-                            menu-inset    6pt                      a popover's list inset                              ░
-                                                                                                                       ░
+                            row            26pt                     list, tree and tab rows                            ░
+                            control        30pt                     buttons, fields                                    ░
+                            bar            38pt                     pane headers, tab strips                           ░
+                            header         44pt                     the window header                                  ░
+                            icon           16pt                     icons in rows                                      ░
+                            menu-row       30pt                     popover and menu rows                              ░
+                            menu-inset     6pt                      a popover's list inset                             ░
+                            control-inset  12pt                     a control's label from its sides                   ░
                                                                                                                        ░
