@@ -26,7 +26,7 @@ func TestTokenSizesInCells(t *testing.T) {
 			t.Errorf("%s height %d", id, h)
 		}
 	}
-	if w := c.Rects["row"].W; w != 3 { // 24pt in 8pt columns
+	if w := c.Rects["row"].W; w != 4 { // 26pt in 8pt columns, rounded up
 		t.Errorf("row width %d", w)
 	}
 	if w := c.Rects["icon"].W; w != 2 { // 16pt
@@ -46,7 +46,7 @@ func TestTokenSizesInCells(t *testing.T) {
 func TestTokenSizesInPoints(t *testing.T) {
 	m := testMetrics
 	s := LayoutScene(tokenTree(), 400, 400, m)
-	for id, want := range map[string]float64{"row": 24, "control": 28, "bar": 36, "header": 44} {
+	for id, want := range map[string]float64{"row": 26, "control": 30, "bar": 38, "header": 44} {
 		if h := s.Rects[id].H; h != want {
 			t.Errorf("default %s height %v, want %v", id, h, want)
 		}

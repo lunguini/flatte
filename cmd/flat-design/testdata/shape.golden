@@ -16,9 +16,9 @@
                                                                                                                         
                            SIZES                                                                                        
                                                                                                                         
-                           row             24pt            list, tree and tab rows                                      
-                           control         28pt             buttons, fields                                             
-                           bar             36pt               pane headers, tab strips                                  
+                           row             26pt            list, tree and tab rows                                      
+                           control         30pt             buttons, fields                                             
+                           bar             38pt               pane headers, tab strips                                  
                            header          44pt                 the window header                                       
                            icon            16pt          icons in rows                                                  
                            menu-row        30pt             popover and menu rows                                       

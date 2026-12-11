@@ -619,8 +619,7 @@ than re-deciding the roles. Box fills by
 role follow the same palette: `FillCanvas`, `FillChrome` (headers,
 sidebars), `FillContent` (where work is read), `FillRaised`, `FillAccent`,
 `FillSelection` / `FillSelectionInactive` (`FillSelectionRaised` for a row
-selected on a raised card in a pane without focus, where the inactive one
-all but vanishes), `FillPressed`, the status tints,
+selected on a raised card in a pane without focus), `FillPressed`, the status tints,
 `FillCurrentLine`, `FillMatch` and the diff fills. `FillGlass` is white
 glass for controls on a translucent window's chrome (side bar buttons, a
 title bar field): 80% white on a light palette (`GlassLight`), an 8% white
@@ -712,13 +711,23 @@ follow them when composing beyond the kit:
   field, a secondary button, a chip and a segmented control's options sit
   on `Lift` (`FillLift`): lighter than the surface in both appearances —
   white with a soft shadow on a light page, a light wash in dark — with
-  no outline. Pressed, on and chosen states are pressed in: `Inset`
-  (`FillInset`), darker in both. An outline is only for focus (a ring in
+  no outline. Pressed and on states are pressed in: `Inset`
+  (`FillInset`), darker in both; a segmented control's chosen option is
+  the accent. An outline is only for focus (a ring in
   `Focus`) or where a control must stand out; `theme.ControlsOutlined`
   outlines them all. `Default` buttons and on-switches take the accent.
 - **One accent per view at full strength**: the primary action, the caret,
-  matches and the active tab's edge. Selected rows take the accent's tint
-  (`FillSelection`); chosen options are inset, not accented.
+  matches, the active tab's edge and a segmented control's chosen option.
+- **Selection is one role, the accent's tint.** A selected list, tree or
+  table row, a menu's or popover's highlighted row, a picked card and a
+  `Select`'s choice all take `FillSelection` (`Palette.SelectionActive`,
+  the content mixed toward the accent) while their list has focus, and
+  `FillSelectionInactive` (`SelectionInactive`, the content mixed
+  `theme.SelectionInactiveMix` toward the accent: a lighter step of the
+  same hue) when it has not; `FillSelectionRaised` is that step on a
+  raised card. Both derive from the accent in every theme and seed, so
+  no selection turns a neutral gray. A slider's or progress bar's track
+  is a neutral groove, not the selection.
 - **Text reads at high contrast**: body text about 19:1 (light) and
   14.6:1 (dark) on content, secondary text above 9:1, code colors 7:1 or
   more, comments above 6.5:1, disabled text above 3:1; a seeded accent's
@@ -876,6 +885,10 @@ Lengths that should follow density are tokens: `layout.RowSize()`,
 points in a window (`layout.Metrics.Sizes`, a `theme.Sizes`) and one line
 in a terminal; `IconSize()` is an icon's width (16pt regular, 14 compact;
 two columns in a terminal), which `kit.Icon` and a `ListRow`'s glyph take.
+Per density (Compact / Regular / Comfortable) the sizes are: row 22/26/30,
+control 24/30/34, bar 30/38/42, header 38/44/48, menu row 26/30/34, and
+`Sizes.ControlInset`, a control's label inset left and right (a button's,
+a field's text, an item row's), 6/12/14.
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 
@@ -884,7 +897,9 @@ system (Snapshot draws dark by default) while keeping the design's colors.
 Design-system pieces as plain structs whose `Layout()` builds the tree
 from roles and tokens only, so the theme restyles them: `PaneHeader`
 (caption title, meta, trailing actions on the chrome bar), `Tabs` (active
-tab on the content surface or `Surface`, a hairline between tabs; tab node
+tab on the content surface or `Surface`; tabs are told apart by their own
+rounded shape and fill, a plain `TabGap` of the strip between them, no
+hairline; tab node
 IDs are `Tab.ID`; `AutoFill` picks natural or equal widths in the current
 layout pass from host-measured tab content, including tab padding and close
 actions, `Rest`, trailing nodes and `End`; the equal-width branch reports a
@@ -912,9 +927,11 @@ a terminal), `Segmented`
 with the selected value and a popup when narrow; toggle `Open` in app state
 from a click on `ID`, `Highlighted` marks its keyboard choice, `Tooltip` applies
 to the control, and option IDs stay `kit.OptionID(id, i)`; the options sit
-on a lifted track (`FillLift`) and the chosen one is pressed in
-(`FillInset`, darker) in strong primary text, on a page and on a card
-alike, leaving the full accent to the one primary action, and the control's focus ring lands on it), `ToggleButton` (an on/off
+on a lifted track (`FillLift`) and the chosen one is the selection:
+filled with the accent (`FillAccent`) under strong on-accent text, inset
+`kit.SegmentInset` points inside the track so a rim of track frames it, on
+a page and on a card alike (a terminal paints its cells accent); the
+control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, bare while off and pressed in (`FillInset`) while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text; a neutral one is lifted like a button, a toned one on its tone's tint), `Section`, `Divider` (a titled line between a list's

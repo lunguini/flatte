@@ -33,7 +33,7 @@ func TestWindowDefaultPaddingFieldAndCaret(t *testing.T) {
 		}
 	}
 	outer := s.Rects["field"]
-	if input.Field != outer || input.Rect.X != outer.X+8 || input.Rect.Y != outer.Y+4 || input.Rect.H != outer.H-8 {
+	if input.Field != outer || input.Rect.X != outer.X+12 || input.Rect.Y != outer.Y+4 || input.Rect.H != outer.H-8 {
 		t.Fatalf("field/content mismatch: %+v outer %v", input, outer)
 	}
 	fl := darkTheme.layoutField(input, "")

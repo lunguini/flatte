@@ -105,19 +105,19 @@ func TestThemeMapsANSIColors(t *testing.T) {
 	}
 }
 
-// Density sets the layout step and default insets: regular is today's
-// 8pt step with 4×8 control insets and 12pt panels.
+// Density sets the layout step and default insets: regular is an 8pt
+// step with 4×12 control insets and 12pt panels.
 func TestThemeSpacingFollowsDensity(t *testing.T) {
 	step, in, sizes := Dark().spacing()
-	if step != 8 || in != (layout.Insets{Vertical: 4, Horizontal: 8, Panel: 12}) {
+	if step != 8 || in != (layout.Insets{Vertical: 4, Horizontal: 12, Panel: 12}) {
 		t.Fatalf("regular spacing %v %+v", step, in)
 	}
-	if sizes != (ds.Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6}) {
+	if sizes != (ds.Sizes{Row: 26, Control: 30, Bar: 38, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12}) {
 		t.Fatalf("regular sizes %+v", sizes)
 	}
 	compact := ds.Default().With(ds.Seeds{Density: ds.Compact})
 	step, in, sizes = themeFor(nil, true, &compact).spacing()
-	if step != compact.Space[1] || in != (layout.Insets{Vertical: compact.Space[0], Horizontal: compact.Space[1], Panel: compact.Space[2]}) || step >= 8 {
+	if step != compact.Space[1] || in != (layout.Insets{Vertical: compact.Space[0], Horizontal: compact.Size.ControlInset, Panel: compact.Space[2]}) || step >= 8 {
 		t.Fatalf("compact spacing %v %+v", step, in)
 	}
 	if sizes.Row != compact.Size.Row || sizes.Row >= 24 {

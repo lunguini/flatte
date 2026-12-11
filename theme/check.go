@@ -46,6 +46,11 @@ func (t Theme) Check() []Problem {
 		check("TextMuted", p.TextMuted, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content})
 		check("Accent", p.Accent, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, "Raised": p.Raised})
 		check("OnAccent", p.OnAccent, 4.5, map[string]c{"Accent": p.Accent, "AccentHover": p.AccentHover})
+		// A chosen segment is the accent inside a lifted track: it stands
+		// off the track at the 3:1 a control's state needs.
+		for name, bg := range map[string]c{"Content": p.Content, "Raised": p.Raised, "Chrome": p.Chrome} {
+			check("Accent", p.Accent, 3, map[string]c{"Lift over " + name: Over(p.Lift, bg)})
+		}
 		if p.AccentEnd.A != 0 { // a gradient's label reads all the way along it
 			check("OnAccent", p.OnAccent, 4.5, map[string]c{"AccentEnd": p.AccentEnd})
 		}

@@ -20,6 +20,11 @@ type Segmented struct {
 	Highlighted int    // option to highlight while Open; an invalid value uses Selected
 }
 
+// SegmentInset is how far, in points, each option's fill (the chosen
+// one's accent, a hover wash) stands inside the track: the rim of track
+// around the selection.
+const SegmentInset = 2
+
 // OptionID is the node ID of a Segmented's option i.
 func OptionID(id string, i int) string { return id + ":" + strconv.Itoa(i) }
 
@@ -28,17 +33,19 @@ func (s Segmented) Layout() layout.Node {
 	for i, o := range s.Options {
 		chosen := i == s.Selected
 		style := layout.TextStyle{Color: layout.ColorSecondary}
-		box := layout.Box{Round: true, Interactive: true}
+		box := layout.Box{Round: true, Interactive: true, InsetX: SegmentInset, InsetY: SegmentInset}
 		if chosen {
-			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorPrimary}
-			box = layout.Box{Round: true, Fill: layout.FillInset}
+			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorOnAccent}
+			box = layout.Box{Round: true, Fill: layout.FillAccent, InsetX: SegmentInset, InsetY: SegmentInset}
 		}
-		// The options sit on a lifted track (a control's surface, lighter
-		// than the page); the chosen one is pressed in — the Inset wash,
-		// darker — under strong primary text, which reads on a page and on
-		// a card alike and leaves the accent to the one primary action.
-		// The control's focus lands on it alone. A plain Button fills the
-		// track's height and centers its label, a step from either side.
+		// The options sit in a lifted track (a control's surface, lighter
+		// than the page); the chosen one is the selection, filled with the
+		// accent under on-accent text and inset SegmentInset points from
+		// the track's edges, so a rim of the track frames it on any
+		// surface and in every theme. The control's focus lands on it
+		// alone. A plain Button fills the track's height and centers its
+		// label, a step from either side. (A terminal ignores the inset:
+		// the chosen option's cells are accent.)
 		kids[i] = layout.Button{
 			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box,
 				Access: layout.Access{Role: layout.AccessRadio, Label: o, Checked: chosen}},

@@ -316,3 +316,30 @@ func readsAtHighContrast(t *testing.T, th Theme) {
 		need("Punctuation", y.Punctuation, 4.5, code...)
 	}
 }
+
+// Selection is one role, the accent's tint, in every built-in theme and
+// appearance: the unfocused selection keeps the accent's hue, a lighter
+// step of the focused one's, and still stands off the content.
+func TestSelectionIsOneAccentRole(t *testing.T) {
+	for _, n := range Builtin() {
+		for _, a := range []struct {
+			name string
+			p    Palette
+		}{{"light", n.Theme.Light}, {"dark", n.Theme.Dark}} {
+			p := a.p
+			if want := Mix(p.Content, p.Accent, SelectionInactiveMix); p.SelectionInactive != want {
+				t.Errorf("%s %s: SelectionInactive %v is not the accent's tint %v", n.Name, a.name, p.SelectionInactive, want)
+			}
+			toContent := func(c color.NRGBA) float64 { return okDist(c, p.Content) }
+			in, act := toContent(p.SelectionInactive), toContent(p.SelectionActive)
+			if in <= 0.015 || in >= act {
+				t.Errorf("%s %s: unfocused selection %.3f from the content, focused %.3f: want a visible, lighter step", n.Name, a.name, in, act)
+			}
+		}
+	}
+}
+
+func okDist(a, b color.NRGBA) float64 {
+	x, y := toOKLab(a), toOKLab(b)
+	return math.Sqrt((x.L-y.L)*(x.L-y.L) + (x.a-y.a)*(x.a-y.a) + (x.b-y.b)*(x.b-y.b))
+}

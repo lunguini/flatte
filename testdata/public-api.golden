@@ -1042,8 +1042,9 @@ flatui/kit package kit
   const DisclosureOpen Disclosure = 3
   const InsertWidth untyped int = 2
   const MinTabCols untyped int = 18
+  const SegmentInset untyped int = 2
   const SettingControlW untyped int = 240
-  const TabGap untyped int = 1
+  const TabGap untyped int = 2
   const ToneAccent Tone = 1
   const ToneDanger Tone = 5
   const ToneInfo Tone = 2
@@ -2054,6 +2055,7 @@ theme package theme
   const ControlsOutlined ControlStyle = 1
   const Regular Density = 0
   const Round Roundness = 2
+  const SelectionInactiveMix untyped float = 9/100
   const Square Roundness = 1
   const Subtle Roundness = 0
   func Builtin()[]Named
@@ -2189,7 +2191,8 @@ theme package theme
   field Sizes.Icon float64 [order=4]
   field Sizes.MenuRow float64 [order=5]
   field Sizes.MenuInset float64 [order=6]
-  struct Sizes fields=7 comparable=true
+  field Sizes.ControlInset float64 [order=7]
+  struct Sizes fields=8 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

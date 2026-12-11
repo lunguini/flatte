@@ -81,6 +81,10 @@ type Palette struct {
 	Hover       color.NRGBA // translucent wash under the pointer
 	Pressed     color.NRGBA // translucent wash while pressed, or toggled on
 
+	// Selection is one role, the accent's tint over the content (derived
+	// from the accent): a selected row, a menu's highlighted row, a picked
+	// card. SelectionActive is the focused list's, SelectionInactive a
+	// lighter step of the same hue for a list without focus.
 	SelectionActive   color.NRGBA // the selected row in the focused pane
 	SelectionInactive color.NRGBA // the selected row in a pane without focus
 	TextSelection     color.NRGBA // selected text
@@ -210,6 +214,10 @@ type Sizes struct {
 	// a highlighted row's rounded fill floats inside the panel
 	// (layout.MenuInsetSize).
 	MenuInset float64
+	// ControlInset is how far a control's label stands in from its left
+	// and right (a button's, a field's text, an item row's): zero takes
+	// the spacing scale's second step.
+	ControlInset float64
 }
 
 // Radii are corner radii in points.

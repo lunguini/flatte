@@ -27,8 +27,9 @@ type Tab struct {
 // tab sits on the content surface (or Surface, the panel's below) in strong text under an accent edge
 // (Box.Edge, in a window), the others in secondary text and set back by
 // the Inactive wash (Box.Wash: layout.FillInactive), so the shown tab is
-// told by its surface as well as its edge, with a hairline between tabs
-// (TabGap) so each reads as its own.
+// told by its surface as well as its edge. Tabs are told apart by their
+// own shape, rounded and filled, with a plain gap (TabGap) of the strip
+// between them: no hairline, as a modern tab strip has none.
 // In a window the strip and each tab round their top corners (Box.Flat),
 // standing on the panel below. Each tab's node ID is Tab.ID.
 //
@@ -65,8 +66,8 @@ type Tabs struct {
 	// is not the content surface.
 	Surface layout.Fill
 	// Ground gives every tab, the active one too (unless Surface says
-	// otherwise), a fill of its own on an unfilled strip, with a plain gap
-	// (DetachedTabGap) between them instead of a hairline.
+	// otherwise), a fill of its own on an unfilled strip, with a wider
+	// plain gap (DetachedTabGap) between them.
 	Ground layout.Fill
 	// Plain keeps the active tab's name at the weight of the others': its
 	// edge and color mark it. (A terminal draws no edge; leave it bold there.)
@@ -83,16 +84,16 @@ type Tabs struct {
 	// InsertAt, when set, draws the insertion line of a tab being dropped
 	// into the strip: an accent bar (InsertWidth points; a column in a
 	// terminal) before tab *InsertAt, or after the last tab when it is
-	// len(Tabs), in place of the hairline there. Its node ID is
+	// len(Tabs), in place of the gap there. Its node ID is
 	// ID + ".insert".
 	InsertAt *int
 }
 
-// Tab geometry: the hairline between tabs and the gap between those with a
-// Ground, in points (one column in a terminal), and the narrowest tab of a
-// scrolling Fill strip, in columns.
+// Tab geometry: the plain gap between tabs and the wider one between those
+// with a Ground, in points (one column in a terminal), and the narrowest
+// tab of a scrolling Fill strip, in columns.
 const (
-	TabGap         = 1
+	TabGap         = 2
 	DetachedTabGap = 4
 	MinTabCols     = 18
 	InsertWidth    = 2
@@ -185,12 +186,8 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 		switch {
 		case i == insert:
 			tabs = append(tabs, t.insertLine(max(t.Gap(), InsertWidth)))
-		case i > 0:
-			line := layout.Box{Fill: layout.FillSeparator}
-			if t.Ground != layout.FillNone {
-				line = layout.Box{}
-			}
-			tabs = append(tabs, layout.Col{NodeBase: layout.NodeBase{W: layout.Points(t.Gap()), H: layout.Grow(1), NoPadding: true, Box: line}})
+		case i > 0: // the strip shows through: each tab is its own shape
+			tabs = append(tabs, layout.Col{NodeBase: layout.NodeBase{W: layout.Points(t.Gap()), H: layout.Grow(1), NoPadding: true}})
 		}
 		tabs = append(tabs, t.tab(tab, i == t.Active))
 	}

@@ -99,9 +99,11 @@ const (
 )
 
 // selectionRaisedMix is how far FillSelectionRaised moves the card's
-// color toward the text: as far again as SelectionInactive moves the
-// content's (0.12), so it stands off the card as that does off a list.
-const selectionRaisedMix = 0.16
+// color toward the accent: further than SelectionInactive moves the
+// content's (theme.SelectionInactiveMix), as a card is lighter in a dark
+// palette, so it stands off the card as that does off a list, in the
+// selection's one hue.
+const selectionRaisedMix = 0.14
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
 const (
@@ -138,7 +140,7 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 	case FillSelectionInactive:
 		return p.SelectionInactive, true
 	case FillSelectionRaised:
-		return theme.Mix(p.Raised, p.Text, selectionRaisedMix), true
+		return theme.Mix(p.Raised, p.Accent, selectionRaisedMix), true
 	case FillPressed:
 		return p.Pressed, true
 	case FillInactive:

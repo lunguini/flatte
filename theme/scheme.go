@@ -84,12 +84,11 @@ func (c SchemeColors) derive(dark bool) Palette {
 		TextDisabled: Mix(c.Text, content, 0.62),
 		Hover:        wash(c.Text, 0x0d), Pressed: wash(c.Text, 0x1a), Inactive: wash(c.Text, 0x1e), Tint: wash(c.Text, 0x10),
 		Lift: Hex("#ffffff"), Inset: wash(c.Text, 0x1a),
-		SelectionInactive: Mix(content, c.Text, 0.12),
-		Match:             tint(shift(c.Warning, 0.25), 0.55, 0.3),
-		CurrentLine:       Mix(content, c.Text, 0.035),
-		Divider:           Mix(content, c.Text, 0.12),
-		ControlBorder:     Mix(content, c.Text, 0.48),
-		Shadow:            color.NRGBA{40, 28, 16, 41},
+		Match:         tint(shift(c.Warning, 0.25), 0.55, 0.3),
+		CurrentLine:   Mix(content, c.Text, 0.035),
+		Divider:       Mix(content, c.Text, 0.12),
+		ControlBorder: Mix(content, c.Text, 0.48),
+		Shadow:        color.NRGBA{40, 28, 16, 41},
 	}
 	if dark {
 		p.Shadow = color.NRGBA{0, 0, 0, 128}

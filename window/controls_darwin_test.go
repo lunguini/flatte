@@ -47,7 +47,7 @@ func TestSnapshotControls(t *testing.T) {
 	}
 	box := s.Rects["box"]
 	indW := float64(indicatorCols(layout.ControlCheckbox)) * m.Column
-	if c := at(box.X+8+indW/2-4, box.Y+box.H/2); !near(c, accent, 12) {
+	if c := at(box.X+12+indW/2-4, box.Y+box.H/2); !near(c, accent, 12) {
 		t.Errorf("checked checkbox %v, want the accent", c)
 	}
 	on, off := s.Rects["on"], s.Rects["offsw"]

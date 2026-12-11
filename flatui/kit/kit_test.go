@@ -34,7 +34,7 @@ func sample() layout.Node {
 // them through Metrics.Sizes.
 func TestComponentHeightsInPoints(t *testing.T) {
 	s := layout.LayoutScene(sample(), 600, 800, points)
-	for id, want := range map[string]float64{"head": 36, "tabs": 36, "t0": 36, "r0": 24, "r1": 24, "seg": 28} {
+	for id, want := range map[string]float64{"head": 38, "tabs": 38, "t0": 38, "r0": 26, "r1": 26, "seg": 30} {
 		if h := s.Rects[id].H; h != want {
 			t.Errorf("%s height %v, want %v", id, h, want)
 		}
@@ -211,12 +211,13 @@ func TestSectionCardInsets(t *testing.T) {
 	}
 }
 
-// The chosen option is pressed in (FillInset, darker) on the lifted track
-// on any surface, in strong primary text; the others sit on the track and
-// take hover. The control's focus lands on the chosen option alone.
-func TestSegmentedChosenIsInset(t *testing.T) {
-	seg := Segmented{ID: "seg", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}.Layout().(layout.Fit)
-	track := seg.Preferred.(layout.Row)
+// The chosen option is the selection: the accent, inset in the lifted
+// track so a rim of track frames it, under on-accent strong text; the
+// others sit on the track and take hover. The control's focus lands on the
+// chosen option alone.
+func TestSegmentedChosenIsAccent(t *testing.T) {
+	seg := Segmented{ID: "seg", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}
+	track := seg.Layout().(layout.Fit).Preferred.(layout.Row)
 	if track.Box.Fill != layout.FillLift {
 		t.Errorf("track fill %v, want the lifted control surface", track.Box.Fill)
 	}
@@ -229,12 +230,32 @@ func TestSegmentedChosenIsInset(t *testing.T) {
 		if b.Focused != chosen || b.Box.Selected {
 			t.Errorf("option %d: focused %v selected %v", i, b.Focused, b.Box.Selected)
 		}
-		if fill := b.Box.Fill == layout.FillInset; fill != chosen || b.Box.Interactive == chosen {
+		if fill := b.Box.Fill == layout.FillAccent; fill != chosen || b.Box.Interactive == chosen {
 			t.Errorf("option %d: fill %v interactive %v", i, b.Box.Fill, b.Box.Interactive)
 		}
-		if primary := b.Style.Color == layout.ColorPrimary; primary != chosen {
+		if on := b.Style.Color == layout.ColorOnAccent; on != chosen {
 			t.Errorf("option %d: text color %v", i, b.Style.Color)
 		}
+	}
+	// Laid out, the accent sits SegmentInset inside the track on every side
+	// it shares with it, and clicking it still hits the option's full rect.
+	sc := layout.LayoutScene(seg.Layout(), 400, 60, points)
+	tr, opt := sc.Rects["seg"], sc.Rects[OptionID("seg", 1)]
+	var accent *layout.PointRect
+	for _, op := range sc.Ops {
+		if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == layout.FillAccent {
+			r := b.Rect
+			accent = &r
+		}
+	}
+	if accent == nil {
+		t.Fatal("no accent box for the chosen option")
+	}
+	if accent.Y != tr.Y+SegmentInset || accent.Y+accent.H != tr.Y+tr.H-SegmentInset || accent.X != opt.X+SegmentInset || accent.W != opt.W-2*SegmentInset {
+		t.Errorf("accent %+v in option %+v, track %+v: want %v points inside", *accent, opt, tr, SegmentInset)
+	}
+	if hit, _ := sc.HitTest(opt.X+1, opt.Y+1); hit != OptionID("seg", 1) {
+		t.Errorf("the rim of the chosen option hits %q", hit)
 	}
 }
 
@@ -449,7 +470,8 @@ func TestTabsAutoFillDefersToHeldWidths(t *testing.T) {
 	}
 }
 
-// A hairline stands between tabs, seen on the strip.
+// Tabs stand apart by their own shape: a plain gap of the strip between
+// them, no hairline.
 func TestTabsStandApart(t *testing.T) {
 	strip := Tabs{Tabs: []Tab{{ID: "a", Label: "a.go"}, {ID: "b", Label: "b.go"}, {ID: "c", Label: "c.go"}}, Active: 0}
 	s := layout.LayoutScene(strip.Layout(), 600, 36, points).Rects
@@ -460,7 +482,7 @@ func TestTabsStandApart(t *testing.T) {
 	if d := c["c"].X - c["b"].X - c["b"].W; d != 1 {
 		t.Errorf("%v columns between tabs", d)
 	}
-	if b := strip.Layout().(layout.Row).Children[1].(layout.Col).Box; b.Fill != layout.FillSeparator {
+	if b := strip.Layout().(layout.Row).Children[1].(layout.Col).Box; b != (layout.Box{}) {
 		t.Errorf("between tabs: %+v", b)
 	}
 	strip.Surface = layout.FillField
@@ -942,8 +964,8 @@ func TestToggleButton(t *testing.T) {
 	}}
 	s := layout.LayoutScene(row, 300, 100, points)
 	for _, id := range []string{"case", "word", "dots"} {
-		if r := s.Rects[id]; r.W != 28 || r.H != 28 {
-			t.Errorf("%s is %vx%v, want a 28pt square", id, r.W, r.H)
+		if r := s.Rects[id]; r.W != 30 || r.H != 30 {
+			t.Errorf("%s is %vx%v, want a 30pt square", id, r.W, r.H)
 		}
 	}
 	selected := map[string]bool{}

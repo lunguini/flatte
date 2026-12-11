@@ -27,7 +27,8 @@ const (
 // the theme's own (Regular, Subtle, its accent).
 type Seeds struct {
 	// Accent sets Accent and Focus per appearance, and derives
-	// AccentHover, SelectionActive, TextSelection, Info and Syntax.Func
+	// AccentHover, SelectionActive, SelectionInactive, TextSelection, Info
+	// and Syntax.Func
 	// from it.
 	Accent    *Pair
 	Density   Density
@@ -48,10 +49,14 @@ var (
 
 	// Menu rows sit above list rows at every density, and Compact's still
 	// clear a 13pt line by a comfortable margin: IntelliJ's popups are
-	// 28px, macOS menus 22pt with far fewer items.
-	regularSizes     = Sizes{Row: 24, Control: 28, Bar: 36, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6}
-	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, MenuRow: 26, MenuInset: 5}
-	comfortableSizes = Sizes{Row: 28, Control: 32, Bar: 40, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8}
+	// 28px, macOS menus 22pt with far fewer items. Regular's list rows,
+	// controls and bars sit at IntelliJ New UI's and macOS's own (a 26pt
+	// tree row, a 30pt button, a 38pt tab strip) with a 12pt label inset
+	// in a control; Compact keeps IntelliJ's compact mode's (22, 24, 30,
+	// a 6pt inset) and Comfortable steps up from Regular as far again.
+	regularSizes     = Sizes{Row: 26, Control: 30, Bar: 38, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12}
+	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 6}
+	comfortableSizes = Sizes{Row: 30, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}
@@ -94,6 +99,12 @@ func (t Theme) With(s Seeds) Theme {
 // strings near 6:1).
 const codeContrast = 7.0
 
+// SelectionInactiveMix is how far the unfocused selection moves a surface
+// toward the accent: selection is one role, the accent's tint, so a list
+// without focus keeps its hue (a lighter step of the focused selection's)
+// instead of turning a neutral gray that reads as another color.
+const SelectionInactiveMix = 0.09
+
 // withAccent derives p's accent family from a: hover a step toward
 // contrast, selection a tint of it over the content surface.
 func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
@@ -113,12 +124,14 @@ func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 	if dark {
 		p.AccentHover = shift(a, 0.06)
 		p.SelectionActive = Mix(p.Content, a, 0.2)
+		p.SelectionInactive = Mix(p.Content, a, SelectionInactiveMix)
 		p.TextSelection = Mix(p.Content, a, 0.42)
 		p.InfoTint = Mix(p.Content, a, 0.16)
 		p.OnAccent = Hex("#0b1220")
 	} else {
 		p.AccentHover = shift(a, -0.06)
 		p.SelectionActive = Mix(p.Content, a, 0.16)
+		p.SelectionInactive = Mix(p.Content, a, SelectionInactiveMix)
 		p.TextSelection = Mix(p.Content, a, 0.3)
 		p.InfoTint = Mix(p.Content, a, 0.1)
 		p.OnAccent = Hex("#ffffff")

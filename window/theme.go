@@ -92,6 +92,10 @@ func Light() Theme { return fromDesign(&defaultDesign, false) }
 
 var defaultDesign = ds.Default()
 
+// trackMix is how far a progress or slider track moves the content toward
+// the text: a neutral groove, apart from the selection's accent tint.
+const trackMix = 0.12
+
 // fromDesign is the window Theme for design's palette in an appearance.
 // The window ground is Chrome (an app that fills nothing reads as a
 // sidebar would); Surface is Raised; Subtle is TextSecondary; Border is
@@ -110,7 +114,7 @@ func fromDesign(design *ds.Theme, dark bool) Theme {
 		Background: p.Chrome, Surface: p.Raised,
 		Text: p.Text, Subtle: p.TextSecondary, Title: p.Text,
 		Border: p.ControlBorder, Field: p.Field,
-		Accent: p.Accent, Selection: p.SelectionActive, Track: p.SelectionInactive,
+		Accent: p.Accent, Selection: p.SelectionActive, Track: ds.Mix(p.Content, p.Text, trackMix),
 		Font: design.Font, MonoFont: design.MonoFont,
 		FontSize: design.Type.Body.Size, TitleSize: design.Type.Title.Size, LineSpacing: 1.25,
 		MonoSize:     design.Type.Code.Size,
@@ -158,7 +162,8 @@ func (t Theme) typeScale() ds.TypeScale {
 
 // spacing is the layout step (one Pad or Gap), the default component
 // insets and the token sizes in points, from the design's scales: step
-// space-2, control and item insets space-1 by space-2, panels space-3.
+// space-2, control and item insets space-1 by Sizes.ControlInset (else
+// space-2), panels space-3.
 func (t Theme) spacing() (step float64, in layout.Insets, sizes ds.Sizes) {
 	d := t.design
 	if d == nil {
@@ -169,7 +174,11 @@ func (t Theme) spacing() (step float64, in layout.Insets, sizes ds.Sizes) {
 	if step <= 0 {
 		step = stepPoints
 	}
-	return step, layout.Insets{Vertical: sp[0], Horizontal: sp[1], Panel: sp[2]}, d.Size
+	horizontal := d.Size.ControlInset
+	if horizontal <= 0 {
+		horizontal = sp[1]
+	}
+	return step, layout.Insets{Vertical: sp[0], Horizontal: horizontal, Panel: sp[2]}, d.Size
 }
 
 // over returns t with its zero fields taken from base.
