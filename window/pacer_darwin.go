@@ -9,21 +9,20 @@ import (
 // pacer puts a window's frames on the display's beat: requests made
 // between two refreshes (input, async updates, an animation's next frame)
 // make one frame, drawn when the screen next refreshes. With no display
-// link (start nil: before macOS 14) a request shows at once, and AppKit's
-// display cycle paces it as before.
+// link (start nil: CoreVideo is missing) a request shows at once, and
+// AppKit's display cycle paces it as before.
 //
-// A display link made before its window is on screen never fires, so the
-// link is made only once the window shows (onScreen); until then frames go
-// through AppKit (fallback). A started link that does not refresh within
-// linkGrace is dropped (reset) and its frame shown through fallback, so no
-// frame waits on a dead link.
+// A window that is not on screen has frames drawn through AppKit
+// (fallback), not the link (onScreen). A started link that does not
+// refresh within linkGrace is dropped (reset) and its frame shown through
+// fallback, so no frame waits on a dead link.
 type pacer struct {
 	// show has the view draw; start and stop resume and pause the link
 	// (start makes it first, when there is none); reset drops it.
 	show, start, stop, reset func()
 	// fallback has AppKit draw the view at its next display cycle.
 	fallback func()
-	// onScreen reports that the window shows, so a link made now fires;
+	// onScreen reports that the window shows, so a frame is worth a link;
 	// nil: always.
 	onScreen func() bool
 	// after runs f on the main thread after d; nil: no grace check.
@@ -47,6 +46,7 @@ const linkGrace = 250 * time.Millisecond
 
 // request asks for a frame.
 func (p *pacer) request() {
+	ftrace("request running=%v due=%v ticked=%v", p.running, p.due, p.ticked)
 	switch {
 	case p.closed:
 	case p.start == nil:
@@ -71,6 +71,7 @@ func (p *pacer) request() {
 // since then is dead. It is dropped (the next request makes a new one)
 // and its frame drawn through AppKit.
 func (p *pacer) check(started int) {
+	ftrace("grace check started=%d running=%v ticked=%v", started, p.running, p.ticked)
 	if p.closed || !p.running || p.ticked || p.started != started {
 		return
 	}
@@ -86,6 +87,7 @@ func (p *pacer) check(started int) {
 // tick is a refresh of the screen: the frame asked for since the last
 // one is drawn now.
 func (p *pacer) tick() {
+	ftrace("tick running=%v due=%v idle=%d", p.running, p.due, p.idle)
 	if !p.running || p.closed {
 		return
 	}
@@ -109,36 +111,6 @@ func (p *pacer) close() {
 	p.closed, p.running, p.due = true, false, false
 }
 
-// newDisplayLink is a paused display link calling view's flatteFrame: on
-// every refresh of the screen the view is on, in every run loop mode (live
-// resize and menu tracking included); 0 where NSView has none (before
-// macOS 14). The link retains the view: invalidate and release it when
-// the window closes (closeDisplayLink).
-func newDisplayLink(view objc.ID) objc.ID {
-	if !hasDisplayLink(view) {
-		return 0
-	}
-	link := view.Send(sel("displayLinkWithTarget:selector:"), view, sel("flatteFrame:"))
-	if link == 0 {
-		return 0
-	}
-	link.Send(sel("retain"))
-	link.Send(sel("setPaused:"), true)
-	link.Send(sel("addToRunLoop:forMode:"), class("NSRunLoop").Send(sel("mainRunLoop")), nsString("kCFRunLoopCommonModes"))
-	return link
-}
-
-func closeDisplayLink(link objc.ID) {
-	link.Send(sel("invalidate"))
-	link.Send(sel("release"))
-}
-
-// hasDisplayLink reports whether view can make a display link (macOS 14
-// and later).
-func hasDisplayLink(view objc.ID) bool {
-	return objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:"))
-}
-
 // nsWindowOcclusionStateVisible is NSWindowOcclusionStateVisible: some of
 // the window shows on screen.
 const nsWindowOcclusionStateVisible = 1 << 1
@@ -149,34 +121,34 @@ func (st *windowState) onScreen() bool {
 }
 
 // startPacing gives st's view its pacer, on a display link where there is
-// one, made once the window shows; the view renders and repaints what
-// changed in the refresh that asked for it (showFrame).
+// one; the view renders and repaints what changed in the refresh that
+// asked for it (showFrame).
 func (st *windowState) startPacing() {
 	view := st.view
 	redraw := func() { view.Send(sel("setNeedsDisplay:"), true) }
 	st.pace = &pacer{show: st.showFrame, fallback: redraw}
-	if !hasDisplayLink(view) {
+	if loadCoreVideo() != nil {
 		st.pace.show = redraw
 		return
 	}
 	st.pace.onScreen = st.onScreen
 	st.pace.start = func() {
-		if st.link == 0 {
-			st.link = newDisplayLink(view)
+		if st.link == nil {
+			st.link = newVsync(view)
 		}
-		if st.link != 0 {
-			st.link.Send(sel("setPaused:"), false)
+		if st.link != nil {
+			st.link.start(st.window)
 		}
 	}
 	st.pace.stop = func() {
-		if st.link != 0 {
-			st.link.Send(sel("setPaused:"), true)
+		if st.link != nil {
+			st.link.stop()
 		}
 	}
 	st.pace.reset = func() {
-		if st.link != 0 {
-			closeDisplayLink(st.link)
-			st.link = 0
+		if st.link != nil {
+			st.link.close()
+			st.link = nil
 		}
 	}
 	st.pace.after = func(d time.Duration, f func()) {
@@ -206,8 +178,8 @@ func (st *windowState) stopPacing() {
 	if st.pace != nil {
 		st.pace.close()
 	}
-	if st.link != 0 {
-		closeDisplayLink(st.link)
-		st.link = 0
+	if st.link != nil {
+		st.link.close()
+		st.link = nil
 	}
 }

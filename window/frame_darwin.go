@@ -27,7 +27,9 @@ func (st *windowState) renderFrame() (layout.Scene, presentation, CGSize) {
 // showFrame is a refresh's frame: rendered now, then only what changed
 // since the frame shown is invalidated and drawn (frameDamage).
 func (st *windowState) showFrame() {
+	ftrace("showFrame begin")
 	scene, pres, size := st.renderFrame()
+	ftrace("showFrame rendered")
 	scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
 	rects, full := st.damage(scene, pres, size, scale)
 	switch {
@@ -48,6 +50,7 @@ func (st *windowState) showFrame() {
 	st.prepared = &drawnFrame{scene: scene, pres: pres, width: size.Width, height: size.Height}
 	st.view.Send(sel("displayIfNeeded"))
 	st.prepared = nil
+	ftrace("showFrame done (rects %d full %v)", len(rects), full)
 }
 
 // drawView is drawRect:. It paints the frame a refresh prepared; asked by
@@ -55,6 +58,8 @@ func (st *windowState) showFrame() {
 // (an exposed strip), which shows the frame already there, so the part
 // matches the rest; a newer frame then follows at the next refresh.
 func (st *windowState) drawView() {
+	ftrace("drawView begin prepared=%v", st.prepared != nil)
+	defer ftrace("drawView end")
 	size := objc.Send[CGRect](st.view, sel("bounds")).Size
 	dirty := rectsBeingDrawn(st.view, size)
 	f := st.prepared

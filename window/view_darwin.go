@@ -68,10 +68,10 @@ type windowState struct {
 	blink      *time.Timer
 	// frame redraws the next frame of an animated icon or a tooltip due;
 	// pace draws frames on the display's refresh (link: its display link,
-	// 0 without one).
+	// nil without one).
 	frame *time.Timer
 	pace  *pacer
-	link  objc.ID
+	link  *vsync
 	// drawn is the frame the view shows (nil: repaint it all next);
 	// prepared, the one a refresh rendered for drawRect: to paint.
 	drawn, prepared *drawnFrame
@@ -190,7 +190,7 @@ const (
 // frameIn redraws the window after d, for an animation's next frame: at
 // the next refresh when d is no longer than one.
 func (st *windowState) frameIn(d time.Duration) {
-	if d <= fadeFrame && st.link != 0 {
+	if d <= fadeFrame && st.link != nil {
 		st.requestFrame()
 		return
 	}
@@ -364,9 +364,11 @@ func pointerMoved(self objc.ID, _ objc.SEL, event objc.ID) {
 	if st := stateOf(self); st != nil {
 		st.inside, st.moved = true, true
 		p := location(self, event)
+		ftrace("mouseMoved %.0f,%.0f", p.X, p.Y)
 		st.ui.mouse(p.X, p.Y, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
 		shape, _ := st.ui.hover(p.X, p.Y)
 		st.showPointer(shape)
+		ftrace("mouseMoved handled")
 	}
 }
 
@@ -458,12 +460,6 @@ var commandKeys = map[string]flatte.KeyEvent{
 func viewMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("isFlipped"), Fn: func(objc.ID, objc.SEL) bool { return true }},
-		// The display link's refresh (see pacer).
-		{Cmd: sel("flatteFrame:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
-			if st := stateOf(self); st != nil && st.pace != nil {
-				st.pace.tick()
-			}
-		}},
 		// Drops: files or text, always as a copy.
 		{Cmd: sel("draggingEntered:"), Fn: func(objc.ID, objc.SEL, objc.ID) uint { return nsDragOperationCopy }},
 		{Cmd: sel("draggingUpdated:"), Fn: func(objc.ID, objc.SEL, objc.ID) uint { return nsDragOperationCopy }},

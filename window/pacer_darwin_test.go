@@ -94,7 +94,7 @@ func TestPacerStopsWhenIdle(t *testing.T) {
 	}
 }
 
-// Without a display link (before macOS 14) a request shows at once, as
+// Without a display link a request shows at once, as
 // AppKit's own display cycle then paces it.
 func TestPacerWithoutLinkShowsAtOnce(t *testing.T) {
 	p, f := newFakePacer(false)
@@ -200,8 +200,9 @@ func TestPacerClose(t *testing.T) {
 	}
 }
 
-// A registered view gets a paused display link (macOS 14 and later), which
-// a frame request resumes; unregistering invalidates it.
+// A registered view gets a display link once a frame is requested with
+// its window on screen, which refreshes it on the main thread; unregistering
+// frees the link.
 func TestWindowPacesOnDisplayLink(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
@@ -212,9 +213,6 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 	}
 	view := objc.ID(cls).Send(sel("alloc")).Send(sel("initWithFrame:"), cgRect(0, 0, 10, 10))
 	defer view.Send(sel("release"))
-	if !objc.Send[bool](view, sel("respondsToSelector:"), sel("flatteFrame:")) {
-		t.Fatal("view does not answer flatteFrame:")
-	}
 	r, err := newSnapshotRenderer(snapApp(func() layout.Node { return layout.Label{Text: "paced"} }), Options{}, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -222,32 +220,66 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 	defer r.close()
 	st := &windowState{view: view, ui: r.host.surface, m: r.state.m, th: r.state.th}
 	register(st)
-	if !objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:")) {
-		unregister(st)
-		t.Skip("no NSView display link before macOS 14")
-	}
 	if st.pace == nil || st.pace.start == nil {
+		unregister(st)
 		t.Fatal("not paced on a display link")
 	}
-	st.requestFrame() // the view is in no window: AppKit draws it, no link yet
-	if st.link != 0 || st.pace.running {
-		t.Fatal("a link made before the window shows")
+	st.pace.onScreen = func() bool { return false }
+	st.requestFrame() // the window is not on screen: AppKit draws it, no link yet
+	if st.link != nil || st.pace.running {
+		t.Fatal("a link made for a window off screen")
 	}
 	st.pace.onScreen = func() bool { return true }
 	st.requestFrame()
-	if st.link == 0 {
+	if st.link == nil || !st.pace.running {
 		t.Fatal("no display link once on screen")
 	}
-	if objc.Send[bool](st.link, sel("isPaused")) {
-		t.Error("a requested frame left the link paused")
-	}
-	view.Send(sel("flatteFrame:"), st.link) // the refresh draws it
-	if st.pace.due {
-		t.Error("the refresh left the frame due")
-	}
 	unregister(st)
-	if st.link != 0 || !st.pace.closed {
+	if st.link != nil || !st.pace.closed {
 		t.Error("unregister left the link")
+	}
+}
+
+// The display link refreshes within a few frames of being started, and
+// again after stopping and starting: a silent link (as NSView's
+// CADisplayLink is in a Go process) left every frame to the 250 ms grace
+// fallback, so a hover on an idle window showed half a second late.
+func TestVsyncRefreshesSoonAfterStart(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	if err := loadCoreVideo(); err != nil {
+		t.Fatal(err)
+	}
+	refreshed := make(chan struct{}, 1)
+	was := vsyncAsync
+	vsyncAsync = func(v *vsync) {
+		v.pending.Store(false)
+		select {
+		case refreshed <- struct{}{}:
+		default:
+		}
+	}
+	defer func() { vsyncAsync = was }()
+	v := newVsync(0)
+	if v == nil {
+		t.Fatal("no display link")
+	}
+	defer v.close()
+	for round := range 2 {
+		start := time.Now()
+		v.start(0)
+		select {
+		case <-refreshed:
+			t.Logf("round %d: first refresh after %v", round, time.Since(start))
+		case <-time.After(100 * time.Millisecond):
+			t.Fatalf("round %d: no refresh within 100ms of starting the link", round)
+		}
+		v.stop()
+		select { // one already in flight may land
+		case <-refreshed:
+		default:
+		}
 	}
 }
 
