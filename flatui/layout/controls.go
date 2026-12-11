@@ -73,30 +73,53 @@ type Toggle struct {
 // a GUI draws a native slider. Fill colors the filled part (nil: the
 // default). On Auto axes it fills the width and is one line tall. Map a
 // click or drag to a value with ValueAt.
+//
+// Steps, above 1, makes it stop at that many evenly spaced values (0,
+// 1/(Steps-1), …, 1): ValueAt and Stop snap to the nearest, Value draws
+// snapped, and a window marks each stop on the track.
 type Slider struct {
 	NodeBase
 	Value             float64
 	Fill              color.Color
 	Disabled, Focused bool
+	Steps             int
 }
 
 // ValueAt is the value a press or drag at column x of a slider width
 // columns wide asks for (x and width as in its rect, so x is node-local):
-// the first column is 0, the last 1.
+// the first column is 0, the last 1, snapped to a stop with Steps.
 func (s Slider) ValueAt(x, width int) float64 {
 	if width <= 1 {
 		return 0
 	}
-	return min(max(float64(x)/float64(width-1), 0), 1)
+	return s.snap(float64(x) / float64(width-1))
 }
 
-// value is Value clamped to 0..1, with NaN as 0.
-func (s Slider) value() float64 {
-	if math.IsNaN(s.Value) {
+// Stop is the index (0 to Steps-1) of the stop nearest v; 0 without
+// Steps.
+func (s Slider) Stop(v float64) int {
+	if s.Steps < 2 {
 		return 0
 	}
-	return min(max(s.Value, 0), 1)
+	return int(math.Round(s.snap(v) * float64(s.Steps-1)))
 }
+
+// snap is v clamped to 0..1 (NaN as 0) and, with Steps, moved to the
+// nearest stop.
+func (s Slider) snap(v float64) float64 {
+	if math.IsNaN(v) {
+		return 0
+	}
+	v = min(max(v, 0), 1)
+	if s.Steps > 1 {
+		n := float64(s.Steps - 1)
+		v = math.Round(v*n) / n
+	}
+	return v
+}
+
+// value is Value as it draws: clamped to 0..1, NaN as 0, snapped to a stop.
+func (s Slider) value() float64 { return s.snap(s.Value) }
 
 func (b Button) spelling() string {
 	open, closing := b.ends()

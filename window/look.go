@@ -284,3 +284,16 @@ const fitSlack = 0.01
 // overflows reports whether text w points wide runs past a rect rectW
 // wide, so a truncating label cuts it.
 func overflows(w, rectW float64) bool { return w > rectW+fitSlack }
+
+// sliderStops are the x positions of a stepped slider's stops along its
+// knob's travel from x0 to x1 (none for fewer than two steps).
+func sliderStops(steps int, x0, x1 float64) []float64 {
+	if steps < 2 {
+		return nil
+	}
+	xs := make([]float64, steps)
+	for i := range xs {
+		xs[i] = x0 + float64(i)/float64(steps-1)*max(x1-x0, 0)
+	}
+	return xs
+}

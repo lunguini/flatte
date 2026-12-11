@@ -222,6 +222,7 @@ type ControlOp struct {
 	Style                      TextStyle
 	Checked                    bool
 	Value                      float64
+	Steps                      int // a Slider's stops (Slider.Steps; 0: none)
 	Fill                       color.Color
 	Default, Disabled, Focused bool
 	Icon                       IconName // a Button's icon (IconNone: its Label)
@@ -951,7 +952,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 		}
 		control(ControlOp{ID: l.ID, Kind: kind, Label: l.Label, Style: l.Style, Checked: l.Checked, Disabled: l.Disabled, Focused: l.Focused}, l.box())
 	case Slider:
-		control(ControlOp{ID: l.ID, Kind: ControlSlider, Value: l.value(), Fill: l.Fill, Disabled: l.Disabled, Focused: l.Focused}, l.box())
+		control(ControlOp{ID: l.ID, Kind: ControlSlider, Value: l.value(), Steps: max(l.Steps, 0), Fill: l.Fill, Disabled: l.Disabled, Focused: l.Focused}, l.box())
 	case Label:
 		p.box(r, clip, l.box())
 		content := p.content(n, r)

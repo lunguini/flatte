@@ -921,6 +921,13 @@ func (p *canvasPainter) slider(op layout.ControlOp, hot, down bool) {
 	}
 	p.fillRounded(layout.PointRect{X: r.X, Y: cy - 2, W: r.W * v, H: 4}, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(fill), hot, down), op.Disabled)))
 	knobX := r.X + r.W*v
+	for _, x := range sliderStops(op.Steps, r.X, r.X+r.W) { // each stop a bead on the track
+		c := rgbaOf(p.theme.Track)
+		if x <= knobX {
+			c = rgbaOf(fill)
+		}
+		p.fillRounded(layout.PointRect{X: x - 4, Y: cy - 4, W: 8, H: 8}, 4, colorFromRGBA(p.dim(c, op.Disabled)))
+	}
 	lk := p.theme.look()
 	p.fillRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, colorFromRGBA(p.dim(lk.sliderKnob(rgbaOf(p.theme.Title), rgbaOf(p.theme.Background)), op.Disabled)))
 	if lk.filled {

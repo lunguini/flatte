@@ -80,6 +80,40 @@ func TestSliderTrack(t *testing.T) {
 	}
 }
 
+// TestSliderSteps: a slider with Steps snaps ValueAt, Stop and the drawn
+// value to its stops, in cells and in the scene.
+func TestSliderSteps(t *testing.T) {
+	s := Slider{Steps: 5}
+	for _, tc := range []struct {
+		x, w int
+		want float64
+	}{{0, 9, 0}, {1, 9, 0.25}, {3, 9, 0.5}, {4, 9, 0.5}, {6, 9, 0.75}, {8, 9, 1}, {-3, 9, 0}, {20, 9, 1}} {
+		if got := s.ValueAt(tc.x, tc.w); got != tc.want {
+			t.Errorf("ValueAt(%d, %d) = %v, want %v", tc.x, tc.w, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		v    float64
+		want int
+	}{{0, 0}, {0.1, 0}, {0.13, 1}, {0.5, 2}, {0.8, 3}, {1, 4}, {7, 4}, {math.NaN(), 0}} {
+		if got := s.Stop(tc.v); got != tc.want {
+			t.Errorf("Stop(%v) = %d, want %d", tc.v, got, tc.want)
+		}
+	}
+	if got := (Slider{}).Stop(0.7); got != 0 {
+		t.Errorf("no steps: Stop %d", got)
+	}
+	if got := cellsOfNode(Slider{NodeBase: NodeBase{W: Fixed(9)}, Value: 0.6, Steps: 5}, 9); got != "━━━━●────" {
+		t.Errorf("snapped track %q", got)
+	}
+	sc := LayoutScene(Slider{NodeBase: NodeBase{ID: "glass"}, Value: 0.6, Steps: 5}, 20*testMetrics.Column, testMetrics.Line, testMetrics)
+	for _, op := range sc.Ops {
+		if c, ok := op.(ControlOp); ok && (c.Value != 0.5 || c.Steps != 5) {
+			t.Errorf("scene slider value %v steps %d, want 0.5 and 5", c.Value, c.Steps)
+		}
+	}
+}
+
 func TestSceneControlsAndTooltips(t *testing.T) {
 	root := Col{NodeBase: NodeBase{Tooltip: "panel"}, Children: []Node{
 		Button{NodeBase: NodeBase{ID: "save", Tooltip: "Save changes"}, Label: "Save", Default: true},

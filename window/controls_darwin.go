@@ -15,6 +15,7 @@ const (
 	switchH     = 16.0
 	knobSize    = 14.0
 	sliderTrack = 4.0
+	sliderStop  = 8.0 // a stop's bead on a stepped slider's track
 )
 
 var white = rgba{1, 1, 1, 1}
@@ -322,6 +323,15 @@ func (p *painter) slider(op layout.ControlOp, hot, down bool) {
 	p.roundedPath(cgRect(x0, cy-sliderTrack/2, max(x1-x0, 0), sliderTrack), sliderTrack/2, func() { cgContextFillPath(p.ctx) })
 	p.fill(p.dim(fill, op.Disabled))
 	p.roundedPath(cgRect(x0, cy-sliderTrack/2, max(kx-x0, 0), sliderTrack), sliderTrack/2, func() { cgContextFillPath(p.ctx) })
+	for _, x := range sliderStops(op.Steps, x0, x1) { // each stop a bead on the track, in the part's color
+		c := p.th.track
+		if x <= kx {
+			c = fill
+		}
+		p.fill(p.dim(c, op.Disabled))
+		cgContextAddEllipseInRect(p.ctx, cgRect(x-sliderStop/2, cy-sliderStop/2, sliderStop, sliderStop))
+		cgContextFillPath(p.ctx)
+	}
 	knob := cgRect(kx-knobSize/2, cy-knobSize/2, knobSize, knobSize)
 	p.fill(p.dim(p.shade(p.th.lk.sliderKnob(p.th.title, p.th.bg), hot, down), op.Disabled))
 	cgContextAddEllipseInRect(p.ctx, knob)

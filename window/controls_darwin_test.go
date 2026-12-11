@@ -67,6 +67,44 @@ func TestSnapshotControls(t *testing.T) {
 	}
 }
 
+// TestSnapshotSliderStops: a stepped slider draws a bead at each stop,
+// above and below the thin track: in the fill before the knob, in the
+// track after it; a plain slider has none.
+func TestSnapshotSliderStops(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	for _, steps := range []int{0, 5} {
+		root := func() layout.Node {
+			return layout.Col{Children: []layout.Node{
+				layout.Slider{NodeBase: layout.NodeBase{ID: "glass", W: layout.Fixed(24)}, Value: 0.5, Steps: steps},
+			}}
+		}
+		m := metrics()
+		img, err := Snapshot(snapApp(root), Options{Width: 30, Height: 3}, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := layout.LayoutScene(root(), 30*m.Column, 3*m.Line, m).Rects["glass"]
+		x0, x1 := r.X+knobSize/2, r.X+r.W-knobSize/2
+		// Off the 4pt track, inside an 8pt bead: 3pt above the middle.
+		at := func(fx float64) color.Color { return img.At(int((x0+fx*(x1-x0))*2), int((r.Y+r.H/2-3)*2)) }
+		ground := toColor(darkTheme.bg)
+		for _, tc := range []struct {
+			fx   float64
+			want color.Color
+		}{{0.25, toColor(darkTheme.caret)}, {1, toColor(darkTheme.track)}} {
+			c := at(tc.fx)
+			if steps == 0 && !near(c, ground, 12) {
+				t.Errorf("plain slider at %v: %v off the track, want the ground", tc.fx, c)
+			}
+			if steps == 5 && !near(c, tc.want, 30) {
+				t.Errorf("stepped slider's stop at %v: %v, want %v", tc.fx, c, tc.want)
+			}
+		}
+	}
+}
+
 func TestViewTracksThePointer(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)

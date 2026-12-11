@@ -1524,6 +1524,7 @@ flatui/layout package layout
   method Size.Cells(n int) Size
   method Slider.Render(r Rect) string
   method Slider.Size()(Size, Size)
+  method Slider.Stop(v float64) int
   method Slider.ValueAt(x int, width int) float64
   method Text.Render(r Rect) string
   method Text.Size()(Size, Size)
@@ -1718,14 +1719,15 @@ flatui/layout package layout
   field ControlOp.Style TextStyle [order=5]
   field ControlOp.Checked bool [order=6]
   field ControlOp.Value float64 [order=7]
-  field ControlOp.Fill color.Color [order=8]
-  field ControlOp.Default bool [order=9]
-  field ControlOp.Disabled bool [order=10]
-  field ControlOp.Focused bool [order=11]
-  field ControlOp.Icon IconName [order=12]
-  field ControlOp.Plain bool [order=13]
-  field ControlOp.Content PointRect [order=14]
-  struct ControlOp fields=15 comparable=true
+  field ControlOp.Steps int [order=8]
+  field ControlOp.Fill color.Color [order=9]
+  field ControlOp.Default bool [order=10]
+  field ControlOp.Disabled bool [order=11]
+  field ControlOp.Focused bool [order=12]
+  field ControlOp.Icon IconName [order=13]
+  field ControlOp.Plain bool [order=14]
+  field ControlOp.Content PointRect [order=15]
+  struct ControlOp fields=16 comparable=true
   type DuplicateIDDiagnostic struct
   field DuplicateIDDiagnostic.ID string [order=0]
   field DuplicateIDDiagnostic.FirstRect Rect [order=1]
@@ -1976,7 +1978,8 @@ flatui/layout package layout
   field Slider.Fill color.Color [order=2]
   field Slider.Disabled bool [order=3]
   field Slider.Focused bool [order=4]
-  struct Slider fields=5 comparable=false
+  field Slider.Steps int [order=5]
+  struct Slider fields=6 comparable=false
   type Spacer struct
   field Spacer.NodeBase NodeBase [order=0]
   field Spacer.<unexported> color.Color [order=1]
