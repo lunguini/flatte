@@ -144,7 +144,7 @@ func inputsSection(s *State, w int) layout.Node {
 			}, toggleStates(layout.ToggleCheckbox, "Option")...)...,
 		),
 		specimen("Radio", "One choice of a few, all in view; ← → move it.", w,
-			append([]state{{caption: "Live group", w: 32, node: layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: radios}}},
+			append([]state{{caption: "Live group", w: 38, node: layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: radios}}},
 				toggleStates(layout.ToggleRadio, "Choice")...)...,
 		),
 		specimen("Switch", "A setting that applies at once.", w,

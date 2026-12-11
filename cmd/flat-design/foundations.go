@@ -140,7 +140,7 @@ func shapePage(t *theme.Theme, g bool) layout.Node {
 			text(about, layout.TextMeta, layout.ColorDefault),
 		}
 	}
-	widths, head := []int{12, 7, 14, 0}, []string{"Token", "Value", "Scale", "Use"}
+	widths, head := []int{13, 7, 14, 0}, []string{"Token", "Value", "Scale", "Use"}
 	sp, sz, r, st := t.Space, t.Size, t.Radius, t.Stroke
 	scale := func(title, about string, rows ...[]layout.Node) layout.Node {
 		return section("", title, about, table(widths, head, rows...))
@@ -152,7 +152,8 @@ func shapePage(t *theme.Theme, g bool) layout.Node {
 		scale("Sizes", "The heights of rows, controls and bars, and an icon's size.",
 			bar("row", sz.Row, "list, tree and tab rows"), bar("control", sz.Control, "buttons, fields"), bar("bar", sz.Bar, "pane headers, tab strips"),
 			bar("header", sz.Header, "the window header"), bar("icon", sz.Icon, "icons in rows"),
-			bar("menu-row", sz.MenuRow, "popover and menu rows"), bar("menu-inset", sz.MenuInset, "a popover's list inset")),
+			bar("menu-row", sz.MenuRow, "popover and menu rows"), bar("menu-inset", sz.MenuInset, "a popover's list inset"),
+			bar("control-inset", sz.ControlInset, "a control's label from its sides")),
 		scale("Radius and strokes", "Corners by the shape dial, and the lines' weights.",
 			bar("radius-sm", r.Sm, "rows, tabs, badges"), bar("radius-md", r.Md, "controls"), bar("radius-lg", r.Lg, "popovers"),
 			bar("divider", st.Divider, "separators"), bar("focus", st.Focus, "the focus ring")),
