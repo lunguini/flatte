@@ -62,6 +62,11 @@ type metric[T unit] interface {
 	// laid out width wide; width < 0 means the width is not known yet. Only
 	// a wrapping Label's or an aspect Image's height depends on it.
 	leaf(n Node, width T) (w, h sized[T])
+
+	// memo is the solve's measurement memo (nil outside a solve);
+	// withMemo is the metric carrying memo.
+	memo() *measureMemo[T]
+	withMemo(memo *measureMemo[T]) metric[T]
 }
 
 // noWidth is the width passed when measuring before a width is known.
@@ -136,7 +141,13 @@ func growSized[T unit]() sized[T] { return sized[T]{Kind: SizeGrow, Weight: 1} }
 
 // cells is the terminal metric: every unit is one cell, and arithmetic
 // saturates so malformed caller geometry stays representable.
-type cells struct{}
+type cells struct{ measured *measureMemo[int] }
+
+func (c cells) memo() *measureMemo[int] { return c.measured }
+func (c cells) withMemo(memo *measureMemo[int]) metric[int] {
+	c.measured = memo
+	return c
+}
 
 func (cells) cols(n int) int { return n }
 func (cells) inCells(s Size) (int, bool) {
@@ -435,6 +446,13 @@ func measureContainer[T unit](m metric[T], nb NodeBase, children []Node, horizon
 // a known inner width, heights are measured at the width each child gets:
 // a Col's children get its width, a Row's the widths it distributes.
 func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, gap, width T) (main, cross T, mainGrow, crossGrow bool) {
+	if mm := m.memo(); mm != nil && len(children) > 0 && !math.IsNaN(float64(width)) && !math.IsNaN(float64(gap)) {
+		key := childrenKey[T]{&children[0], len(children), horizontal, gap, width}
+		if got, ok := mm.children[key]; ok {
+			return got.main, got.cross, got.mainGrow, got.crossGrow
+		}
+		defer func() { mm.children[key] = childrenSize[T]{main, cross, mainGrow, crossGrow} }()
+	}
 	// Overlays are laid out on their own layer: they do not size their
 	// parent (as distribution leaves them out too).
 	children = nonOverlayChildren(children)
@@ -472,6 +490,33 @@ func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, ga
 		}
 	}
 	return
+}
+
+// measureMemo remembers, for one solve, what each list of children
+// measured to at each width, so a container nested d levels deep is
+// measured once per width it is asked at, not once per path through its d
+// ancestors (which measure their children again for every width they try).
+// The key is the list itself: the same backing array and length are the
+// same children, and measuring them is a pure function of them, the axis,
+// the gap and the width.
+type measureMemo[T unit] struct {
+	children map[childrenKey[T]]childrenSize[T]
+}
+
+type childrenKey[T unit] struct {
+	first      *Node
+	n          int
+	horizontal bool
+	gap, width T
+}
+
+type childrenSize[T unit] struct {
+	main, cross         T
+	mainGrow, crossGrow bool
+}
+
+func newMeasureMemo[T unit]() *measureMemo[T] {
+	return &measureMemo[T]{children: map[childrenKey[T]]childrenSize[T]{}}
 }
 
 // measureScroll: an Auto width measures the child's; an Auto height grows
@@ -822,6 +867,7 @@ type solver[T unit] struct {
 // the base pass, then each overlay layer centered on the frame.
 func solveTree[T unit](m metric[T], root Node, w, h T, p painter[T]) *solver[T] {
 	frame := rect[T]{0, 0, w, h}
+	m = m.withMemo(newMeasureMemo[T]())
 	s := &solver[T]{m: m, paint: p, rects: map[string]rect[T]{}, first: map[string]rect[T]{}, clip: frame}
 	// An overlay root is resolved only at its centered layer rect, never once
 	// as a frame-sized base node.

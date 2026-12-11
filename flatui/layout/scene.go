@@ -545,7 +545,7 @@ func LayoutScene(root Node, width, height float64, m Metrics) Scene {
 	if !(width > 0) || !(height > 0) {
 		return Scene{Rects: map[string]PointRect{}}
 	}
-	pm := pointMetric{m}
+	pm := pointMetric{Metrics: m}
 	p := &scenePainter{m: pm}
 	s := solveTree[float64](pm, root, width, height, p)
 	rects := make(map[string]PointRect, len(s.rects))
@@ -556,7 +556,16 @@ func LayoutScene(root Node, width, height float64, m Metrics) Scene {
 }
 
 // pointMetric is the metric for Metrics.
-type pointMetric struct{ Metrics }
+type pointMetric struct {
+	Metrics
+	measured *measureMemo[float64]
+}
+
+func (p pointMetric) memo() *measureMemo[float64] { return p.measured }
+func (p pointMetric) withMemo(memo *measureMemo[float64]) metric[float64] {
+	p.measured = memo
+	return p
+}
 
 func (p pointMetric) cols(n int) float64           { return float64(n) * p.Column }
 func (p pointMetric) lines(n int) float64          { return float64(n) * p.Line }

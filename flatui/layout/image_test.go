@@ -477,7 +477,7 @@ func TestImageScene(t *testing.T) {
 	if r := s.Rects["auto"]; r.H != 32 {
 		t.Errorf("auto rect %+v, want 32pt tall", r)
 	}
-	if w, _ := (pointMetric{testMetrics}).leaf(root.Children[0], -1); w.Value != 64 {
+	if w, _ := (pointMetric{Metrics: testMetrics}).leaf(root.Children[0], -1); w.Value != 64 {
 		t.Errorf("auto width %+v, want 64pt", w)
 	}
 	if r := s.Rects["sized"]; r.W != 20 || r.H != 10 {

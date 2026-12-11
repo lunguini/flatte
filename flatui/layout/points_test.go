@@ -15,7 +15,7 @@ import (
 // of a column per rune), not as cells.
 func scaledMetric(k float64) pointMetric {
 	col := 7.5 * k
-	return pointMetric{Metrics{
+	return pointMetric{Metrics: Metrics{
 		Column: col, Line: 17 * k, Step: 8 * k, Border: k,
 		MeasureText: func(text string, _ TextStyle, maxWidth float64) (float64, float64) {
 			return measureWords(text, 0.8*col, 17*k, maxWidth)
