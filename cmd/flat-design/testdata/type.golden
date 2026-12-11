@@ -1,23 +1,23 @@
-  FLATTE design system    [ Flatte ▾ ] [ Regular ▾ ] [ Subtle ▾ ] [ Blue ▾ ] [ System ▾ ]                               
-  ○  Colors                                                                                                             
-  i  Type                                                                                                               
-  •  Space & shape         Type                                                                                         
-  ⚙  Components            One scale for every app. A terminal keeps one size and shows the scale by weight, case and   
-  •  App shell             color.                                                                                       
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
                                                                                                                         
-                           page-title  22/28 · 600     Settings                                                         
+  FOUNDATIONS                                                                                                           
                                                                                                                         
-                           title  15/22 · 600          No agent sessions                                                
+  ○  Colors                 Type                                                                                        
+  ≡  Type                   One scale for every app. A terminal keeps one size and shows the scale by weight, case      
+  •  Space & shape          and color.                                                                                  
+  ✻  Icons                                                                                                              
+                            ────────────────────────────────────────────────────────────────────────────────────────    
+  COMPONENTS                                                                                                            
                                                                                                                         
-                           body-strong  13/19 · 600    changes.go                                                       
-                                                                                                                        
-                           body  13/19 · 400           Run claude in a terminal to see its sessions here.               
-                                                                                                                        
-                           meta  12/16 · 400           internal/app · 2 files changed                                   
-                                                                                                                        
-                           caption  12/16 · 600        FILES                                                            
-                                                                                                                        
-                                                                                                                        
+  •  Actions                ROLE            SIZE / LIN  WEIGHT   SAMPLE                                                 
+  ✓  Inputs                 ────────────────────────────────────────────────────────────────────────────────────────    
+  ⊢  Collections            page-title      22 / 28     600      Settings                                               
+  ❐  Structure              title           15 / 22     600      No agent sessions                                      
+  i  Feedback               body-strong     13 / 19     600      changes.go                                             
+                            body            13 / 19     400      Run claude in a terminal to see its sessions here.     
+  PATTERNS                  meta            12 / 16     400      internal/app · 2 files changed                         
+                            caption         12 / 16     600      FILES                                                  
+  •  App shell                                                                                                          
                                                                                                                         
                                                                                                                         
                                                                                                                         

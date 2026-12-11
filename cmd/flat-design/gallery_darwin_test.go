@@ -28,30 +28,33 @@ func neon(s *State) {
 	s.restyle()
 }
 
-// TestGallerySnapshots writes the Components page in a window, dark and
-// light, at rest and with its overlays and focus showing, to compare the
-// kit's look by eye: FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
+// TestGallerySnapshots writes the gallery in a window, dark and light, to
+// compare the kit's look by eye: the Components page at its top and
+// scrolled down, with its overlays and focus showing, in the Neon theme,
+// and the Colors page. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
 func TestGallerySnapshots(t *testing.T) {
 	dir := os.Getenv("FLAT_GALLERY_SNAPSHOTS")
 	if dir == "" {
 		t.Skip("set FLAT_GALLERY_SNAPSHOTS to a directory to write them")
 	}
+	components := func(s *State) { s.page = pageComponents }
 	for _, tc := range []struct {
 		name string
 		set  func(s *State)
 	}{
-		{"gallery", func(*State) {}},
-		{"gallery-states", states},
-		{"gallery-neon", func(s *State) { neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
+		{"components", components},
+		{"components-scrolled", func(s *State) { components(s); s.scroll[pageComponents] = 64.5 }},
+		{"components-states", func(s *State) { components(s); states(s) }},
+		{"components-neon", func(s *State) { components(s); neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
+		{"colors", func(*State) {}},
 	} {
 		for _, look := range []struct {
 			name string
 			mode flatte.Appearance
 		}{{"dark", flatte.AppearanceDark}, {"light", flatte.AppearanceLight}} {
 			s := NewState()
-			s.page = pageComponents
 			tc.set(s)
-			img, err := window.Snapshot(flatte.App[State]{State: s, Handle: Handle, View: View}, window.Options{Width: 150, Height: 150, Appearance: look.mode}, 2)
+			img, err := window.Snapshot(flatte.App[State]{State: s, Handle: Handle, View: View}, window.Options{Width: 140, Height: 48, Appearance: look.mode}, 2)
 			if err != nil {
 				t.Fatal(err)
 			}

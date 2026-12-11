@@ -1,0 +1,40 @@
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
+                                                                                                                        
+  FOUNDATIONS                 [ Commit ]           [ Discard ]           Later               [ Delete branch ]         ░
+                              Primary              Secondary            Quiet                Danger                    █
+  ○  Colors                                                                                                            █
+  ≡  Type                     [search]             [ Commit ]           [ Commit ]           [ Discard ]               █
+  •  Space & shape            Icon                 Focused              Disabled primary     Disabled secondary        ░
+  ✻  Icons                                                                                                             ░
+                               Later                                                                                   ░
+  COMPONENTS                  Disabled quiet                                                                           ░
+                                                                                                                       ░
+  •  Actions                                                                                                           ░
+  ✓  Inputs                                                                                                            ░
+  ⊢  Collections            Toggle button                                                                              ░
+  ❐  Structure              A button that stays on: a search option, a view mode.                                      ░
+  i  Feedback                                                                                                          ░
+                                                                                                                       ░
+  PATTERNS                     Aa                   W                    .*                   .*                       ░
+                              Match case (live)    Whole words (live)   Off                  On                        ░
+  •  App shell                                                                                                         ░
+                               .*                                                                                      ░
+                              Focused                                                                                  ░
+                                                                                                                       ░
+                                                                                                                       ░
+                                                                                                                       ░
+                            Action                                                                                     ░
+                            An icon alone, in a row or a header: its name is the tooltip.                              ░
+                                                                                                                       ░
+                                                                                                                       ░
+                              ⌕                    ×                    •                    ✕                         ░
+                              Secondary            Close                Accent               Danger                    ░
+                                                                                                                       ░
+                                                                                                                       ░
+                                                                                                                       ░
+                            Chip                                                                                       ░
+                            A small token to click: a suggestion, a filter, a quick action.                            ░
+                                                                                                                       ░
+                                                                                                                       ░
+                               ▤ Open               New                  Docs                 Merge                    ░
+                              Neutral, icon        Accent               Info                 Success                   ░

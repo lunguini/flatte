@@ -1,29 +1,29 @@
-  FLATTE design system    [ Flatte ▾ ] [ Regular ▾ ] [ Subtle ▾ ] [ Blue ▾ ] [ System ▾ ]                               
-  ○  Colors                                                                                                             
-  i  Type                                                                                                               
-  •  Space & shape         App shell                                                                                    
-  ⚙  Components            An IDE's frame from the kit alone: no colors or sizes of its own.                            
-  •  App shell                                                                                                          
-                           ╭─────────────────────────────────────────────────────────────────────────────────────────╮  
-                           │  FILES                +    main.go   theme.go ●               AGENTS 2                  │  
-                           │  ▸  cmd                                                       Design system   working   │  
-                           │   ▸  flat-design           1    package main                  Fix the tree  needs you   │  
-                           │    ▤  main.go              2                                                            │  
-                           │    ▤  main_test.go         3    import "github.com/lunguini                             │  
-                           │  ▸  theme                  4                                                            │  
-                           │   ▤  theme.go              5    func row(name string) layou                             │  
-                           │   ▤  seeds.go              6        return kit.ListRow{Titl                             │  
-                           │                            7    }                                                       │  
-                           │                                                                                         │  
-                           │                                                                                         │  
-                           │                                                                                         │  
-                           │                                                                                         │  
-                           │                                                                                         │  
-                           ╰─────────────────────────────────────────────────────────────────────────────────────────╯  
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
                                                                                                                         
+  FOUNDATIONS                                                                                                           
                                                                                                                         
+  ○  Colors                 App shell                                                                                   
+  ≡  Type                   An IDE's frame from the kit alone: no colors or sizes of its own.                           
+  •  Space & shape                                                                                                      
+  ✻  Icons                  ────────────────────────────────────────────────────────────────────────────────────────    
                                                                                                                         
-                                                                                                                        
+  COMPONENTS                                                                                                            
+                            ╭──────────────────────────────────────────────────────────────────────────────────────╮    
+  •  Actions                │  FILES                +    main.go   theme.go ●            AGENTS 2                  │    
+  ✓  Inputs                 │  ▸  cmd                                                    Design system   working   │    
+  ⊢  Collections            │   ▸  flat-design           1    package main               Fix the tree  needs you   │    
+  ❐  Structure              │    ▤  main.go              2                                                         │    
+  i  Feedback               │    ▤  main_test.go         3    import "github.com/lungu                             │    
+                            │  ▸  theme                  4                                                         │    
+  PATTERNS                  │   ▤  theme.go              5    func row(name string) la                             │    
+                            │   ▤  seeds.go              6        return kit.ListRow{T                             │    
+  •  App shell              │                            7    }                                                    │    
+                            │                                                                                      │    
+                            │                                                                                      │    
+                            │                                                                                      │    
+                            │                                                                                      │    
+                            │                                                                                      │    
+                            ╰──────────────────────────────────────────────────────────────────────────────────────╯    
                                                                                                                         
                                                                                                                         
                                                                                                                         

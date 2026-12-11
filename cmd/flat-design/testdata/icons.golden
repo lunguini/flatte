@@ -1,0 +1,40 @@
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
+                                                                                                                        
+  FOUNDATIONS                                                                                                          █
+                                                                                                                       █
+  ○  Colors                 Icons                                                                                      █
+  ≡  Type                   One set for rows, tabs and buttons: each a shape in a window and a glyph in a terminal,    █
+  •  Space & shape          at the density's icon size.                                                                █
+  ✻  Icons                                                                                                             █
+                            ────────────────────────────────────────────────────────────────────────────────────────   █
+  COMPONENTS                                                                                                           █
+                                                                                                                       █
+  •  Actions                All icons                                                                                  █
+  ✓  Inputs                 layout.Icon names; kit.Icon sets one at a row's size and color.                            █
+  ⊢  Collections                                                                                                       █
+  ❐  Structure                                                                                                         █
+  i  Feedback                 ›                  ›                  ⌄                  ●                               █
+                              ChevronRight       DisclosureClosed   DisclosureOpen     Dot                             █
+  PATTERNS                                                                                                             █
+                              ○                  •                  ✓                  ×                               █
+  •  App shell                Circle             Blank              Check              Close                           █
+                                                                                                                       █
+                              +                  −                  ⌕                  ⚙                               █
+                              Plus               Minus              Search             Gear                            █
+                                                                                                                       ░
+                              i                  !                  ✕                  •                               ░
+                              Info               Warning            Error              ArrowUp                         ░
+                                                                                                                       ░
+                              •                  •                  •                  •                               ░
+                              ArrowDown          ArrowLeft          ArrowRight         ChevronLeft                     ░
+                                                                                                                       ░
+                              •                  ⌄                  •                  ▸                               ░
+                              ChevronUp          ChevronDown        Ellipsis           Folder                          ░
+                                                                                                                       ░
+                              ▤                  •                  •                  •                               ░
+                              File               Play               Pause              Previous                        ░
+                                                                                                                       ░
+                              •                  •                  •                  •                               ░
+                              Next               Shuffle            Repeat             Speaker                         ░
+                                                                                                                       ░
+                              •                  •                  •                  •                               ░
