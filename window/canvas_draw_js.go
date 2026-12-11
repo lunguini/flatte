@@ -214,6 +214,11 @@ func (p *canvasPainter) lifted(fill func()) {
 		fill()
 		return
 	}
+	p.shadowed(fill)
+}
+
+// shadowed runs fill under the lift shadow.
+func (p *canvasPainter) shadowed(fill func()) {
 	p.ctx.Call("save")
 	p.ctx.Set("shadowColor", fmt.Sprintf("rgba(0,0,0,%g)", liftShadowAlpha))
 	p.ctx.Set("shadowBlur", liftShadowBlur)
@@ -898,46 +903,39 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	}
 }
 
-func (p *canvasPainter) shade(c rgba, hot, down bool) rgba {
-	h, d := 0.0, 0.0
-	if hot {
-		h = 1
-	}
-	if down {
-		d = 1
-	}
-	return mix(mix(c, rgba{1, 1, 1, 1}, 0.1*h*(1-d)), rgbaOf(p.theme.Background), 0.25*d)
-}
-
+// slider draws what the AppKit painter does (controls_darwin.go).
 func (p *canvasPainter) slider(op layout.ControlOp, hot, down bool) {
-	r := op.Rect
-	cy := r.Y + r.H/2
-	track := layout.PointRect{X: r.X, Y: cy - 2, W: r.W, H: 4}
-	p.fillRounded(track, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(p.theme.Track), hot, down), op.Disabled)))
-	v := min(max(op.Value, 0), 1)
-	fill := p.theme.Accent
-	if op.Fill != nil {
-		fill = op.Fill
-	}
-	p.fillRounded(layout.PointRect{X: r.X, Y: cy - 2, W: r.W * v, H: 4}, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(fill), hot, down), op.Disabled)))
-	knobX := r.X + r.W*v
-	for _, x := range sliderStops(op.Steps, r.X, r.X+r.W) { // each stop a bead on the track
-		c := rgbaOf(p.theme.Track)
-		if x <= knobX {
-			c = rgbaOf(fill)
-		}
-		p.fillRounded(layout.PointRect{X: x - 4, Y: cy - 4, W: 8, H: 8}, 4, colorFromRGBA(p.dim(c, op.Disabled)))
-	}
 	lk := p.theme.look()
-	p.fillRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, colorFromRGBA(p.dim(lk.sliderKnob(rgbaOf(p.theme.Title), rgbaOf(p.theme.Background)), op.Disabled)))
-	if lk.filled {
-		p.strokeRounded(layout.PointRect{X: knobX - 6.5, Y: cy - 6.5, W: 13, H: 13}, 6.5, 1, colorFromRGBA(lk.edge.over(rgbaOf(p.theme.Background))))
+	var fill *rgba
+	if op.Fill != nil {
+		c := rgbaOf(op.Fill)
+		fill = &c
 	}
-	if hot || down {
-		p.strokeRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, 1, p.theme.Accent)
+	c := lk.sliderColors(rgbaOf(p.theme.Background), rgbaOf(p.theme.Title), fill)
+	sh := sliderShapeOf(op.Rect, op.Value, op.Steps)
+	capR := sliderTrackH / 2
+	bar := func(x1 float64, color rgba) {
+		p.fillRounded(layout.PointRect{X: sh.x0 - capR, Y: sh.cy - capR, W: max(x1-sh.x0, 0) + capR, H: sliderTrackH}, capR, colorFromRGBA(p.dim(color, op.Disabled)))
 	}
+	bar(sh.x1+capR, c.track)
+	bar(sh.kx, c.fill)
+	for _, x := range sh.stops {
+		dot := c.dotOff
+		if x <= sh.kx {
+			dot = c.dotOn
+		}
+		p.fillRounded(layout.PointRect{X: x - sliderDotD/2, Y: sh.cy - sliderDotD/2, W: sliderDotD, H: sliderDotD}, sliderDotD/2, colorFromRGBA(p.dim(dot, op.Disabled)))
+	}
+	knob := layout.PointRect{X: sh.kx - sliderKnobD/2, Y: sh.cy - sliderKnobD/2, W: sliderKnobD, H: sliderKnobD}
+	body := colorFromRGBA(p.dim(lk.wash(b2f(hot), b2f(down)).over(c.knob), op.Disabled))
+	if lk.dark {
+		p.fillRounded(knob, sliderKnobD/2, body)
+	} else {
+		p.shadowed(func() { p.fillRounded(knob, sliderKnobD/2, body) })
+	}
+	p.strokeRounded(layout.PointRect{X: knob.X + 0.5, Y: knob.Y + 0.5, W: knob.W - 1, H: knob.H - 1}, sliderKnobD/2-0.5, 1, colorFromRGBA(p.dim(c.edge, op.Disabled)))
 	if op.Focused && !op.Disabled {
-		p.ring(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7)
+		p.ring(knob, sliderKnobD/2)
 	}
 }
 

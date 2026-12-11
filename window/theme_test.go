@@ -2,7 +2,6 @@ package window
 
 import (
 	"image/color"
-	"math"
 	"reflect"
 	"testing"
 
@@ -89,7 +88,7 @@ func TestThemeMapsANSIColors(t *testing.T) {
 			if name == "dark" && i == 0 {
 				continue
 			}
-			if r := contrast(th.ANSI[i], th.palette().Content); r < 3 {
+			if r := contrastRatio(rgbaOf(th.ANSI[i]), rgbaOf(th.palette().Content)); r < 3 {
 				t.Errorf("%s: ANSI %d contrast %.2f on content", name, i, r)
 			}
 		}
@@ -104,25 +103,6 @@ func TestThemeMapsANSIColors(t *testing.T) {
 	if custom.ANSI[4] != (color.RGBA{9, 9, 9, 255}) || custom.ANSI[1] != Dark().ANSI[1] {
 		t.Fatal("partial palette not merged over the base")
 	}
-}
-
-func contrast(a, b color.Color) float64 {
-	lum := func(c color.Color) float64 {
-		r, g, bl, _ := c.RGBA()
-		ch := func(v uint32) float64 {
-			x := float64(v) / 0xffff
-			if x <= 0.03928 {
-				return x / 12.92
-			}
-			return math.Pow((x+0.055)/1.055, 2.4)
-		}
-		return 0.2126*ch(r) + 0.7152*ch(g) + 0.0722*ch(bl)
-	}
-	la, lb := lum(a), lum(b)
-	if la < lb {
-		la, lb = lb, la
-	}
-	return (la + 0.05) / (lb + 0.05)
 }
 
 // Density sets the layout step and default insets: regular is today's

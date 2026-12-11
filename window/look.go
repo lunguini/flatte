@@ -51,6 +51,9 @@ type look struct {
 	// none); accentEnd is where accent fills fade to (zero: solid). Both
 	// are the palette's Glow and AccentEnd (effects.go).
 	glow, accentEnd rgba
+	// grounds are the surfaces a slider sits on: Content and Chrome, and Chrome at its glass floor
+	// over each of glassWalls, for a translucent window.
+	grounds [5]rgba // 2 + len(glassWalls)
 }
 
 // raisedEdge is how much of the text color a raised panel's hairline
@@ -107,6 +110,12 @@ func (t Theme) look() look {
 	if l.filled {
 		l.knob = rgba{1, 1, 1, 1} // a white thumb on the tinted track, as macOS's
 	}
+	l.grounds[0], l.grounds[1] = rgbaOf(p.Content), rgbaOf(p.Chrome)
+	chrome := rgbaOf(p.Chrome)
+	chrome.A = glassFloor(p.Chrome, p)
+	for i, w := range glassWalls {
+		l.grounds[2+i] = chrome.over(rgbaOf(w))
+	}
 	switch {
 	case t.Radius < 0:
 		// square
@@ -141,17 +150,31 @@ func positive(v, fallback float64) float64 {
 // onColor is the text color that reads on c: white on a dark fill, near
 // black on a light one.
 func onColor(c rgba) rgba {
+	// Above 0.179 relative luminance black text contrasts more than white.
+	if luminance(c) > 0.179 {
+		return rgba{0.04, 0.07, 0.13, 1}
+	}
+	return rgba{1, 1, 1, 1}
+}
+
+// luminance is c's relative luminance (WCAG), alpha ignored.
+func luminance(c rgba) float64 {
 	lin := func(v float64) float64 {
 		if v <= 0.04045 {
 			return v / 12.92
 		}
 		return math.Pow((v+0.055)/1.055, 2.4)
 	}
-	// Above 0.179 relative luminance black text contrasts more than white.
-	if 0.2126*lin(c.R)+0.7152*lin(c.G)+0.0722*lin(c.B) > 0.179 {
-		return rgba{0.04, 0.07, 0.13, 1}
+	return 0.2126*lin(c.R) + 0.7152*lin(c.G) + 0.0722*lin(c.B)
+}
+
+// contrastRatio is the WCAG contrast ratio of two opaque colors, 1 to 21.
+func contrastRatio(a, b rgba) float64 {
+	x, y := luminance(a), luminance(b)
+	if x < y {
+		x, y = y, x
 	}
-	return rgba{1, 1, 1, 1}
+	return (x + 0.05) / (y + 0.05)
 }
 
 // over is the wash w composited over c (both straight alpha, c opaque or
@@ -221,6 +244,84 @@ func (l look) switchTrack() rgba {
 	return l.tint.over(l.tint.over(l.tint))
 }
 
+// A slider's metrics in points: its track's height, the knob's diameter
+// and a stop's dot.
+const (
+	sliderTrackH = 6.0
+	sliderKnobD  = 16.0
+	sliderDotD   = 3.0
+)
+
+// sliderTrackContrast is the least contrast a slider's unfilled track has
+// against the ground under it: a visible track, not as heavy as the 3:1 a
+// lone mark needs, since the knob and the filled part say where the value
+// is.
+const sliderTrackContrast = 2.0
+
+// sliderTrackMaxA is the most opaque a slider track wash gets.
+const sliderTrackMaxA = 0.9
+
+// sliderTrackWash is a slider's unfilled track: the tint's color with the
+// least opacity, from the switch track's, that reaches sliderTrackContrast
+// on each of the grounds and on the card (the tint over it) they carry.
+// A wash, so it also reads over a translucent window's blur.
+func (l look) sliderTrackWash() rgba {
+	w := l.switchTrack()
+	reads := func(a float64) bool {
+		w.A = a
+		for _, g := range l.grounds {
+			for _, under := range []rgba{g, l.tint.over(g)} {
+				if contrastRatio(w.over(under), under) < sliderTrackContrast {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	lo, hi := w.A, sliderTrackMaxA
+	if reads(lo) || !reads(hi) { // already reads; or cannot, so as strong as allowed
+		w.A = lo
+		if !reads(lo) {
+			w.A = hi
+		}
+		return w
+	}
+	for range 12 { // opacity only helps: the least that reads, by bisection
+		if mid := (lo + hi) / 2; reads(mid) {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	w.A = hi
+	return w
+}
+
+// sliderColors are a slider's parts: the unfilled track, the filled one,
+// a stop's dot on each, the knob and its edge.
+type sliderColors struct{ track, fill, dotOff, dotOn, knob, edge rgba }
+
+// sliderColors are l's slider colors over a ground, title the theme's
+// text color; fill, when set, is the filled part's color (else the accent,
+// as the switch's on track).
+func (l look) sliderColors(bg, title rgba, fill *rgba) sliderColors {
+	c := sliderColors{track: l.sliderTrackWash(), fill: l.accent, knob: l.sliderKnob(title, bg)}
+	if fill != nil {
+		c.fill = *fill
+	}
+	c.dotOff, c.dotOn = title, onColor(c.fill)
+	c.dotOff.A, c.dotOn.A = 0.32, 0.35 // quieter than the knob on both parts
+	c.edge = title
+	c.edge.A = 0.22 // a hairline for a light knob on a dark page
+	if !l.dark {
+		c.edge.A = 0.3 // and for a white knob on a light one, which has little else
+	}
+	if !l.filled {
+		c.edge = l.border
+	}
+	return c
+}
+
 // sliderKnob is a slider's knob: white (the switch's thumb) when controls
 // are filled and the theme is light, a light grey on dark; the title
 // color nearly, as before, when outlined.
@@ -229,6 +330,21 @@ func (l look) sliderKnob(title, bg rgba) rgba {
 		return l.knob
 	}
 	return mix(title, bg, 0.05)
+}
+
+// sliderShape is where a slider's parts lie in its rect r: the knob's
+// travel from x0 to x1 (the knob stays inside r), the knob's center kx
+// for value (0..1), the middle line cy and the x of each of steps stops.
+type sliderShape struct {
+	x0, x1, kx, cy float64
+	stops          []float64
+}
+
+func sliderShapeOf(r layout.PointRect, value float64, steps int) sliderShape {
+	s := sliderShape{x0: r.X + sliderKnobD/2, x1: r.X + r.W - sliderKnobD/2, cy: r.Y + r.H/2}
+	s.kx = s.x0 + min(max(value, 0), 1)*max(s.x1-s.x0, 0)
+	s.stops = sliderStops(steps, s.x0, s.x1)
+	return s
 }
 
 // disabledFade is how far a disabled control fades into its ground.

@@ -10,12 +10,9 @@ import (
 
 // Control sizes in points.
 const (
-	checkSize   = 14.0
-	switchW     = 28.0
-	switchH     = 16.0
-	knobSize    = 14.0
-	sliderTrack = 4.0
-	sliderStop  = 8.0 // a stop's bead on a stepped slider's track
+	checkSize = 14.0
+	switchW   = 28.0
+	switchH   = 16.0
 )
 
 var white = rgba{1, 1, 1, 1}
@@ -52,17 +49,6 @@ func (p *painter) levelOf(levels map[string]float64, id string, on, disabled boo
 // shadeBy is a control fill under hover and press levels (0..1).
 func (p *painter) shadeBy(c rgba, hot, down float64) rgba {
 	return mix(mix(c, white, 0.1*hot*(1-down)), p.th.bg, 0.25*down) // a press replaces the hover's lift
-}
-
-// shade is a control fill under hover and press.
-func (p *painter) shade(c rgba, hot, down bool) rgba {
-	switch {
-	case down:
-		return mix(c, p.th.bg, 0.25)
-	case hot:
-		return mix(c, white, 0.1)
-	}
-	return c
 }
 
 // dim fades a disabled control's color into the background: an opaque
@@ -310,42 +296,48 @@ func (p *painter) indicatorBox(r CGRect, rad float64, op layout.ControlOp, hot, 
 	}
 }
 
+// slider draws a slider as macOS does: a filled track (the accent up to
+// the knob, a tint wash after it), a stop's dot on it each, and a light
+// knob with a soft shadow; hover and press wash the knob, focus rings it.
 func (p *painter) slider(op layout.ControlOp, hot, down bool) {
-	r := op.Rect
-	cy := r.Y + r.H/2
-	x0, x1 := r.X+knobSize/2, r.X+r.W-knobSize/2
-	kx := x0 + op.Value*max(x1-x0, 0)
-	fill := p.th.caret
+	lk := p.th.lk
+	var fill *rgba
 	if op.Fill != nil {
-		fill = rgbaOf(op.Fill)
+		c := rgbaOf(op.Fill)
+		fill = &c
 	}
-	p.fill(p.dim(p.th.track, op.Disabled))
-	p.roundedPath(cgRect(x0, cy-sliderTrack/2, max(x1-x0, 0), sliderTrack), sliderTrack/2, func() { cgContextFillPath(p.ctx) })
-	p.fill(p.dim(fill, op.Disabled))
-	p.roundedPath(cgRect(x0, cy-sliderTrack/2, max(kx-x0, 0), sliderTrack), sliderTrack/2, func() { cgContextFillPath(p.ctx) })
-	for _, x := range sliderStops(op.Steps, x0, x1) { // each stop a bead on the track, in the part's color
-		c := p.th.track
-		if x <= kx {
-			c = fill
+	c := lk.sliderColors(p.th.bg, p.th.title, fill)
+	sh := sliderShapeOf(op.Rect, op.Value, op.Steps)
+	capR := sliderTrackH / 2 // the track's rounded ends reach past the knob's travel
+	bar := func(x1 float64, color rgba) {
+		p.fill(p.dim(color, op.Disabled))
+		p.roundedPath(cgRect(sh.x0-capR, sh.cy-capR, max(x1-sh.x0, 0)+capR, sliderTrackH), capR, func() { cgContextFillPath(p.ctx) })
+	}
+	bar(sh.x1+capR, c.track)
+	bar(sh.kx, c.fill)
+	for _, x := range sh.stops {
+		dot := c.dotOff
+		if x <= sh.kx {
+			dot = c.dotOn
 		}
-		p.fill(p.dim(c, op.Disabled))
-		cgContextAddEllipseInRect(p.ctx, cgRect(x-sliderStop/2, cy-sliderStop/2, sliderStop, sliderStop))
+		p.fill(p.dim(dot, op.Disabled))
+		cgContextAddEllipseInRect(p.ctx, cgRect(x-sliderDotD/2, sh.cy-sliderDotD/2, sliderDotD, sliderDotD))
 		cgContextFillPath(p.ctx)
 	}
-	knob := cgRect(kx-knobSize/2, cy-knobSize/2, knobSize, knobSize)
-	p.fill(p.dim(p.shade(p.th.lk.sliderKnob(p.th.title, p.th.bg), hot, down), op.Disabled))
-	cgContextAddEllipseInRect(p.ctx, knob)
-	cgContextFillPath(p.ctx)
-	edge := p.th.border
-	if p.th.lk.filled {
-		edge = p.th.lk.edge.over(p.th.bg)
+	knob := cgRect(sh.kx-sliderKnobD/2, sh.cy-sliderKnobD/2, sliderKnobD, sliderKnobD)
+	ellipse := func(f func()) { cgContextAddEllipseInRect(p.ctx, knob); f() }
+	body := p.dim(lk.wash(b2f(hot), b2f(down)).over(c.knob), op.Disabled)
+	if lk.dark {
+		p.fill(body)
+		ellipse(func() { cgContextFillPath(p.ctx) })
+	} else {
+		p.shadowed(body, ellipse)
 	}
-	p.stroke(p.dim(edge, op.Disabled))
+	p.stroke(p.dim(c.edge, op.Disabled))
 	cgContextSetLineWidth(p.ctx, strokeWidth)
-	cgContextAddEllipseInRect(p.ctx, knob)
-	cgContextStrokePath(p.ctx)
+	ellipse(func() { cgContextStrokePath(p.ctx) })
 	if op.Focused && !op.Disabled {
-		p.ring(knob, knobSize/2)
+		p.ring(knob, sliderKnobD/2)
 	}
 }
 
@@ -358,6 +350,11 @@ func (p *painter) lifted(fill rgba, path func(func())) {
 		path(func() { cgContextFillPath(p.ctx) })
 		return
 	}
+	p.shadowed(fill, path)
+}
+
+// shadowed fills the path path draws with fill under the lift shadow.
+func (p *painter) shadowed(fill rgba, path func(func())) {
 	scale := p.scale
 	if scale <= 0 {
 		scale = 1

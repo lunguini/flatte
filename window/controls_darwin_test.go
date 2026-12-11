@@ -5,6 +5,7 @@ import (
 
 	"github.com/lunguini/flatte"
 
+	"image"
 	"image/color"
 	"testing"
 
@@ -59,21 +60,22 @@ func TestSnapshotControls(t *testing.T) {
 		t.Errorf("switch off %v, want the tinted track", c)
 	}
 	vol := s.Rects["vol"]
-	if c := at(vol.X+knobSize, vol.Y+vol.H/2); !near(c, accent, 30) {
+	if c := at(vol.X+sliderKnobD, vol.Y+vol.H/2); !near(c, accent, 30) {
 		t.Errorf("slider before the knob %v, want the fill", c)
 	}
-	if c := at(vol.X+vol.W-knobSize, vol.Y+vol.H/2); !near(c, toColor(darkTheme.track), 30) {
-		t.Errorf("slider after the knob %v, want the track", c)
+	if c := at(vol.X+vol.W-sliderKnobD, vol.Y+vol.H/2); !near(c, toColor(darkTheme.lk.sliderTrackWash().over(darkTheme.bg)), 12) {
+		t.Errorf("slider after the knob %v, want the track wash", c)
 	}
 }
 
-// TestSnapshotSliderStops: a stepped slider draws a bead at each stop,
-// above and below the thin track: in the fill before the knob, in the
-// track after it; a plain slider has none.
+// TestSnapshotSliderStops: a stepped slider draws a dot at each stop on
+// the track, quieter than the knob: light on the fill before the knob,
+// dark on the track after it; a plain slider has none.
 func TestSnapshotSliderStops(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
 	}
+	cs := darkTheme.lk.sliderColors(darkTheme.bg, darkTheme.title, nil)
 	for _, steps := range []int{0, 5} {
 		root := func() layout.Node {
 			return layout.Col{Children: []layout.Node{
@@ -86,20 +88,19 @@ func TestSnapshotSliderStops(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := layout.LayoutScene(root(), 30*m.Column, 3*m.Line, m).Rects["glass"]
-		x0, x1 := r.X+knobSize/2, r.X+r.W-knobSize/2
-		// Off the 4pt track, inside an 8pt bead: 3pt above the middle.
-		at := func(fx float64) color.Color { return img.At(int((x0+fx*(x1-x0))*2), int((r.Y+r.H/2-3)*2)) }
-		ground := toColor(darkTheme.bg)
+		sh := sliderShapeOf(r, 0.5, 5)
+		at := func(fx float64) color.Color { return img.At(int((sh.x0+fx*(sh.x1-sh.x0))*2), int(sh.cy*2)) }
+		track := cs.track.over(darkTheme.bg)
 		for _, tc := range []struct {
-			fx   float64
-			want color.Color
-		}{{0.25, toColor(darkTheme.caret)}, {1, toColor(darkTheme.track)}} {
-			c := at(tc.fx)
-			if steps == 0 && !near(c, ground, 12) {
-				t.Errorf("plain slider at %v: %v off the track, want the ground", tc.fx, c)
+			fx          float64
+			plain, dots rgba
+		}{{0.25, cs.fill, cs.dotOn.over(cs.fill)}, {1, track, cs.dotOff.over(track)}} {
+			want := tc.plain
+			if steps == 5 {
+				want = tc.dots
 			}
-			if steps == 5 && !near(c, tc.want, 30) {
-				t.Errorf("stepped slider's stop at %v: %v, want %v", tc.fx, c, tc.want)
+			if c := at(tc.fx); !near(c, toColor(want), 12) {
+				t.Errorf("%d steps: at %v got %v, want %v", steps, tc.fx, c, toColor(want))
 			}
 		}
 	}
@@ -359,5 +360,70 @@ func TestLiftedControlsShadowOnLight(t *testing.T) {
 	}
 	if c := img.At(int((b.X+b.W/2)*2), int((b.Y+b.H/2+5)*2)); !near(c, toColor(light.lk.lift), 3) {
 		t.Errorf("button face %v, want the lift %v", c, light.lk.lift)
+	}
+}
+
+// TestSliderStates walks a slider through what is shown, light and dark:
+// at its first stop (the Translucency setting's Off) the knob and the
+// unfilled track both stand off the surface; a hover and a press change
+// the knob, a disabled slider fades, and a focused one is ringed.
+func TestSliderStates(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	m := metrics()
+	for name, th := range map[string]theme{"dark": darkTheme, "light": newTheme(Light())} {
+		slider := func(value float64, set func(*layout.Slider)) (layout.PointRect, layout.Scene) {
+			s := layout.Slider{NodeBase: layout.NodeBase{ID: "s", W: layout.Fixed(24)}, Value: value, Steps: 5}
+			if set != nil {
+				set(&s)
+			}
+			root := layout.Row{Children: []layout.Node{s, layout.NewSpacer()}}
+			scene := layout.LayoutScene(root, 30*m.Column, 2*m.Line, m)
+			return scene.Rects["s"], scene
+		}
+		draw := func(scene layout.Scene, p presentation) image.Image {
+			return renderImage(scene, th, m, 30*m.Column, 2*m.Line, 2, nil, p)
+		}
+		at := func(img image.Image, x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
+		r, scene := slider(0, nil)
+		sh := sliderShapeOf(r, 0, 5)
+		cs := th.lk.sliderColors(th.bg, th.title, nil)
+		img := draw(scene, presentation{})
+		// Off: the knob at the left end, the track running right of it.
+		if c := at(img, sh.kx, sh.cy); !near(c, toColor(cs.knob), 12) {
+			t.Errorf("%s: knob at Off %v, want %v", name, c, toColor(cs.knob))
+		}
+		track := toColor(cs.track.over(th.bg))
+		if c := at(img, sh.x0+(sh.x1-sh.x0)*0.125, sh.cy); !near(c, track, 12) {
+			t.Errorf("%s: unfilled track %v, want the track wash %v", name, c, track)
+		}
+		if c := at(img, sh.x0+(sh.x1-sh.x0)*0.125, sh.cy); near(c, toColor(th.bg), 24) {
+			t.Errorf("%s: the track %v is the surface's own color", name, c)
+		}
+		if c := at(img, sh.x1, sh.cy); !near(c, toColor(cs.dotOff.over(cs.track.over(th.bg))), 12) {
+			t.Errorf("%s: last stop %v, want its dot", name, c)
+		}
+		// Hover and press change the knob, and not a disabled one.
+		knob := func(p presentation, set func(*layout.Slider)) color.Color {
+			r, scene := slider(0, set)
+			return at(draw(scene, p), r.X+sliderKnobD/2, r.Y+r.H/2)
+		}
+		rest, hot, down := knob(presentation{}, nil), knob(presentation{hovered: "s"}, nil), knob(presentation{hovered: "s", pressed: "s"}, nil)
+		if hot == rest || down == hot {
+			t.Errorf("%s: knob rest %v, hovered %v, pressed %v: each state should differ", name, rest, hot, down)
+		}
+		off := func(s *layout.Slider) { s.Disabled = true }
+		if c := knob(presentation{hovered: "s"}, off); c != knob(presentation{}, off) || c == rest {
+			t.Errorf("%s: a disabled slider's knob %v: want it faded and unmoved by the pointer (rest %v)", name, c, rest)
+		}
+		// Focus rings the knob.
+		ringed := func(focused bool) color.Color {
+			r, scene := slider(0, func(s *layout.Slider) { s.Focused = focused })
+			return at(draw(scene, presentation{}), r.X+sliderKnobD/2, r.Y+r.H/2-sliderKnobD/2-th.lk.focusWidth/2-1)
+		}
+		if c := ringed(true); !near(c, toColor(th.lk.focus), 40) || near(ringed(false), toColor(th.lk.focus), 40) {
+			t.Errorf("%s: focused ring %v, want the focus color %v only when focused", name, c, toColor(th.lk.focus))
+		}
 	}
 }

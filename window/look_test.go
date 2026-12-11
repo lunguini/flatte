@@ -1,6 +1,7 @@
 package window
 
 import (
+	"fmt"
 	"image/color"
 	"testing"
 
@@ -95,5 +96,70 @@ func TestTextAtItsOwnWidthDoesNotOverflow(t *testing.T) {
 	w := 54.55242187499999
 	if overflows(w, 54.552421874999936) || !overflows(w, w-0.5) {
 		t.Fatal("overflows")
+	}
+}
+
+// groundNames name look.grounds.
+var groundNames = [...]string{"content", "chrome", "glass over black", "glass over white", "glass over grey"}
+
+// A slider reads in every theme Flatte ships, light and dark, opaque and
+// translucent: its unfilled track against the surface (and the card on
+// it), its knob against the track and the surface, its filled part
+// against the surface, and its stops' dots visible yet quiet on both parts. Such a test keeps a theme from regressing it.
+func TestSliderReadsInEveryTheme(t *testing.T) {
+	const (
+		fillMin   = 3.0 // the filled part: a lone mark's non-text contrast
+		knobEdge  = 1.4 // the knob's edge or body against the surface: a shadow carries the rest in light
+		knobTrack = 1.8 // the knob against the track it rides on
+		dotMin    = 1.4 // a dot against its part: visible
+		dotMax    = 2.5 // and quiet: no louder than the track itself
+	)
+	for _, named := range ds.Builtin() {
+		for _, dark := range []bool{false, true} {
+			name := fmt.Sprintf("%s dark=%v", named.Name, dark)
+			th := named.Theme
+			l := fromDesign(&th, dark).look()
+			p := th.Palette(dark)
+			title := rgbaOf(p.Text)
+			var grounds []rgba // each ground bare and under a card's tint
+			var names []string
+			for i, g := range l.grounds {
+				grounds, names = append(grounds, g, l.tint.over(g)), append(names, groundNames[i], groundNames[i]+" card")
+			}
+			for i, g := range grounds {
+				cs := l.sliderColors(g, title, nil)
+				if r := contrastRatio(cs.track.over(g), g); r < sliderTrackContrast-0.05 {
+					t.Errorf("%s: track on %s %.2f:1, want %.1f", name, names[i], r, sliderTrackContrast)
+				}
+				// The knob is drawn over what is under it: its body, or its edge
+				// where the body is the surface's own color, stands off the ground.
+				if r := max(contrastRatio(cs.knob, g), contrastRatio(cs.edge.over(g), g)); r < knobEdge {
+					t.Errorf("%s: knob on %s %.2f:1, want %.1f", name, names[i], r, knobEdge)
+				}
+				if r := contrastRatio(cs.knob, cs.track.over(g)); r < knobTrack {
+					t.Errorf("%s: knob on the track on %s %.2f:1, want %.1f", name, names[i], r, knobTrack)
+				}
+			}
+			// The filled part and the dots, on the opaque surfaces and a card.
+			for _, g := range grounds[:4] {
+				cs := l.sliderColors(g, title, nil)
+				if r := contrastRatio(cs.fill, g); r < fillMin {
+					t.Errorf("%s: filled part %.2f:1 on %v, want %.1f", name, r, g, fillMin)
+				}
+				on, off := cs.dotOn.over(cs.fill), cs.dotOff.over(cs.track.over(g))
+				if r := contrastRatio(on, cs.fill); r < dotMin {
+					t.Errorf("%s: dot on the fill %.2f:1, want %.1f", name, r, dotMin)
+				}
+				if r := contrastRatio(off, cs.track.over(g)); r < dotMin {
+					t.Errorf("%s: dot on the track %.2f:1, want %.1f", name, r, dotMin)
+				}
+				if r := contrastRatio(on, cs.fill); r > dotMax {
+					t.Errorf("%s: dot on the fill %.2f:1 is louder than %.1f", name, r, dotMax)
+				}
+				if r := contrastRatio(off, cs.track.over(g)); r > dotMax {
+					t.Errorf("%s: dot on the track %.2f:1 is louder than %.1f", name, r, dotMax)
+				}
+			}
+		}
 	}
 }
