@@ -503,6 +503,26 @@ func componentsPage(s *State) layout.Node {
 	for i, name := range []string{"Light", "Dark", "System"} {
 		radios[i] = toggle(idRadio+strconv.Itoa(i), name, layout.ToggleRadio, s.radio == i, false)
 	}
+	// Every state of a slider, so none hides at rest: the live one (Tab,
+	// ← →, a click), then 0, middle and 1, a stepped one (five stops) at
+	// its first stop and at the third, focused, and disabled.
+	slider := func(name string, id string, set layout.Slider) layout.Node {
+		set.NodeBase = layout.NodeBase{ID: id, W: layout.Fixed(24)}
+		return layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(16)}, Text: name, Style: layout.TextStyle{Color: layout.ColorSecondary}},
+			set,
+		}}
+	}
+	sliders := layout.Col{Children: []layout.Node{
+		slider("Volume", idVolume, layout.Slider{Value: s.volume, Focused: f(idVolume)}),
+		slider("Value 0", "", layout.Slider{Value: 0}),
+		slider("Value ½", "", layout.Slider{Value: 0.5}),
+		slider("Value 1", "", layout.Slider{Value: 1}),
+		slider("5 stops, first", "", layout.Slider{Value: 0, Steps: 5}),
+		slider("5 stops, third", "", layout.Slider{Value: 0.5, Steps: 5}),
+		slider("Focused", "", layout.Slider{Value: 0, Steps: 5, Focused: true}),
+		slider("Disabled", "", layout.Slider{Value: 0.5, Steps: 5, Disabled: true}),
+	}}
 	toggles := layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 		layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: []layout.Node{
 			toggle("check:format", "Format on save", layout.ToggleCheckbox, s.format, false),
@@ -514,10 +534,7 @@ func componentsPage(s *State) layout.Node {
 			toggle("switch:autosave", "Autosave", layout.ToggleSwitch, s.autosave, false),
 			toggle("", "Disabled", layout.ToggleSwitch, false, true),
 		}},
-		layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
-			layout.Label{Text: "Volume", Style: layout.TextStyle{Color: layout.ColorSecondary}},
-			layout.Slider{NodeBase: layout.NodeBase{ID: idVolume, W: layout.Fixed(24)}, Value: s.volume, Focused: f(idVolume)},
-		}},
+		sliders,
 	}}
 	badges := layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 		kit.Badge{Text: "idle"}.Layout(), kit.Badge{Text: "working", Tone: kit.ToneInfo}.Layout(),

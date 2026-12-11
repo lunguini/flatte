@@ -351,3 +351,22 @@ func TestAppearanceDial(t *testing.T) {
 		t.Error("Dark did not pin the dark palette")
 	}
 }
+
+// TestSliderStatesOnTheComponentsPage: the page shows a slider in every
+// state, so none is only ever seen mid-value: 0, middle, 1, stepped at its
+// first and a later stop, focused and disabled.
+func TestSliderStatesOnTheComponentsPage(t *testing.T) {
+	th := theme.Default()
+	// Tall enough for the whole page: a terminal page does not scroll.
+	d := flatest.StartWith(app(), flatest.Options{Width: 120, Height: 110, Theme: &th})
+	t.Cleanup(d.Close)
+	d.Send(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: '3'})
+	d.Send(flatte.KeyEvent{Key: flatte.KeyDown}) // the components page
+	frame := flatest.CleanFrame(d.Frame().Content)
+	for _, want := range []string{"Volume", "Value 0", "Value ½", "Value 1", "5 stops, first", "5 stops, third", "Focused", "Disabled"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("no %q slider on the page:\n%s", want, frame)
+		}
+	}
+	golden(t, d, "components-sliders")
+}
