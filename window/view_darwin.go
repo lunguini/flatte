@@ -77,32 +77,35 @@ type windowState struct {
 	// inside, that the pointer is over the view.
 	cursor pointer
 	inside bool
+	// cursorWrites counts the times the cursor was written (tests watch
+	// that a still pointer writes it once).
+	cursorWrites int
 	// moved: the pointer has moved over the view since it entered, so the
 	// host knows where it rests (followPointer).
 	moved bool
 }
 
-// The view owns the window's cursor. AppKit puts the cursor back to the
-// arrow on its own: when it rebuilds a window's cursor rects (after a
-// layout or a view moving in or out of the blur view), and when a cursor
-// update reaches a view that answers none. So the shape the pointer last
-// asked for (cursor) is kept, and put back from every place AppKit asks:
-// cursorUpdate: (the tracking area asks for cursor updates),
-// resetCursorRects (the whole view is a rect of that cursor), and after
-// every redraw while the pointer is over the view.
+// The view is the only owner of the window's cursor. AppKit's own cursor
+// rects are switched off for the window (makeWindow): they put the arrow
+// back whenever they were rebuilt or applied with a stale rect, which fought
+// the shape the pointer asked for, so a pointer over buttons strobed between
+// shapes. What is left is one writer, applyCursor, which writes the cursor
+// only when it is not the one the pointer last asked for (cursor), so a
+// redraw, a tick or an unmoved pointer writes nothing. It runs from the
+// pointer events, from every drawn frame while the pointer is over the view
+// (a layout may move under it), and from cursorUpdate: and mouseEntered:,
+// where AppKit says the pointer came back into the view and the cursor is
+// written whatever the last one was.
 
 // showPointer shows shape, and keeps it as the view's cursor. Tooltips are
 // drawn by the view (withTip): AppKit's view tooltip shows only on entering
-// the view, and the whole frame is one view. AppKit may still reset the
-// cursor after the event that set it returns (it applies its cursor rects
-// and cursor updates as the run loop turns), so the shape is shown once
+// the view, and the whole frame is one view. AppKit may still apply a
+// cursor of its own after the event that set one returns (a cursor update
+// as the run loop turns), so a shape other than the arrow is checked once
 // more when this event is done.
 func (st *windowState) showPointer(shape pointer) {
-	if shape != st.cursor && st.window != 0 {
-		st.window.Send(sel("invalidateCursorRectsForView:"), st.view) // its rect's cursor changed
-	}
 	st.cursor = shape
-	nsCursor(shape).Send(sel("set"))
+	st.applyCursor(false)
 	if shape != pointerArrow && st.window != 0 {
 		post(func() {
 			if states[st.view] == st {
@@ -112,11 +115,22 @@ func (st *windowState) showPointer(shape pointer) {
 	}
 }
 
+// applyCursor writes the view's cursor: when it is not the current one, or
+// whatever the current one is with force.
+func (st *windowState) applyCursor(force bool) {
+	want := nsCursor(st.cursor)
+	if !force && class("NSCursor").Send(sel("currentCursor")) == want {
+		return
+	}
+	want.Send(sel("set"))
+	st.cursorWrites++
+}
+
 // reapplyPointer shows the view's cursor again while the pointer is over
 // the view, after anything that may have reset it.
 func (st *windowState) reapplyPointer() {
 	if st.inside {
-		nsCursor(st.cursor).Send(sel("set"))
+		st.applyCursor(false)
 	}
 }
 
@@ -505,16 +519,16 @@ func viewMethods() []objc.MethodDef {
 			self.Send(sel("interpretKeyEvents:"), class("NSArray").Send(sel("arrayWithObject:"), event))
 		}},
 		{Cmd: sel("mouseMoved:"), Fn: pointerMoved},
-		{Cmd: sel("mouseEntered:"), Fn: pointerMoved},
+		{Cmd: sel("mouseEntered:"), Fn: func(self objc.ID, cmd objc.SEL, event objc.ID) {
+			pointerMoved(self, cmd, event)
+			if st := stateOf(self); st != nil {
+				st.applyCursor(true) // back in the view: whatever was there is not ours
+			}
+		}},
 		{Cmd: sel("cursorUpdate:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if st := stateOf(self); st != nil {
 				st.inside = true // AppKit asks only while the pointer is over the view
-				st.reapplyPointer()
-			}
-		}},
-		{Cmd: sel("resetCursorRects"), Fn: func(self objc.ID, _ objc.SEL) {
-			if st := stateOf(self); st != nil {
-				self.Send(sel("addCursorRect:cursor:"), objc.Send[CGRect](self, sel("bounds")), nsCursor(st.cursor))
+				st.applyCursor(true)
 			}
 		}},
 		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {

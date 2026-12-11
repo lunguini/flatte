@@ -196,6 +196,9 @@ func makeWindow(cls objc.Class, m layout.Metrics, title string, cols, lines, min
 	win = alloc("NSWindow").Send(sel("initWithContentRect:styleMask:backing:defer:"),
 		cgRect(0, 0, width, height), mask, uint(nsBackingStoreBuffered), false)
 	win.Send(sel("setReleasedWhenClosed:"), false)
+	// The view owns the cursor (see showPointer): AppKit's cursor rects would
+	// put their own back.
+	win.Send(sel("disableCursorRects"))
 	win.Send(sel("setTitle:"), nsString(title))
 	// The painter's colors are device RGB: without this they would take the
 	// profile of the screen the window is on, and change as it moves.

@@ -30,10 +30,10 @@ func TestPointerCursors(t *testing.T) {
 	}
 }
 
-// The view owns the window's cursor: its tracking area asks it for cursor
-// updates, and whatever reset the cursor (AppKit's arrow after cursor
-// rects are rebuilt, a redraw, the blur view), a cursor update, the cursor
-// rects and a redraw put back the shape the pointer last asked for.
+// The view owns the window's cursor: AppKit's cursor rects are off for the
+// window, its tracking area asks the view for cursor updates, and whatever
+// reset the cursor, a cursor update or a redraw puts back the shape the
+// pointer last asked for.
 func TestViewOwnsTheCursor(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,10 @@ func TestViewOwnsTheCursor(t *testing.T) {
 		win, view := makeWindow(cls, layout.Metrics{Column: 8, Line: 20}, "cursor", 40, 10, 20, 4, "", chrome{})
 		defer win.Send(sel("release"))
 		defer view.Send(sel("release"))
-		for _, name := range []string{"cursorUpdate:", "resetCursorRects", "mouseEntered:"} {
+		if objc.Send[bool](win, sel("areCursorRectsEnabled")) {
+			t.Error("the window's cursor rects are on: AppKit would apply a cursor of its own")
+		}
+		for _, name := range []string{"cursorUpdate:", "mouseEntered:"} {
 			if !objc.Send[bool](view, sel("respondsToSelector:"), sel(name)) {
 				t.Errorf("view does not respond to %s", name)
 			}
@@ -177,6 +180,67 @@ func TestResizePointerSurvivesAppKitResettingIt(t *testing.T) {
 		st.followPointer()
 		if current() != cursor("arrowCursor") {
 			t.Error("a frame set the cursor with the pointer outside")
+		}
+	})
+}
+
+// A pointer resting over a button writes the cursor once: moves, drawn
+// frames and the event's second look find it already shown, so nothing
+// else writes it while AppKit leaves it alone. When something does reset
+// it, the next frame writes it back, once.
+func TestRestingPointerWritesTheCursorOnce(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		cls, err := registerViewClass()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		win, view := makeWindow(cls, layout.Metrics{Column: 8, Line: 20}, "cursor", 40, 10, 20, 4, "", chrome{})
+		defer win.Send(sel("release"))
+		defer view.Send(sel("release"))
+		ui := &restingUI{shape: pointerHand}
+		st := &windowState{view: view, window: win, ui: ui, inside: true, moved: true}
+		register(st)
+		defer unregister(st)
+		cursor := func(name string) objc.ID { return class("NSCursor").Send(sel(name)) }
+		current := func() objc.ID { return class("NSCursor").Send(sel("currentCursor")) }
+		cursor("arrowCursor").Send(sel("set"))
+
+		for range 20 { // moves over the button, a frame after each
+			st.showPointer(pointerHand)
+			st.followPointer()
+		}
+		runPosted()
+		if st.cursorWrites != 1 || current() != cursor("pointingHandCursor") {
+			t.Errorf("a resting pointer wrote the cursor %d times, showing %v", st.cursorWrites, current())
+		}
+
+		cursor("arrowCursor").Send(sel("set")) // AppKit
+		st.followPointer()
+		st.followPointer()
+		if st.cursorWrites != 2 || current() != cursor("pointingHandCursor") {
+			t.Errorf("after a reset: %d writes, showing %v", st.cursorWrites, current())
+		}
+
+		// A cursor update says the pointer came back: written even when it
+		// looks the same.
+		view.Send(sel("cursorUpdate:"), objc.ID(0))
+		if st.cursorWrites != 3 {
+			t.Errorf("a cursor update wrote %d times in all", st.cursorWrites)
+		}
+
+		// Moving over a label and back to the button writes each shape once.
+		before := st.cursorWrites
+		for _, shape := range []pointer{pointerText, pointerText, pointerHand, pointerHand} {
+			st.showPointer(shape)
+		}
+		runPosted()
+		if st.cursorWrites != before+2 {
+			t.Errorf("two shape changes wrote %d times", st.cursorWrites-before)
 		}
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -351,6 +352,43 @@ func TestFramePointerShapes(t *testing.T) {
 		r := h.scene.Rects["name"]
 		if shape, _ := h.hover(r.X+2, r.Y+2); shape != want {
 			t.Errorf("frame %v: %v, want %v", frame, shape, want)
+		}
+	}
+}
+
+// A pointer resting anywhere over a control settles on one shape: hovering
+// redraws the control, and each frame drawn asks the host for the pointer
+// again, which must give the same shape and no further redraw (a pointer
+// over buttons must not switch shapes from frame to frame).
+func TestRestingPointerShapeSettles(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{
+			kit.Action{ID: "act", Icon: layout.IconNone, Glyph: "x", Tooltip: "Close"}.Layout(),
+			kit.ToggleButton{ID: "tog", Label: "Aa", Tooltip: "Case"}.Layout(),
+			layout.Button{NodeBase: layout.NodeBase{ID: "ok", Tooltip: "Confirm"}, Label: "OK"},
+			layout.Button{NodeBase: layout.NodeBase{ID: "plain"}, Label: "Plain button", Plain: true},
+			layout.Label{NodeBase: layout.NodeBase{ID: "text"}, Text: "selectable", Selectable: true},
+		}}
+	}}
+	h, b := newTestHost(t, s)
+	h.start(300, 200)
+	h.render()
+	for _, id := range []string{"act", "tog", "ok", "plain"} {
+		r := h.scene.Rects[id]
+		for y := r.Y; y < r.Y+r.H; y += 2 {
+			for x := r.X; x < r.X+r.W; x += 2 {
+				shape, _ := h.hover(x, y)
+				if shape != pointerHand {
+					t.Fatalf("%s at %v,%v: shape %v", id, x, y, shape)
+				}
+				for range 3 { // frames drawn under the resting pointer
+					h.fresh()
+					before := b.invalidates
+					if again, _ := h.refreshPointer(); again != shape || b.invalidates != before {
+						t.Fatalf("%s at %v,%v: a frame gave %v (redraws %d), want %v and none", id, x, y, again, b.invalidates-before, shape)
+					}
+				}
+			}
 		}
 	}
 }
