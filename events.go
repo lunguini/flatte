@@ -215,6 +215,22 @@ type MouseEvent struct {
 	// cells only; read the pointer with Point to cover both.
 	PreciseX, PreciseY float64
 	HasPrecise         bool
+	// HasValue reports that Value is the value, from 0 to 1, that a
+	// layout.Slider with an ID (Target) takes at the pointer: set by a
+	// window on a left press on the slider and on every drag and release
+	// after it. The value follows the pointer exactly along the knob's
+	// travel (not by cell), snapped to the slider's stops. The window
+	// keeps the drag on the slider, wherever the pointer goes, until the
+	// button is released (Target and TargetRect stay the slider's), so an
+	// app needs no drag state: set the value from Value whenever HasValue.
+	// Terminal hosts leave it unset; use layout.Slider.ValueAt there.
+	Value    float64
+	HasValue bool
+	// Cancel marks the end of a slider drag by Escape: Action is
+	// MouseRelease, and Value is the slider's value when the drag began, to
+	// put back. The window consumes the Escape and sends nothing more for
+	// that button press.
+	Cancel bool
 }
 
 // ScrollLines is how many lines a wheel event scrolls, toward the end

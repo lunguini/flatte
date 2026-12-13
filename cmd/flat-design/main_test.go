@@ -601,3 +601,31 @@ func TestIconNamesMatchLayout(t *testing.T) {
 		t.Fatal("icon names out of order")
 	}
 }
+
+// A window follows a drag on the volume slider by the value its events
+// carry (whatever the pointer crosses), and Escape's cancel brings back the
+// value the drag began at.
+func TestVolumeFollowsTheWindowsDrag(t *testing.T) {
+	s := NewState()
+	at := func(action flatte.MouseAction, v float64, cancel bool) {
+		Handle(s, flatte.MouseEvent{Button: flatte.MouseLeft, Action: action, Target: idVolume, Value: v, HasValue: true, Cancel: cancel}, flatte.Effects[State]{})
+	}
+	at(flatte.MousePress, 0.2, false)
+	if s.volume != 0.2 {
+		t.Fatalf("a press at 0.2 set the volume to %v", s.volume)
+	}
+	at(flatte.MouseMotion, 0.85, false)
+	if s.volume != 0.85 {
+		t.Fatalf("dragging to 0.85 set the volume to %v", s.volume)
+	}
+	at(flatte.MouseRelease, 0.9, false)
+	if s.volume != 0.9 {
+		t.Fatalf("releasing at 0.9 set the volume to %v", s.volume)
+	}
+	at(flatte.MousePress, 0.1, false)
+	at(flatte.MouseMotion, 0.4, false)
+	at(flatte.MouseRelease, 0.9, true) // Escape: the value before the press
+	if s.volume != 0.9 {
+		t.Fatalf("a cancelled drag left the volume at %v, want 0.9", s.volume)
+	}
+}

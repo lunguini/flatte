@@ -365,7 +365,10 @@ flatte package flatte
   field MouseEvent.PreciseX float64 [order=13]
   field MouseEvent.PreciseY float64 [order=14]
   field MouseEvent.HasPrecise bool [order=15]
-  struct MouseEvent fields=16 comparable=true
+  field MouseEvent.Value float64 [order=16]
+  field MouseEvent.HasValue bool [order=17]
+  field MouseEvent.Cancel bool [order=18]
+  struct MouseEvent fields=19 comparable=true
   type MouseMode int
   type NoopTracer struct
   struct NoopTracer fields=0 comparable=true
