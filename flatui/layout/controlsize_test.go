@@ -151,3 +151,40 @@ func TestPointSpacingRules(t *testing.T) {
 		}
 	}
 }
+
+// A box that bleeds keeps its node's ink on the node's edges: a quiet
+// button's label starts at its rect, its bezel and pointer area reach the
+// inset past it on either side; a plain box draws past its rect the same
+// way. A terminal ignores it.
+func TestBoxBleed(t *testing.T) {
+	m := testMetrics
+	m.DefaultPadding = true
+	m.ControlHeight = 34
+	m.Insets = Insets{Vertical: 4, Horizontal: 12, Panel: 12}
+	m.MeasureText = func(s string, _ TextStyle, _ float64) (float64, float64) { return float64(len(s)) * 7, 19 }
+	quiet := Button{NodeBase: NodeBase{ID: "q", Box: Box{Bleed: ControlInsetSize()}}, Label: "Later", Plain: true}
+	box := Row{NodeBase: NodeBase{ID: "a", W: Points(10), H: Points(16), NoPadding: true, Box: Box{Round: true, Interactive: true, Bleed: Points(3)}}}
+	s := LayoutScene(Row{NodeBase: NodeBase{PadLeft: 4}, Align: AlignStart, Children: []Node{quiet, box}}, 300, 100, m)
+	q, a := s.Rects["q"], s.Rects["a"]
+	if q.W != 35 {
+		t.Errorf("quiet button %v wide, want its label's 35 (no side inset)", q.W)
+	}
+	for _, op := range s.Ops {
+		switch o := op.(type) {
+		case ControlOp:
+			if o.ID == "q" && (o.Rect.X != q.X-12 || o.Rect.W != q.W+24 || o.Content.X != q.X) {
+				t.Errorf("quiet bezel %+v content %+v, want 12 past %+v with the label on its edge", o.Rect, o.Content, q)
+			}
+		case BoxOp:
+			if o.ID == "a" && (o.Rect.X != a.X-3 || o.Rect.W != a.W+6) {
+				t.Errorf("box drawn at %+v, want 3 past %+v", o.Rect, a)
+			}
+		}
+	}
+	if id, _ := s.HitTest(q.X-6, q.Y+q.H/2); id != "q" {
+		t.Errorf("the bleed takes the pointer for %q, want q", id)
+	}
+	if _, rects := SolveAndCompose(Row{Children: []Node{quiet}}, 20, 1); rects["q"].W != 7 {
+		t.Errorf("terminal quiet button %+v, want its spaced label", rects["q"])
+	}
+}

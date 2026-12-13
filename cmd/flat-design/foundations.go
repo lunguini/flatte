@@ -157,7 +157,8 @@ func shapePage(t *theme.Theme, pageW int, g bool) layout.Node {
 			bar("menu-row", sz.MenuRow, "popover and menu rows"), bar("menu-inset", sz.MenuInset, "a popover's list inset"),
 			bar("control-inset", sz.ControlInset, "a control's label from its sides"),
 			bar("check", sz.Check, "a checkbox's or a radio's square"), bar("switch-width", sz.SwitchWidth, "a switch's track"),
-			bar("switch-height", sz.SwitchHeight, "a switch's track height")),
+			bar("switch-height", sz.SwitchHeight, "a switch's track height"),
+			bar("card-inset", sz.CardInset, "a card's content from its edges")),
 		scale("Radius and strokes", "Corners by the shape dial, and the lines' weights.",
 			bar("radius-sm", r.Sm, "rows, tabs, badges"), bar("radius-md", r.Md, "controls"), bar("radius-lg", r.Lg, "popovers"),
 			bar("divider", st.Divider, "separators"), bar("focus", st.Focus, "the focus ring")),
@@ -182,11 +183,13 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 		return layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 			layout.Label{Text: caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorSecondary}}, n}}
 	}
-	card := kit.Section{Card: true, Children: []layout.Node{layout.Label{Text: "Padded alike"}, layout.Label{Text: "on every side"}}}.Layout()
+	card := kit.Section{Card: true, Children: []layout.Node{kit.Setting{Name: "A row"}.Layout(), kit.Setting{Name: "Another row"}.Layout()}}.Layout()
 	rows := kit.Section{Card: true, Flush: true, Children: []layout.Node{
-		kit.CardRow{Selected: true, Children: []layout.Node{layout.Label{Text: "Selected row"}}}.Layout(),
+		kit.CardRow{Selected: true, Children: []layout.Node{layout.Label{Text: "Picked row"}}}.Layout(),
 		kit.CardRow{Children: []layout.Node{layout.Label{Text: "Row"}}}.Layout(),
 	}}.Layout()
+	quiet := layout.Button{NodeBase: layout.NodeBase{Box: layout.Box{Bleed: layout.ControlInsetSize()}}, Label: "Later", Plain: true}
+	action := kit.Action{Icon: layout.IconSearch, Tooltip: "Search", Bleed: true}.Layout()
 	return section("sec:spacing-rules", "Spacing rules",
 		"Every component keeps to these, on the 4pt grid, at every density; the numbers are this density's.",
 		specimen("Boxed controls", fmt.Sprintf("A button's, a field's or a select's text stands control-inset (%s) in from its sides, centred in its height: %s above and below.",
@@ -203,12 +206,17 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 			state{caption: "Label a step after", w: 28, node: toggle(layout.ToggleRadio, "Radio")},
 			state{caption: "As tall as its line", w: 28, node: toggle(layout.ToggleSwitch, "Switch")},
 		),
-		specimen("Containers", fmt.Sprintf("A card pads its content alike on every side (a step, %s). A picked row's fill stands menu-inset (%s) inside the card, its text control-inset (%s) inside the fill.",
-			pt(step), pt(sz.MenuInset), pt(sz.ControlInset)), w,
-			state{caption: "Card: " + pt(step) + " all round", w: 24, fill: true, node: card},
-			state{caption: "Rows: " + pt(sz.MenuInset) + " then " + pt(sz.ControlInset), w: 24, fill: true, node: rows},
+		specimen("Bleeding controls", "A quiet button, an action or a toggle button has no box at rest, so its ink sits on the edge the text around it starts at; its hover, press and on fills reach out past it into the gutter (Box.Bleed). Between others in a bar or a track it keeps its inset.", w,
+			state{caption: "Quiet button", node: quiet},
+			state{caption: "Action", node: action},
+			state{caption: "Toggle button", node: kit.ToggleButton{Label: "Aa", Tooltip: "Match case", On: true, Bleed: true}.Layout()},
 		),
-		specimen("Rhythm", fmt.Sprintf("One step (%s) between a label and its control, and between a sample and its caption.", pt(step)), w,
+		specimen("Containers", fmt.Sprintf("A card's text lands the card inset (%s, two steps) from its sides: the card pads its rows a step and each row carries a step of its own. A picked row's fill stands menu-inset (%s) inside the card, its text the rest of the card inset inside the fill.",
+			pt(sz.CardInset), pt(sz.MenuInset)), w,
+			state{caption: "Rows: text at " + pt(sz.CardInset), w: 24, fill: true, node: card},
+			state{caption: "Picked: " + pt(sz.MenuInset) + ", text at " + pt(sz.CardInset), w: 24, fill: true, node: rows},
+		),
+		specimen("Rhythm", fmt.Sprintf("One step (%s) between a label and its control, and between a row of samples and their captions. Items side by side share a centre line; captions share one line.", pt(step)), w,
 			state{caption: "Label, a step, field", w: 28, node: labelled("Branch name", field)},
 			state{caption: "Label, a step, switch", w: 28, node: labelled("Autosave", toggle(layout.ToggleSwitch, "On"))},
 		),

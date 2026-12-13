@@ -26,14 +26,13 @@ type Section struct {
 	Flush bool
 }
 
-// CardRow is a row of a Flush card that can be picked: its children the
-// control inset (layout.ControlInsetSize) in from the fill's sides and a
-// step from its top and bottom, as a control's label sits in its bezel,
-// over a rounded fill that stands the menu inset (layout.MenuInsetSize)
-// inside the card's sides and the hairlines around it on all four sides,
-// as a popover's rows stand inside the popover. Both of the row's own
-// insets are more than that one at every density, so its text sits
-// further from the fill's edge than the fill from the card's. Selected
+// CardRow is a row of a Flush card that can be picked: a rounded fill that
+// stands the menu inset (layout.MenuInsetSize) inside the card's sides and
+// the hairlines around it on all four sides, as a popover's rows stand
+// inside the popover, and its children the rest of the card inset in from
+// the fill's sides (layout.CardRowInsetSize), so their text lands where a
+// plain card's rows' does (the card inset), and a step from its top and
+// bottom. Selected
 // rows take the selection, the strong one when Active (the list has
 // focus), else the quiet one. Its node ID, hover and clicks are the
 // fill's; the inset around it is the card's.
@@ -53,10 +52,10 @@ func (r CardRow) Layout() layout.Node {
 			box.Fill = layout.FillSelection
 		}
 	}
-	// The content sits in the fill as a control's label in its bezel: the
-	// control inset across (a column in a terminal), a step above and
-	// below, so it reads a little wider than tall around its text.
-	side := layout.Col{NodeBase: layout.NodeBase{W: layout.ControlInsetSize(), NoPadding: true}}
+	// The content sits in the fill the rest of the card inset across (a
+	// column in a terminal), so its text lands where a plain card's rows'
+	// does, and a step above and below.
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.CardRowInsetSize(), NoPadding: true}}
 	content := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: r.Children}
 	row := layout.Row{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), PadTop: 1, PadBottom: 1, Tooltip: r.Tooltip, Box: box,
 		Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}}, Children: []layout.Node{side, content, side}}
@@ -97,9 +96,11 @@ func (s Section) Layout() layout.Node {
 	space := func(cells int) layout.Node { // a step in a window, as the card's sides
 		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Steps(1).Cells(cells), NoPadding: true}}
 	}
-	// A row's text sits a step in from the card's sides (the card's step
-	// and the row's own), as a step sits above and below it: never closer
-	// to the edge than to the row above.
+	// A card's rows carry a step of their own (a Setting's, a ListRow's)
+	// and the card pads them a step, so their text lands the card inset
+	// (layout.CardInsetSize, two steps) from its sides, as a picked row's
+	// does in a Flush card; a step sits above and below each row: never
+	// closer to the edge than to the row above.
 	// With a Gutter the rows bring the card's right step themselves, the
 	// reset's column before it (inside the surface); a hairline stops a
 	// step short of the edge, as it starts a step in.

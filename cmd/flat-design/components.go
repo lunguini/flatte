@@ -29,7 +29,11 @@ func componentsPage(s *State, w int) layout.Node {
 func actionsSection(s *State, w int) layout.Node {
 	f := func(id string) bool { return s.focus == id }
 	button := func(id, label string, primary, quiet bool) layout.Button {
-		return layout.Button{NodeBase: layout.NodeBase{ID: id}, Label: label, Default: primary, Plain: quiet, Focused: f(id)}
+		b := layout.Button{NodeBase: layout.NodeBase{ID: id}, Label: label, Default: primary, Plain: quiet, Focused: f(id)}
+		if quiet { // no bezel at rest: its label on the caption's edge
+			b.Box.Bleed = layout.ControlInsetSize()
+		}
+		return b
 	}
 	disabled := func(b layout.Button) layout.Node { b.ID, b.Disabled, b.Focused = "", true, false; return b }
 	focused := func(b layout.Button) layout.Node { b.ID, b.Focused = "", true; return b }
@@ -37,7 +41,7 @@ func actionsSection(s *State, w int) layout.Node {
 	danger.Style = layout.TextStyle{Color: layout.ColorDanger}
 	icon := layout.Button{NodeBase: layout.NodeBase{ID: "icon", Tooltip: "Search"}, Icon: layout.IconSearch, Label: "search", Focused: f("icon")}
 	toggle := func(id, label, tip string, on, focus bool) layout.Node {
-		return kit.ToggleButton{ID: id, Label: label, Tooltip: tip, On: on, Focused: focus}.Layout()
+		return kit.ToggleButton{ID: id, Label: label, Tooltip: tip, On: on, Focused: focus, Bleed: true}.Layout()
 	}
 	return section("sec:actions", "Actions", "Controls that start something, from a window's main action to an icon in a row.",
 		specimen("Button", "Starts an action: one primary per view, secondary for the rest, quiet in bars, danger to destroy.", w,
@@ -59,10 +63,10 @@ func actionsSection(s *State, w int) layout.Node {
 			state{caption: "Focused", node: toggle("", ".*", "Regular expression", false, true)},
 		),
 		specimen("Action", "An icon alone, in a row or a header: its name is the tooltip.", w,
-			state{caption: "Secondary", node: kit.Action{ID: "act:reveal", Icon: layout.IconSearch, Tooltip: "Reveal"}.Layout()},
-			state{caption: "Close", node: kit.Action{ID: "act:close", Icon: layout.IconClose, Tooltip: "Close"}.Layout()},
-			state{caption: "Accent", node: kit.Action{ID: "act:pin", Icon: layout.IconHeart, Tooltip: "Keep", Color: layout.ColorAccent}.Layout()},
-			state{caption: "Danger", node: kit.Action{ID: "act:delete", Icon: layout.IconError, Tooltip: "Delete", Color: layout.ColorDanger}.Layout()},
+			state{caption: "Secondary", node: kit.Action{ID: "act:reveal", Icon: layout.IconSearch, Tooltip: "Reveal", Bleed: true}.Layout()},
+			state{caption: "Close", node: kit.Action{ID: "act:close", Icon: layout.IconClose, Tooltip: "Close", Bleed: true}.Layout()},
+			state{caption: "Accent", node: kit.Action{ID: "act:pin", Icon: layout.IconHeart, Tooltip: "Keep", Color: layout.ColorAccent, Bleed: true}.Layout()},
+			state{caption: "Danger", node: kit.Action{ID: "act:delete", Icon: layout.IconError, Tooltip: "Delete", Color: layout.ColorDanger, Bleed: true}.Layout()},
 		),
 		specimen("Chip", "A small token to click: a suggestion, a filter, a quick action.", w,
 			state{caption: "Neutral, icon", node: kit.Chip{ID: "chip:open", Text: "Open", Icon: layout.IconFile}.Layout()},
@@ -363,7 +367,7 @@ func feedbackSection(s *State, w int) layout.Node {
 		),
 		specimen("Popover and tooltip", "Floats over the page: a menu of rows; a control's name under the pointer.", w,
 			state{caption: "Live: click to open", node: layout.Button{NodeBase: layout.NodeBase{ID: idOpen}, Label: "Open popover"}},
-			state{caption: "Hover for a tooltip", node: layout.Button{NodeBase: layout.NodeBase{ID: "tip", Tooltip: "A tooltip names what a control does."}, Label: "Point at me", Plain: true}},
+			state{caption: "Hover for a tooltip", node: layout.Button{NodeBase: layout.NodeBase{ID: "tip", Tooltip: "A tooltip names what a control does.", Box: layout.Box{Bleed: layout.ControlInsetSize()}}, Label: "Point at me", Plain: true}},
 		),
 	)
 }

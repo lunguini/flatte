@@ -16,6 +16,11 @@ type Action struct {
 	Glyph   string // the terminal spelling ("": the icon's glyph); IconNone also draws it as window text
 	Tooltip string
 	Color   layout.TextColor // of the icon (the default: secondary)
+	// Bleed puts the icon's box on the node's edges, so its ink lines up
+	// with the text above and below it, and its hover wash reaches out
+	// past them (layout.Box.Bleed): for an action at the start or end of a
+	// content column rather than between others in a bar.
+	Bleed bool
 }
 
 func (a Action) Layout() layout.Node {
@@ -28,10 +33,16 @@ func (a Action) Layout() layout.Node {
 		g = glyph(a.Icon)
 	}
 	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Interactive: a.ID != ""}}
+	inset := layout.Points(actionTextInsetPoints).Cells(0)
+	if a.Bleed {
+		nb.W, nb.Box.Bleed = layout.Points(actionIconPoints).Cells(2), layout.Points((actionPoints-actionIconPoints)/2).Cells(0)
+	}
 	var children []layout.Node
 	if a.Icon == layout.IconNone {
 		nb.W = (layout.Size{Kind: layout.SizeAuto}).Cells(max(2, ansi.StringWidth(g)))
-		inset := layout.Points(actionTextInsetPoints).Cells(0)
+		if a.Bleed {
+			nb.Box.Bleed, inset = inset, layout.Points(0).Cells(0)
+		}
 		children = []layout.Node{
 			&layout.Spacer{NodeBase: layout.NodeBase{W: inset}},
 			layout.Label{Text: g, Style: layout.TextStyle{Color: c}},
@@ -68,6 +79,11 @@ type ToggleButton struct {
 	Tooltip string
 	On      bool
 	Focused bool
+	// Bleed puts the label's ink on the node's edges, the button's pressed
+	// fill and hover wash reaching the control inset past them
+	// (layout.Box.Bleed), instead of a control-sized square: for a toggle
+	// button at the start or end of a content column.
+	Bleed bool
 }
 
 func (t ToggleButton) Layout() layout.Node {
@@ -80,8 +96,12 @@ func (t ToggleButton) Layout() layout.Node {
 		style = layout.TextStyle{Role: layout.TextStrong}
 		box.Fill = layout.FillInset
 	}
+	nb := layout.NodeBase{ID: t.ID, W: layout.ControlSize(), H: layout.ControlSize(), Tooltip: t.Tooltip, Box: box}
+	if t.Bleed {
+		nb.W, nb.Box.Bleed = layout.Size{}, layout.ControlInsetSize()
+	}
 	return layout.Button{
-		NodeBase: layout.NodeBase{ID: t.ID, W: layout.ControlSize(), H: layout.ControlSize(), Tooltip: t.Tooltip, Box: box},
+		NodeBase: nb,
 		Label:    t.Label, Icon: t.Icon, Style: style, Plain: true, Focused: t.Focused,
 	}
 }

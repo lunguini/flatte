@@ -1087,7 +1087,8 @@ flatui/kit package kit
   field Action.Glyph string [order=2]
   field Action.Tooltip string [order=3]
   field Action.Color layout.TextColor [order=4]
-  struct Action fields=5 comparable=true
+  field Action.Bleed bool [order=5]
+  struct Action fields=6 comparable=true
   type Badge struct
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
@@ -1246,7 +1247,8 @@ flatui/kit package kit
   field ToggleButton.Tooltip string [order=3]
   field ToggleButton.On bool [order=4]
   field ToggleButton.Focused bool [order=5]
-  struct ToggleButton fields=6 comparable=true
+  field ToggleButton.Bleed bool [order=6]
+  struct ToggleButton fields=7 comparable=true
   type Tone int
 flatui/layout package layout
   const AccessAuto AccessRole = 0
@@ -1431,6 +1433,8 @@ flatui/layout package layout
   const ToggleRadio ToggleKind = 2
   const ToggleSwitch ToggleKind = 1
   const TokenBar Token = 3
+  const TokenCardInset Token = 12
+  const TokenCardRowInset Token = 13
   const TokenCheck Token = 9
   const TokenControl Token = 2
   const TokenControlInset Token = 8
@@ -1443,6 +1447,8 @@ flatui/layout package layout
   const TokenSwitchWidth Token = 10
   func Auto() Size
   func BarSize() Size
+  func CardInsetSize() Size
+  func CardRowInsetSize() Size
   func ClampScroll(offset int, viewport int, content int) int
   func Compose(root Node, width int, height int) Composition
   func ComposeWithColorProfile(root Node, width int, height int, profile colorprofile.Profile) Composition
@@ -1671,7 +1677,8 @@ flatui/layout package layout
   field Box.InsetRight float64 [order=20]
   field Box.InsetX float64 [order=21]
   field Box.Focused bool [order=22]
-  struct Box fields=23 comparable=true
+  field Box.Bleed Size [order=23]
+  struct Box fields=24 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
@@ -2213,7 +2220,8 @@ theme package theme
   field Sizes.Check float64 [order=8]
   field Sizes.SwitchWidth float64 [order=9]
   field Sizes.SwitchHeight float64 [order=10]
-  struct Sizes fields=11 comparable=true
+  field Sizes.CardInset float64 [order=11]
+  struct Sizes fields=12 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -33,9 +35,9 @@ func space(h layout.Size) layout.Node {
 	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: h, NoPadding: true}}
 }
 
-// cardSpace is the room inside a specimen card on each side and between
-// its states, across and down alike in a window (cardPad steps); a
-// terminal, whose line is about two columns tall, takes one line down.
+// cardSpace is the room between a specimen card's states, across and down
+// alike in a window (cardPad steps, the card inset); a terminal, whose line
+// is about two columns tall, takes one line down.
 func cardSpace() layout.Size { return layout.Steps(cardPad).Cells(1) }
 
 // section is a titled group of specimens on a page, its ID the sidebar's
@@ -46,6 +48,22 @@ func section(id, title, about string, specimens ...layout.Node) layout.Node {
 		layout.Label{Text: about, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true},
 	}}
 	return layout.Col{NodeBase: layout.NodeBase{ID: id, W: layout.Grow(1), Gap: 2}, Children: append([]layout.Node{head}, specimens...)}
+}
+
+// Gallery node IDs the layout test reads: a specimen's card, and each grid
+// row's samples and captions by specimen, row and column.
+// A sample that spans its cell (a row, a strip) is a span: it stands in
+// for a pane's width, so its box's edge, not its text, meets the caption's.
+func cardID(spec string) string { return "gallery-card:" + spec }
+func sampleID(spec string, r, c int, span bool) string {
+	kind := "gallery-sample"
+	if span {
+		kind = "gallery-span"
+	}
+	return fmt.Sprintf("%s:%s:%d:%d", kind, spec, r, c)
+}
+func captionID(spec string, r, c int) string {
+	return fmt.Sprintf("gallery-caption:%s:%d:%d", spec, r, c)
 }
 
 // state is one sample of a component and its caption. w is its cell's
@@ -64,31 +82,42 @@ const (
 )
 
 // specimen is a component's card: its name and purpose over its states,
-// laid out in a grid as wide as w (the page's width).
+// laid out in a grid as wide as w (the page's width). The card pads its
+// grid the card inset on every side.
 func specimen(name, about string, w int, states ...state) layout.Node {
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.CardInsetSize(), NoPadding: true}}
+	edge := space(layout.CardInsetSize().Cells(1))
 	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 1}, Children: []layout.Node{
 		layout.Col{Children: []layout.Node{
 			layout.Label{Text: name, Style: layout.TextStyle{Role: layout.TextStrong}},
 			layout.Label{Text: about, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true},
 		}},
-		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: cardPad, PadRight: cardPad, Box: layout.Box{Fill: layout.FillTint, Round: true}},
-			Children: []layout.Node{space(cardSpace()), grid(w-2*cardPad, states), space(cardSpace())}},
+		layout.Row{NodeBase: layout.NodeBase{ID: cardID(name), W: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: []layout.Node{
+			side,
+			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{edge, grid(name, w-2*cardPad, states), edge}},
+			side,
+		}},
 	}}
 }
 
-// grid flows states into rows no wider than w, each a sample over its
-// caption; the captions of a row line up under its tallest sample.
-func grid(w int, states []state) layout.Node {
-	var rows, row []layout.Node
-	used := 0
+// grid flows states into rows no wider than w. In each row the samples
+// share a centre line (a short chip beside a field, a switch beside a text
+// area), or their top when one is a block that spans its cell (a section, a
+// tab strip), and their captions sit a step under the tallest, on one line.
+func grid(spec string, w int, states []state) layout.Node {
+	var rows, samples, captions []layout.Node
+	used, align := 0, layout.AlignCenter
 	flush := func() {
-		if len(row) > 0 {
+		if len(samples) > 0 {
 			if len(rows) > 0 {
 				rows = append(rows, space(cardSpace()))
 			}
-			rows = append(rows, layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Children: row})
+			rows = append(rows,
+				layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Align: align, Children: samples},
+				space(layout.Steps(1).Cells(0)), // a step, as between a label and its field
+				layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Children: captions})
 		}
-		row, used = nil, 0
+		samples, captions, used, align = nil, nil, 0, layout.AlignCenter
 	}
 	for _, st := range states {
 		cw := st.w
@@ -96,33 +125,33 @@ func grid(w int, states []state) layout.Node {
 			cw = defaultCellW
 		}
 		cw = min(cw, max(w, 1))
-		if len(row) > 0 && used+cardPad+cw > w {
+		if len(samples) > 0 && used+cardPad+cw > w {
 			flush()
 		}
-		if len(row) > 0 {
+		if len(samples) > 0 {
 			used += cardPad
 		}
 		used += cw
-		row = append(row, cell(st, cw))
+		if st.fill { // a block (a section, a strip) reads from its top
+			align = layout.AlignStart
+		}
+		r, c := (len(rows)+1)/4, len(samples) // rows: samples, a step, captions, then a spacer before each next
+		sample, caption := cell(st, cw)
+		sample.ID, caption.ID = sampleID(spec, r, c, st.fill), captionID(spec, r, c)
+		samples, captions = append(samples, sample), append(captions, caption)
 	}
 	flush()
 	return layout.Col{Children: rows}
 }
 
-// cell is a state's sample, then its caption at the foot of the row.
-func cell(st state, w int) layout.Node {
+// cell is a state's sample, in its column, and its caption.
+func cell(st state, w int) (sample layout.Col, caption layout.Label) {
 	align := layout.AlignStart
 	if st.fill {
 		align = layout.AlignStretch
 	}
-	// A step between the sample and its caption in a window, as between a
-	// label and its field (a terminal's caption sits on the next line).
-	return layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(w)}, Align: align, Children: []layout.Node{
-		st.node,
-		space(layout.Steps(1).Cells(0)),
-		layout.NewSpacer(),
-		layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: st.caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorMuted}, Truncate: true},
-	}}
+	return layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(w), NoPadding: true}, Align: align, Children: []layout.Node{st.node}},
+		layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(w)}, Text: st.caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorMuted}, Truncate: true}
 }
 
 // table is a token table: a header row of column names over rows of

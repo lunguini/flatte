@@ -747,15 +747,26 @@ func containerCases() []containerCase {
 	}
 	return []containerCase{
 		{"section card", "kit.Section", func(r *rig) []string {
-			sec := kit.Section{Card: true, Children: []layout.Node{label("a", probe), label("b", probe)}}.Layout()
+			// A card's rows carry a step across (a Setting's, a ListRow's)
+			// and stand a control high: the card pads them a step all round,
+			// so their text lands the card inset in.
+			row := func(id string) layout.Node {
+				return layout.Row{NodeBase: layout.NodeBase{ID: id, W: layout.Grow(1), H: layout.ControlSize(), PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter,
+					Children: []layout.Node{label("t"+id, probe)}}
+			}
+			sec := kit.Section{Card: true, Children: []layout.Node{row("a"), row("b")}}.Layout()
 			s := r.render(in(layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(30), NoPadding: true}, Children: []layout.Node{sec}})).scene
 			card, ok := fillOf(s, layout.FillTint)
 			if !ok {
 				return []string{"no card fill"}
 			}
 			a, b := s.Rects["a"], s.Rects["b"]
-			first := layout.PointRect{X: a.X, Y: a.Y, W: a.W, H: b.Y + b.H - a.Y}
-			return equalRoom("card", card, first, r.step())
+			rows := layout.PointRect{X: a.X, Y: a.Y, W: a.W, H: b.Y + b.H - a.Y}
+			bad := equalRoom("card", card, rows, r.step())
+			if in := s.Rects["ta"].X - card.X; math.Abs(in-r.tokens().CardInset) > spacingTol {
+				bad = append(bad, fmt.Sprintf("a row's text %.2f in from the card, want the card inset %.2f", in, r.tokens().CardInset))
+			}
+			return bad
 		}},
 		{"card row", "kit.CardRow", func(r *rig) []string {
 			row := func(text string) layout.Node {
@@ -768,7 +779,8 @@ func containerCases() []containerCase {
 			s := r.render(row(probe)).scene
 			card, _ := fillOf(s, layout.FillTint)
 			bad := equalRoom("row fill in its card", card, s.Rects["c"], r.tokens().MenuInset)
-			return append(bad, r.rowText(row(probe), row(""), r.tokens().ControlInset, layout.TextStyle{})...)
+			// Its text lands on a plain card's: the card inset from the card.
+			return append(bad, r.rowText(row(probe), row(""), r.tokens().CardInset-r.tokens().MenuInset, layout.TextStyle{})...)
 		}},
 		{"list row", "kit.ListRow", func(r *rig) []string {
 			row := func(text string) layout.Node {

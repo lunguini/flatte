@@ -668,6 +668,9 @@ func (p pointMetric) padding(n Node) sidesOf[float64] {
 	item := sidesOf[float64]{in.Vertical, in.Horizontal, in.Vertical, in.Horizontal}
 	switch l := n.(type) {
 	case Button:
+		if bl := bleedOf[float64](p, l.Box); bl > 0 { // the bezel bleeds out: its inset gives way
+			item.left, item.right = max(item.left-bl, 0), max(item.right-bl, 0)
+		}
 		return item
 	case Toggle:
 		// Boxless: no bezel to stand in from, so its glyph starts at the
@@ -922,6 +925,9 @@ func (p *scenePainter) content(n Node, r rect[float64]) PointRect {
 }
 
 func (p *scenePainter) box(r, clip rect[float64], b Box) {
+	if bl := bleedOf[float64](p.m, b); bl > 0 {
+		r.X, r.W = r.X-bl, r.W+2*bl
+	}
 	if in := b.InsetY; in > 0 && !math.IsInf(in, 1) {
 		in = min(in, r.H/2)
 		r.Y, r.H = r.Y+in, r.H-2*in
@@ -1004,6 +1010,9 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 		op.Focused = op.Focused && !p.inFocus() // the box around it is ringed
 		if p.m.DefaultPadding && op.Kind != ControlSlider {
 			op.Content, op.Rect = op.Rect, PointRect(r)
+		}
+		if bl := bleedOf[float64](p.m, b); bl > 0 { // the bezel reaches into the gutter
+			op.Rect.X, op.Rect.W = op.Rect.X-bl, op.Rect.W+2*bl
 		}
 		p.ops = append(p.ops, op)
 	}

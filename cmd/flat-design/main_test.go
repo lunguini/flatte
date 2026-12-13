@@ -640,15 +640,11 @@ func TestSpecimenCaptionRhythm(t *testing.T) {
 		layout.Toggle{NodeBase: layout.NodeBase{ID: "s"}, Label: "Option"},
 		layout.Input{NodeBase: layout.NodeBase{ID: "s", W: layout.Fixed(10)}, Value: "x"},
 	} {
-		root := layout.Col{Children: []layout.Node{cell(state{caption: "Caption", node: node}, 18), layout.NewSpacer()}}
+		root := layout.Col{Children: []layout.Node{grid("t", 40, []state{{caption: "Caption", node: node}}), layout.NewSpacer()}}
 		s := layout.LayoutScene(root, 400, 200, m)
-		sample := s.Rects["s"]
-		for _, op := range s.Ops {
-			if text, ok := op.(layout.TextOp); ok && text.Text == "Caption" {
-				if gap := text.Rect.Y - (sample.Y + sample.H); gap != m.Step {
-					t.Errorf("%T: caption %v under its sample, want a step", node, gap)
-				}
-			}
+		sample, caption := s.Rects["s"], s.Rects[captionID("t", 0, 0)]
+		if gap := caption.Y - (sample.Y + sample.H); gap != m.Step {
+			t.Errorf("%T: caption %v under its sample, want a step", node, gap)
 		}
 	}
 }

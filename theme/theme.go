@@ -224,6 +224,11 @@ type Sizes struct {
 	// SwitchHeight a switch's track (layout.ToggleIndicator). A toggle has no side inset: its glyph lines up
 	// with the text above and below it, its label a step after it.
 	Check, SwitchWidth, SwitchHeight float64
+	// CardInset is how far a card's content stands in from its edges, on
+	// all four sides (two steps): a plain card's text, a specimen's, and a
+	// picked row's text, whose fill stands MenuInset inside the card, all
+	// land on it (layout.CardInsetSize).
+	CardInset float64
 }
 
 // Radii are corner radii in points.

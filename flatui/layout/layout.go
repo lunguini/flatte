@@ -142,6 +142,8 @@ const (
 	TokenCheck                         // a checkbox's or a radio's square (14)
 	TokenSwitchWidth                   // a switch's track width (28)
 	TokenSwitchHeight                  // a switch's track height (16)
+	TokenCardInset                     // a card's content inset from its edges (16)
+	TokenCardRowInset                  // a picked card row's content inset in its fill: CardInset − MenuInset (10)
 	tokenEnd
 )
 
@@ -170,6 +172,16 @@ func ControlInsetSize() Size {
 	return Size{Kind: SizeToken, Value: int(TokenControlInset)}.Cells(1)
 }
 
+// CardInsetSize is how far a card's content stands in from its edges
+// (theme.Sizes.CardInset) on every side, two columns in a terminal (take
+// .Cells(1) for a line down).
+func CardInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenCardInset)}.Cells(2) }
+
+// CardRowInsetSize is a picked card row's content inset inside its fill:
+// the card inset less the menu inset the fill stands in, so the row's text
+// lands where a plain card's does. A column in a terminal.
+func CardRowInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenCardRowInset)}.Cells(1) }
+
 // of is t's length in s (0: none).
 func (t Token) of(s theme.Sizes) float64 {
 	switch t {
@@ -195,6 +207,10 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.SwitchWidth
 	case TokenSwitchHeight:
 		return s.SwitchHeight
+	case TokenCardInset:
+		return s.CardInset
+	case TokenCardRowInset:
+		return max(s.CardInset-s.MenuInset, 0)
 	}
 	return 0
 }
@@ -535,6 +551,15 @@ type Box struct {
 	// their own in a GUI; in a terminal, which draws nothing for it, they
 	// keep their focus look.
 	Focused bool
+	// Bleed draws the box, and takes the pointer, that far past the
+	// node's rect on its left and right (a Points or a token Size, such as
+	// ControlInsetSize; nothing in a terminal), so a box that is invisible at
+	// rest (a quiet button's, an action's) keeps its ink on the node's own
+	// edges, lined up with the text above and below it, while its hover,
+	// press and on fills reach out into the gutter around it. A Button
+	// gives up as much of its side inset, so its bezel keeps its size.
+	// Leave room for it beside the node. Terminals ignore it.
+	Bleed Size
 }
 
 // Side is one side of a box (Box.Edge).

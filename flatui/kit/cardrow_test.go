@@ -82,8 +82,9 @@ func TestCardRowInsetsAreEven(t *testing.T) {
 		content := s.Rects["a:content"]
 		left, right := content.X-first.X, first.X+first.W-(content.X+content.W)
 		top, bottom := content.Y-first.Y, first.Y+first.H-(content.Y+content.H)
-		if left != th.Size.ControlInset || right != left {
-			t.Errorf("density %v: content inset left %v right %v, want %v", d, left, right, th.Size.ControlInset)
+		// The text lands on a plain card's: the card inset from the card.
+		if want := th.Size.CardInset - th.Size.MenuInset; left != want || right != left {
+			t.Errorf("density %v: content inset left %v right %v, want %v", d, left, right, want)
 		}
 		if top != m.Step || bottom != top {
 			t.Errorf("density %v: content inset top %v bottom %v, want %v", d, top, bottom, m.Step)

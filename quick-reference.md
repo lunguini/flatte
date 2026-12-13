@@ -889,7 +889,7 @@ points in a window (`layout.Metrics.Sizes`, a `theme.Sizes`) and one line
 in a terminal; `IconSize()` is an icon's width (16pt regular, 14 compact;
 two columns in a terminal), which `kit.Icon` and a `ListRow`'s glyph take.
 Per density (Compact / Regular / Comfortable) the sizes are: row 22/26/30,
-control 28/34/36, bar 36/42/44, header 42/48/50, menu row 26/30/34, and
+control 28/34/36, bar 36/42/44, header 42/48/50, menu row 26/30/34, card inset 12/16/20, menu inset 4/6/8, and
 `Sizes.ControlInset`, a control's label inset left and right (a button's,
 a field's text, an item row's), 8/12/14: about 1.3 times the room
 above and below the label (6.2/9.2/10.2pt around a 13pt line), never
@@ -904,7 +904,8 @@ The same tokens set every component's spacing, by these rules, in points
 each with live samples, and the window module's
 `TestSpacingRules` and `TestSpacingContainers` measure them from rendered
 pixels in each density and look, and `TestSpacingCoverage` fails for a kit
-component without a row.
+component without a row; flat-design's `TestGalleryLayout` checks how they
+line up with each other on every gallery page.
 
 | Rule | Token | C / R / Cf |
 |---|---|---|
@@ -916,15 +917,26 @@ component without a row.
 | Boxless control: glyph → label | step | 6 / 8 / 10 |
 | Boxless control: height | its glyph or line, no control room | 19 at 13pt |
 | Short box (chip, badge, segment in its track): text from its sides, line centered | step | 6 / 8 / 10 |
-| Popover, Flush card: rows' fill from the panel's edges, all four sides | `Sizes.MenuInset` | 5 / 6 / 8 |
-| Card row, menu row: content in its fill | `ControlInset` across, centered down | |
-| Section card: padding, all four sides | step | 6 / 8 / 10 |
+| Card: its rows' text from its sides (the card pads a step, a row carries a step; a specimen card pads its grid the same) | `Sizes.CardInset` (two steps) | 12 / 16 / 20 |
+| Section card: rows from its edges, all four sides | step | 6 / 8 / 10 |
+| Popover, Flush card: rows' fill from the panel's edges, all four sides | `Sizes.MenuInset` | 4 / 6 / 8 |
+| Card row (picked): text in its fill, so it lands on the card inset | `CardInset` − `MenuInset` across, a step down | 8 / 10 / 12 |
+| Menu row: content in its fill | `ControlInset` across, centered down | |
 | Icon in a square (action, toggle button) | centered both ways | |
+| Boxless at rest (quiet button, action, toggle button) on a content edge: ink on the edge, fills into the gutter | `Box.Bleed` (`ControlInsetSize()` for a button) | |
+| Items side by side | one centre line (a block: one top); their captions on one line, a step under the tallest | |
 
 A boxed control's side is about 1.3 times its vertical room (a 13pt
 line's ascent and descent are about 15.6pt). A checkbox, radio or switch has
 no bezel to stand in from: its glyph starts at the content edge the text
-above and below it starts at. Its glyph is a token too: `Sizes.Check` (a
+above and below it starts at. A quiet button, an action or a toggle button
+has a box that only shows on hover, press or on: where it starts or ends a
+column of content, set `Box.Bleed` (`kit.Action.Bleed`,
+`kit.ToggleButton.Bleed`) so its ink lines up with the text around it while
+its fills reach out past it, as Linear's and GitHub's do; between others in
+a bar or a track (a segmented control) it keeps its inset. Leave the bleed's
+room beside it. `layout.CardInsetSize()` and `CardRowInsetSize()` are the
+card insets as widths. Its glyph is a token too: `Sizes.Check` (a
 checkbox's or a radio's square, 14) and `Sizes.SwitchWidth` and
 `SwitchHeight` (a switch's track, 28 × 16) at every density;
 `layout.ToggleIndicator(sizes, kind)` reads them for a custom painter.

@@ -117,6 +117,19 @@ func toSizedUncapped[T unit](m metric[T], s Size, horizontal bool) sized[T] {
 	return sized[T]{Kind: s.Kind, Value: v, Weight: s.Weight}
 }
 
+// bleedOf is how far b reaches past its node's rect left and right
+// (Box.Bleed): none in a terminal.
+func bleedOf[T unit](m metric[T], b Box) T {
+	var zero T
+	if b.Bleed == (Size{}) {
+		return zero
+	}
+	if z := toSizedUncapped(m, b.Bleed.Cells(0), true); z.Kind == SizeFixed && z.Value > zero {
+		return z.Value
+	}
+	return zero
+}
+
 func fromSized(s sized[int]) Size { return Size{Kind: s.Kind, Value: s.Value, Weight: s.Weight} }
 
 // normalized gives malformed sizes the same deterministic fallbacks as
@@ -972,7 +985,11 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 			s.first[id] = r
 		}
 		s.rects[id] = r
-		s.hits = append(s.hits, hitOf[T]{id: id, rect: r, area: intersectOf(m, r, s.clip)})
+		hit := r
+		if b := bleedOf(m, getBox(n)); b > 0 { // the box reaches past the rect: so does the pointer
+			hit.X, hit.W = m.sub(r.X, b), m.add(r.W, m.add(b, b))
+		}
+		s.hits = append(s.hits, hitOf[T]{id: id, rect: r, area: intersectOf(m, hit, s.clip)})
 		if g := m.grip(); g > 0 {
 			// Only the strips past the box's edges: inside it, the box's own
 			// hit (under its children) keeps a draggable bar's controls
