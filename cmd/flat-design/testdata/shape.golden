@@ -30,11 +30,11 @@
                             TOKEN          VALUE    SCALE           USE                                                ░
                             ────────────────────────────────────────────────────────────────────────────────────────   ░
                             row            26pt                     list, tree and tab rows                            ░
-                            control        30pt                     buttons, fields                                    ░
-                            bar            38pt                     pane headers, tab strips                           ░
-                            header         44pt                     the window header                                  ░
+                            control        34pt                     buttons, fields                                    ░
+                            bar            42pt                     pane headers, tab strips                           ░
+                            header         48pt                     the window header                                  ░
                             icon           16pt                     icons in rows                                      ░
                             menu-row       30pt                     popover and menu rows                              ░
                             menu-inset     6pt                      a popover's list inset                             ░
-                            control-inset  10pt                     a control's label from its sides                   ░
+                            control-inset  12pt                     a control's label from its sides                   ░
                                                                                                                        ░

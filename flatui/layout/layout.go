@@ -119,16 +119,22 @@ const (
 	// terminal reads a height as one line and a width as the token's
 	// regular points in columns. Otherwise it behaves like SizeFixed.
 	SizeToken
+
+	// SizeSteps is a length in layout steps (Value steps), as Pad and Gap
+	// are: a GUI reads it at its Metrics.Step on either axis, so density
+	// restyles it; a terminal reads a step as a cell. Otherwise it behaves
+	// like SizeFixed.
+	SizeSteps
 )
 
 // Token names a design-system length (theme.Sizes) for SizeToken.
 type Token int
 
 const (
-	TokenRow       Token = iota + 1 // list, tree and tab rows (24pt regular)
-	TokenControl                    // buttons, fields, segmented controls (28)
-	TokenBar                        // pane headers, tab strips, toolbars (36)
-	TokenHeader                     // the window header strip (44)
+	TokenRow       Token = iota + 1 // list, tree and tab rows (26pt regular)
+	TokenControl                    // buttons, fields, segmented controls (34)
+	TokenBar                        // pane headers, tab strips, toolbars (42)
+	TokenHeader                     // the window header strip (48)
 	TokenIcon                       // an icon's width in rows, tabs and buttons (16)
 	TokenMenuRow                    // popover and menu rows (30)
 	TokenMenuInset                  // a popover list's inset from its edges (6)
@@ -228,8 +234,15 @@ func (s Size) AtMost(points int) Size {
 	return s
 }
 
-func Fixed(n int) Size    { return Size{Kind: SizeFixed, Value: max(n, 0)} }
-func Points(n int) Size   { return Size{Kind: SizePoints, Value: max(n, 0)} }
+func Fixed(n int) Size  { return Size{Kind: SizeFixed, Value: max(n, 0)} }
+func Points(n int) Size { return Size{Kind: SizePoints, Value: max(n, 0)} }
+
+// Steps is n layout steps, the unit of Pad and Gap, on either axis: equal
+// room across and down in a window, where a column and a line are not
+// the same size (a card's inset: Steps(2) beside its content,
+// Steps(2).Cells(1) above and below it, so a terminal's taller line is
+// not doubled).
+func Steps(n int) Size    { return Size{Kind: SizeSteps, Value: max(n, 0)} }
 func Grow(w float64) Size { return normalizeSize(Size{Kind: SizeGrow, Weight: w}) }
 func Auto() Size          { return Size{Kind: SizeAuto} }
 
@@ -244,7 +257,7 @@ func normalizeSize(s Size) Size {
 	switch s.Kind {
 	case SizeAuto:
 		return s
-	case SizeFixed, SizeContent, SizePoints:
+	case SizeFixed, SizeContent, SizePoints, SizeSteps:
 		s.Value = max(s.Value, 0)
 		return s
 	case SizeToken:

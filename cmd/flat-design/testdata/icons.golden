@@ -13,28 +13,28 @@
   ✓  Inputs                 layout.Icon names; kit.Icon sets one at a row's size and color.                            █
   ⊢  Collections                                                                                                       █
   ❐  Structure                                                                                                         █
-  i  Feedback                 ›                  ›                  ⌄                  ●                               █
-                              ChevronRight       DisclosureClosed   DisclosureOpen     Dot                             █
+  i  Feedback                 ›                 ›                 ⌄                 ●                                  █
+                              ChevronRight      DisclosureClosed  DisclosureOpen    Dot                                █
   PATTERNS                                                                                                             █
-                              ○                  •                  ✓                  ×                               █
-  •  App shell                Circle             Blank              Check              Close                           █
+                              ○                 •                 ✓                 ×                                  █
+  •  App shell                Circle            Blank             Check             Close                              █
                                                                                                                        █
-                              +                  −                  ⌕                  ⚙                               █
-                              Plus               Minus              Search             Gear                            █
+                              +                 −                 ⌕                 ⚙                                  █
+                              Plus              Minus             Search            Gear                               █
                                                                                                                        ░
-                              i                  !                  ✕                  •                               ░
-                              Info               Warning            Error              ArrowUp                         ░
+                              i                 !                 ✕                 •                                  ░
+                              Info              Warning           Error             ArrowUp                            ░
                                                                                                                        ░
-                              •                  •                  •                  •                               ░
-                              ArrowDown          ArrowLeft          ArrowRight         ChevronLeft                     ░
+                              •                 •                 •                 •                                  ░
+                              ArrowDown         ArrowLeft         ArrowRight        ChevronLeft                        ░
                                                                                                                        ░
-                              •                  ⌄                  •                  ▸                               ░
-                              ChevronUp          ChevronDown        Ellipsis           Folder                          ░
+                              •                 ⌄                 •                 ▸                                  ░
+                              ChevronUp         ChevronDown       Ellipsis          Folder                             ░
                                                                                                                        ░
-                              ▤                  •                  •                  •                               ░
-                              File               Play               Pause              Previous                        ░
+                              ▤                 •                 •                 •                                  ░
+                              File              Play              Pause             Previous                           ░
                                                                                                                        ░
-                              •                  •                  •                  •                               ░
-                              Next               Shuffle            Repeat             Speaker                         ░
+                              •                 •                 •                 •                                  ░
+                              Next              Shuffle           Repeat            Speaker                            ░
                                                                                                                        ░
-                              •                  •                  •                  •                               ░
+                              •                 •                 •                 •                                  ░

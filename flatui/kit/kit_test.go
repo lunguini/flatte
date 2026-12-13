@@ -34,7 +34,7 @@ func sample() layout.Node {
 // them through Metrics.Sizes.
 func TestComponentHeightsInPoints(t *testing.T) {
 	s := layout.LayoutScene(sample(), 600, 800, points)
-	for id, want := range map[string]float64{"head": 38, "tabs": 38, "t0": 38, "r0": 26, "r1": 26, "seg": 30} {
+	for id, want := range map[string]float64{"head": 42, "tabs": 42, "t0": 42, "r0": 26, "r1": 26, "seg": 34} {
 		if h := s.Rects[id].H; h != want {
 			t.Errorf("%s height %v, want %v", id, h, want)
 		}
@@ -964,8 +964,8 @@ func TestToggleButton(t *testing.T) {
 	}}
 	s := layout.LayoutScene(row, 300, 100, points)
 	for _, id := range []string{"case", "word", "dots"} {
-		if r := s.Rects[id]; r.W != 30 || r.H != 30 {
-			t.Errorf("%s is %vx%v, want a 30pt square", id, r.W, r.H)
+		if r := s.Rects[id]; r.W != 34 || r.H != 34 {
+			t.Errorf("%s is %vx%v, want a 34pt square", id, r.W, r.H)
 		}
 	}
 	selected := map[string]bool{}

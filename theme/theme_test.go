@@ -376,7 +376,7 @@ func okDist(a, b color.NRGBA) float64 {
 	return math.Sqrt((x.L-y.L)*(x.L-y.L) + (x.a-y.a)*(x.a-y.a) + (x.b-y.b)*(x.b-y.b))
 }
 
-// At every density a control's label inset is 1.25 to 1.5 times the room
+// At every density a control's label inset is 1.25 to 1.4 times the room
 // above and below its label (a 13pt line is about 1.2 em), not twice it;
 // and a row's own inset (a step) is at least the inset that stands its
 // selection off a card's or a popover's edge (MenuInset), so its text is
@@ -389,8 +389,8 @@ func TestInsetsKeepTheirProportions(t *testing.T) {
 	}{{"regular", Default()}, {"compact", Default().With(Seeds{Density: Compact})}, {"comfortable", Default().With(Seeds{Density: Comfortable})}} {
 		s := d.th.Size
 		vertical := (s.Control - 1.2*d.th.Type.Body.Size) / 2
-		if r := s.ControlInset / vertical; r < 1.25 || r > 1.5 {
-			t.Errorf("%s: control inset %.0f is %.2f times the %.1f above and below the label, want 1.25–1.5", d.name, s.ControlInset, r, vertical)
+		if r := s.ControlInset / vertical; r < 1.25 || r > 1.4 {
+			t.Errorf("%s: control inset %.0f is %.2f times the %.1f above and below the label, want 1.25–1.4", d.name, s.ControlInset, r, vertical)
 		}
 		if step := d.th.Space[1]; step < s.MenuInset {
 			t.Errorf("%s: a row's inset %.0f is less than the card inset %.0f", d.name, step, s.MenuInset)

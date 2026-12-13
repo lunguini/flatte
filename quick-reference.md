@@ -452,6 +452,7 @@ Bare inputs and multiline inputs retain their own height rules.
 | `layout.Fixed(n)` | `SizeFixed` | Exactly `n` cells. |
 | `layout.Grow(w)` | `SizeGrow` | Weighted share of leftover space; `w` is the weight relative to sibling grows. |
 | `layout.Points(n)` | `SizePoints` | Exactly `n` points in a window; a terminal reads it at a nominal 8×16pt cell (`PointsPerColumn`, `PointsPerLine`), rounding up — `Points(200)` is 25 columns. For layouts designed for a window. |
+| `layout.Steps(n)` | `SizeSteps` | `n` layout steps, the unit of `Pad` and `Gap`, alike across and down in a window (`Metrics.Step`, so density restyles it); a terminal reads a step as a cell. Where a column and a line differ, room that should look equal on every side in a window takes `Steps(n)` across and `Steps(n).Cells(1)` down (a card's inset). |
 | `s.AtMost(points)` | any | Caps an exact length (`Fixed`, `Points`, a token) at `points` points: `layout.Fixed(84).AtMost(520)` is 84 columns but never wider than 520pt in a window, whatever its font's column width. A terminal reads the cap at the nominal cell (520pt is 65 columns), so apply it only where `RenderContext.Graphical` to keep a terminal's width. `Auto` and `Grow` ignore it, except an aspect `Image`'s Auto height (`Aspect`). |
 | `s.Cells(n)` | any | Its length in a terminal is `n` cells, whatever it is in a GUI: `layout.Points(1).Cells(0)` is a hairline a terminal leaves out, `layout.Points(10).Cells(1)` a half-step gap that is a whole line in a terminal. `Cells(-1)` takes it off. |
 
@@ -888,10 +889,11 @@ points in a window (`layout.Metrics.Sizes`, a `theme.Sizes`) and one line
 in a terminal; `IconSize()` is an icon's width (16pt regular, 14 compact;
 two columns in a terminal), which `kit.Icon` and a `ListRow`'s glyph take.
 Per density (Compact / Regular / Comfortable) the sizes are: row 22/26/30,
-control 24/30/34, bar 30/38/42, header 38/44/48, menu row 26/30/34, and
+control 28/34/36, bar 36/42/44, header 42/48/50, menu row 26/30/34, and
 `Sizes.ControlInset`, a control's label inset left and right (a button's,
-a field's text, an item row's), 6/10/13: about 1.4 times the room
-above and below the label, never twice it.
+a field's text, an item row's), 8/12/14: about 1.3 times the room
+above and below the label (6.2/9.2/10.2pt around a 13pt line), never
+twice it. Bars keep 4pt and the header 7pt around a control.
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 

@@ -19,9 +19,24 @@ func page(title, about string, body ...layout.Node) layout.Node {
 		}},
 		layout.Rule{Hairline: true},
 	}}
-	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2, PadLeft: pagePadX, PadRight: pagePadX, PadTop: 2, PadBottom: 2},
-		Children: append([]layout.Node{head}, body...)}
+	// The page's top and bottom margins are as wide as its sides in a
+	// window (pagePadX steps), where a step is the same across and down;
+	// a terminal's line is twice a column, so it keeps two.
+	edge := space(layout.Steps(pagePadX).Cells(2))
+	body = append([]layout.Node{head}, body...)
+	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: pagePadX, PadRight: pagePadX}, Children: []layout.Node{
+		edge, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2}, Children: body}, edge}}
 }
+
+// space is an empty row h tall, spanning its parent.
+func space(h layout.Size) layout.Node {
+	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: h, NoPadding: true}}
+}
+
+// cardSpace is the room inside a specimen card on each side and between
+// its states, across and down alike in a window (cardPad steps); a
+// terminal, whose line is about two columns tall, takes one line down.
+func cardSpace() layout.Size { return layout.Steps(cardPad).Cells(1) }
 
 // section is a titled group of specimens on a page, its ID the sidebar's
 // anchor.
@@ -45,8 +60,7 @@ type state struct {
 
 const (
 	defaultCellW = 18
-	cellGap      = 3
-	cardPadX     = 2
+	cardPad      = 2 // steps, and columns across in a terminal
 )
 
 // specimen is a component's card: its name and purpose over its states,
@@ -57,8 +71,8 @@ func specimen(name, about string, w int, states ...state) layout.Node {
 			layout.Label{Text: name, Style: layout.TextStyle{Role: layout.TextStrong}},
 			layout.Label{Text: about, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true},
 		}},
-		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: cardPadX, PadRight: cardPadX, PadTop: 1, PadBottom: 1, Box: layout.Box{Fill: layout.FillTint, Round: true}},
-			Children: []layout.Node{grid(w-2*cardPadX, states)}},
+		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: cardPad, PadRight: cardPad, Box: layout.Box{Fill: layout.FillTint, Round: true}},
+			Children: []layout.Node{space(cardSpace()), grid(w-2*cardPad, states), space(cardSpace())}},
 	}}
 }
 
@@ -69,7 +83,10 @@ func grid(w int, states []state) layout.Node {
 	used := 0
 	flush := func() {
 		if len(row) > 0 {
-			rows = append(rows, layout.Row{NodeBase: layout.NodeBase{Gap: cellGap}, Children: row})
+			if len(rows) > 0 {
+				rows = append(rows, space(cardSpace()))
+			}
+			rows = append(rows, layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Children: row})
 		}
 		row, used = nil, 0
 	}
@@ -79,17 +96,17 @@ func grid(w int, states []state) layout.Node {
 			cw = defaultCellW
 		}
 		cw = min(cw, max(w, 1))
-		if len(row) > 0 && used+cellGap+cw > w {
+		if len(row) > 0 && used+cardPad+cw > w {
 			flush()
 		}
 		if len(row) > 0 {
-			used += cellGap
+			used += cardPad
 		}
 		used += cw
 		row = append(row, cell(st, cw))
 	}
 	flush()
-	return layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: rows}
+	return layout.Col{Children: rows}
 }
 
 // cell is a state's sample, then its caption at the foot of the row.

@@ -190,7 +190,7 @@ func TestPopoverGroupsFieldAndEmpty(t *testing.T) {
 	}
 	s := layout.LayoutScene(p.Layout(), 600, 400, points)
 	in := points.Border + theme.Default().Size.MenuInset
-	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > in || q.W < pop.W-2*in || q.Y-pop.Y > 12 {
+	if q, pop := s.Rects["q"], s.Rects["pop"]; q.X-pop.X > in || q.W < pop.W-2*in || q.Y-pop.Y > in+(theme.Default().Size.Control-q.H)/2 {
 		t.Errorf("window field %+v in %+v", q, pop)
 	}
 	for _, op := range s.Ops {

@@ -87,8 +87,8 @@ func (s Section) Layout() layout.Node {
 		kids = append(kids, s.Children...)
 		return layout.Col{NodeBase: s.base(), Children: kids}
 	}
-	space := func(points, cells int) layout.Node {
-		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(points).Cells(cells), NoPadding: true}}
+	space := func(cells int) layout.Node { // a step in a window, as the card's sides
+		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Steps(1).Cells(cells), NoPadding: true}}
 	}
 	// A row's text sits a step in from the card's sides (the card's step
 	// and the row's own), as a step sits above and below it: never closer
@@ -98,23 +98,23 @@ func (s Section) Layout() layout.Node {
 	// step short of the edge, as it starts a step in.
 	inset, padRight := 0.0, 1
 	if s.Gutter {
-		inset, padRight = cardInset, 0
+		inset, padRight = regularStep, 0
 	}
 	if s.Flush {
 		return s.flush(kids)
 	}
-	rows := []layout.Node{space(cardInset, 0)}
+	rows := []layout.Node{space(0)}
 	for i, c := range s.Children {
 		if i > 0 {
-			rows = append(rows, space(cardInset, 0),
+			rows = append(rows, space(0),
 				// A wash, as a Rule's: it reads on the tinted card in
 				// either palette, where a solid divider vanishes in one.
 				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed, InsetRight: inset}}},
-				space(cardInset, 1))
+				space(1))
 		}
 		rows = append(rows, c)
 	}
-	rows = append(rows, space(cardInset, 0))
+	rows = append(rows, space(0))
 	card := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: padRight, Box: layout.Box{Fill: layout.FillTint, Round: true}}, Children: rows}
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: s.base(), Children: kids}
@@ -136,6 +136,7 @@ func (s Section) flush(kids []layout.Node) layout.Node {
 	return layout.Col{NodeBase: s.base(), Children: kids}
 }
 
-// cardInset is the room above and below each row of a Card section, in
-// points: a step at the regular density.
-const cardInset = 8
+// regularStep is a layout step at the regular density, in points: where a
+// hairline stops short of a Gutter card's edge (Box.InsetRight takes
+// points).
+const regularStep = 8

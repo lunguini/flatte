@@ -49,16 +49,18 @@ var (
 
 	// Menu rows sit above list rows at every density, and Compact's still
 	// clear a 13pt line by a comfortable margin: IntelliJ's popups are
-	// 28px, macOS menus 22pt with far fewer items. Regular's list rows,
-	// controls and bars sit at IntelliJ New UI's and macOS's own (a 26pt
-	// tree row, a 30pt button, a 38pt tab strip); Compact keeps IntelliJ's
-	// compact mode's (22, 24, 30) and Comfortable steps up from Regular as
-	// far again. A control's label inset (ControlInset) is about 1.4 times
-	// the room above and below its label, (Control − a 13pt line of about
-	// 15.6pt) / 2: wider than tall around the text, never twice it.
-	regularSizes     = Sizes{Row: 26, Control: 30, Bar: 38, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 10}
-	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 6}
-	comfortableSizes = Sizes{Row: 30, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 13}
+	// 28px, macOS menus 22pt with far fewer items. List rows sit at
+	// IntelliJ New UI's and macOS's own (a 26pt tree row); Compact keeps
+	// IntelliJ's compact mode's 22 and Comfortable steps up as far again.
+	// A control's label keeps a full side inset (ControlInset 8/12/14)
+	// and its height gives the label the room above and below it to
+	// match: that room, (Control − a 13pt line of about 15.6pt) / 2, is
+	// about 0.75 of the side inset (6.2/9.2/10.2pt), so a control reads
+	// a little wider than tall around its text, never twice. Bars and the
+	// header keep their margin around a control (4/4/4 and 7/7/7pt).
+	regularSizes     = Sizes{Row: 26, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12}
+	compactSizes     = Sizes{Row: 22, Control: 28, Bar: 36, Header: 42, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 8}
+	comfortableSizes = Sizes{Row: 30, Control: 36, Bar: 44, Header: 50, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}

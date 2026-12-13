@@ -1415,6 +1415,7 @@ flatui/layout package layout
   const SizeFixed SizeKind = 1
   const SizeGrow SizeKind = 2
   const SizePoints SizeKind = 4
+  const SizeSteps SizeKind = 6
   const SizeToken SizeKind = 5
   const TextBody TextRole = 0
   const TextCaption TextRole = 3
@@ -1460,6 +1461,7 @@ flatui/layout package layout
   func SolveAndCompose(root Node, width int, height int)(string, map[string] Rect)
   func SolveAndComposeWithDiagnostics(root Node, width int, height int)(string, map[string] Rect, []DuplicateIDDiagnostic)
   func SolveWithDiagnostics(root Node, width int, height int)(map[string] Rect, []DuplicateIDDiagnostic)
+  func Steps(n int) Size
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
   func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)

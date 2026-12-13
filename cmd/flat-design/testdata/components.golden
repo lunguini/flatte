@@ -18,11 +18,11 @@
   PATTERNS                  destroy.                                                                                   ░
                                                                                                                        ░
   •  App shell                                                                                                         ░
-                              [ Commit ]           [ Discard ]           Later               [ Delete branch ]         ░
-                              Primary              Secondary            Quiet                Danger                    ░
+                              [ Commit ]          [ Discard ]          Later              [ Delete branch ]            ░
+                              Primary             Secondary           Quiet               Danger                       ░
                                                                                                                        ░
-                              [search]             [ Commit ]           [ Commit ]           [ Discard ]               ░
-                              Icon                 Focused              Disabled primary     Disabled secondary        ░
+                              [search]            [ Commit ]          [ Commit ]          [ Discard ]                  ░
+                              Icon                Focused             Disabled primary    Disabled secondary           ░
                                                                                                                        ░
                                Later                                                                                   ░
                               Disabled quiet                                                                           ░
@@ -33,8 +33,8 @@
                             A button that stays on: a search option, a view mode.                                      ░
                                                                                                                        ░
                                                                                                                        ░
-                               Aa                   W                    .*                   .*                       ░
-                              Match case (live)    Whole words (live)   Off                  On                        ░
+                               Aa                  W                   .*                  .*                          ░
+                              Match case (live)   Whole words (live)  Off                 On                           ░
                                                                                                                        ░
                                .*                                                                                      ░
                               Focused                                                                                  ░

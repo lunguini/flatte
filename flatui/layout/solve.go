@@ -101,6 +101,9 @@ func toSizedUncapped[T unit](m metric[T], s Size, horizontal bool) sized[T] {
 	if s.Kind == SizePoints {
 		return sized[T]{Kind: SizeFixed, Value: m.points(max(s.Value, 0), horizontal)}
 	}
+	if s.Kind == SizeSteps {
+		return sized[T]{Kind: SizeFixed, Value: m.steps(max(s.Value, 0))}
+	}
 	if s.Kind == SizeToken {
 		if s.Value <= 0 || s.Value >= int(tokenEnd) {
 			return sized[T]{Kind: SizeAuto}
