@@ -68,12 +68,16 @@ func captionID(spec string, r, c int) string {
 
 // state is one sample of a component and its caption. w is its cell's
 // width in cells (0: defaultCellW); fill stretches the sample across it
-// (rows, tab strips), where otherwise it keeps its own width.
+// (rows, tab strips), where otherwise it keeps its own width. above and
+// below are the text an app hangs off the control: a label over it, a
+// help or error message under it. The row lines its items up on their
+// controls; the text hangs from them and moves no control.
 type state struct {
-	caption string
-	node    layout.Node
-	w       int
-	fill    bool
+	caption      string
+	above, below layout.Node
+	node         layout.Node
+	w            int
+	fill         bool
 }
 
 const (
@@ -100,24 +104,41 @@ func specimen(name, about string, w int, states ...state) layout.Node {
 	}}
 }
 
-// grid flows states into rows no wider than w. In each row the samples
-// share a centre line (a short chip beside a field, a switch beside a text
-// area), or their top when one is a block that spans its cell (a section, a
-// tab strip), and their captions sit a step under the tallest, on one line.
+// grid flows states into rows no wider than w. In each row the samples'
+// controls share a centre line (a short chip beside a field, a switch
+// beside a text area), or their top when one is a block that spans its
+// cell (a section, a tab strip). Labels above the controls share their
+// bottom line, messages below them their top, and the captions sit a step
+// under the tallest item, on one line.
 func grid(spec string, w int, states []state) layout.Node {
-	var rows, samples, captions []layout.Node
+	var rows []layout.Node
+	var aboves, samples, belows, captions []layout.Node
+	hangAbove, hangBelow := false, false
 	used, align := 0, layout.AlignCenter
 	flush := func() {
 		if len(samples) > 0 {
+			r := (len(rows) + 1) / gridRowNodes
 			if len(rows) > 0 {
 				rows = append(rows, space(cardSpace()))
 			}
+			line := func(kind string, a layout.Align, kids []layout.Node) layout.Node {
+				return layout.Row{NodeBase: layout.NodeBase{ID: hangID(kind, spec, r), Gap: cardPad}, Align: a, Children: kids}
+			}
+			if !hangAbove {
+				aboves = nil
+			}
+			if !hangBelow {
+				belows = nil
+			}
 			rows = append(rows,
+				line("above", layout.AlignEnd, aboves),
 				layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Align: align, Children: samples},
+				line("below", layout.AlignStart, belows),
 				space(layout.Steps(1).Cells(0)), // a step, as between a label and its field
 				layout.Row{NodeBase: layout.NodeBase{Gap: cardPad}, Children: captions})
 		}
-		samples, captions, used, align = nil, nil, 0, layout.AlignCenter
+		aboves, samples, belows, captions = nil, nil, nil, nil
+		hangAbove, hangBelow, used, align = false, false, 0, layout.AlignCenter
 	}
 	for _, st := range states {
 		cw := st.w
@@ -135,13 +156,45 @@ func grid(spec string, w int, states []state) layout.Node {
 		if st.fill { // a block (a section, a strip) reads from its top
 			align = layout.AlignStart
 		}
-		r, c := (len(rows)+1)/4, len(samples) // rows: samples, a step, captions, then a spacer before each next
+		hangAbove, hangBelow = hangAbove || st.above != nil, hangBelow || st.below != nil
+		r, c := (len(rows)+1)/gridRowNodes, len(samples)
 		sample, caption := cell(st, cw)
 		sample.ID, caption.ID = sampleID(spec, r, c, st.fill), captionID(spec, r, c)
 		samples, captions = append(samples, sample), append(captions, caption)
+		aboves, belows = append(aboves, hang(st.above, cw)), append(belows, hang(st.below, cw))
 	}
 	flush()
 	return layout.Col{Children: rows}
+}
+
+// gridRowNodes is how many nodes a grid row takes in its column: the
+// labels above, the samples, the messages below, a step, the captions,
+// and a spacer before each next (so a row's index is (len+1)/gridRowNodes).
+const gridRowNodes = 6
+
+// hangID is a grid row's labels' (kind "above") or messages' ("below") row.
+func hangID(kind, spec string, r int) string {
+	return fmt.Sprintf("gallery-%s:%s:%d", kind, spec, r)
+}
+
+// hang is a label or message hung off a sample, in a column as wide as
+// the sample's, or an empty one.
+func hang(n layout.Node, w int) layout.Node {
+	col := layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(w), NoPadding: true}}
+	if n != nil {
+		col.Children = []layout.Node{n}
+	}
+	return col
+}
+
+// bleedRoom leaves a bleeding sample (rows with ListRow.Bleed) the step
+// its fills reach out past its right edge, inside its cell, so the fills
+// of samples side by side keep the cell gap between them.
+func bleedRoom(n layout.Node) layout.Node {
+	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{
+		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{n}},
+		layout.Col{NodeBase: layout.NodeBase{W: layout.Steps(1).Cells(0), NoPadding: true}},
+	}}
 }
 
 // cell is a state's sample, in its column, and its caption.

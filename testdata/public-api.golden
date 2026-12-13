@@ -1152,9 +1152,10 @@ flatui/kit package kit
   field ListRow.Tooltip string [order=21]
   field ListRow.Group string [order=22]
   field ListRow.Menu bool [order=23]
-  field ListRow.<unexported> []string [order=24]
-  field ListRow.<unexported> bool [order=25]
-  struct ListRow fields=26 comparable=false
+  field ListRow.Bleed bool [order=24]
+  field ListRow.<unexported> []string [order=25]
+  field ListRow.<unexported> bool [order=26]
+  struct ListRow fields=27 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]

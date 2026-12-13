@@ -85,9 +85,13 @@ func (s Section) Layout() layout.Node {
 	if s.Title != "" {
 		// At the bar height, low in it: nearer its rows than what is above.
 		// A screen reader hears it as the group's name, not again as text.
-		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: layout.BarSize(), PadLeft: 1, Access: layout.Access{Role: layout.AccessHidden}}, Align: layout.AlignEnd, Children: []layout.Node{
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: s.Title, Style: layout.TextStyle{Role: layout.TextCaption}, Truncate: true},
-		}})
+		// On a card it stands where the card's rows' text does, the card
+		// inset in (a window's second step); a terminal keeps one cell.
+		title := []layout.Node{layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: s.Title, Style: layout.TextStyle{Role: layout.TextCaption}, Truncate: true}}
+		if s.Card {
+			title = append([]layout.Node{&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Steps(1).Cells(0)}}}, title...)
+		}
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{H: layout.BarSize(), PadLeft: 1, Access: layout.Access{Role: layout.AccessHidden}}, Align: layout.AlignEnd, Children: title})
 	}
 	if !s.Card {
 		kids = append(kids, s.Children...)
@@ -104,20 +108,24 @@ func (s Section) Layout() layout.Node {
 	// With a Gutter the rows bring the card's right step themselves, the
 	// reset's column before it (inside the surface); a hairline stops a
 	// step short of the edge, as it starts a step in.
-	inset, padRight := 0.0, 1
+	padRight := 1
 	if s.Gutter {
-		inset, padRight = regularStep, 0
+		padRight = 0
 	}
 	if s.Flush {
 		return s.flush(kids)
+	}
+	// A wash, as a Rule's: it reads on the tinted card in either palette,
+	// where a solid divider vanishes in one.
+	wash := []layout.Node{layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed}}}}
+	if s.Gutter { // the card's right step, which the rows bring themselves
+		wash = append(wash, layout.Col{NodeBase: layout.NodeBase{W: layout.Steps(1).Cells(0), H: layout.Points(1).Cells(0), NoPadding: true}})
 	}
 	rows := []layout.Node{space(0)}
 	for i, c := range s.Children {
 		if i > 0 {
 			rows = append(rows, space(0),
-				// A wash, as a Rule's: it reads on the tinted card in
-				// either palette, where a solid divider vanishes in one.
-				layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true, Box: layout.Box{Fill: layout.FillPressed, InsetRight: inset}}},
+				layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: wash},
 				space(1))
 		}
 		rows = append(rows, c)
@@ -143,8 +151,3 @@ func (s Section) flush(kids []layout.Node) layout.Node {
 	kids = append(kids, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{card}})
 	return layout.Col{NodeBase: s.base(), Children: kids}
 }
-
-// regularStep is a layout step at the regular density, in points: where a
-// hairline stops short of a Gutter card's edge (Box.InsetRight takes
-// points).
-const regularStep = 8

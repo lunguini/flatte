@@ -97,8 +97,7 @@ func inputsSection(s *State, w int) layout.Node {
 	trailing.Trailing = []layout.Node{kit.Keys{Chords: []string{"⌘P"}}.Layout()}
 	empty := field("")
 	empty.Placeholder = "Search"
-	invalid := layout.Col{Children: []layout.Node{field("main go"),
-		layout.Label{NodeBase: layout.NodeBase{PadTop: 1}, Text: "No spaces in a name.", Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorDanger}}}}
+	invalid := layout.Label{NodeBase: layout.NodeBase{PadTop: 1}, Text: "No spaces in a name.", Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorDanger}}
 	area := func(value, placeholder string) layout.Node {
 		return layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(36), H: layout.Fixed(3)}, Multiline: true, Wrap: true, Value: value, Placeholder: placeholder}
 	}
@@ -132,7 +131,7 @@ func inputsSection(s *State, w int) layout.Node {
 			state{caption: "Selection", node: sel},
 			state{caption: "Clearable", node: clear},
 			state{caption: "Trailing keys", node: trailing},
-			state{caption: "Error (app's message)", w: 22, node: invalid},
+			state{caption: "Error (app's message)", w: 22, node: field("main go"), below: invalid},
 		),
 		specimen("Text area", "Several lines, soft-wrapped (flatui.Textarea).", w,
 			state{caption: "Filled", w: 36, node: area("A commit message:\nthe first line a summary, then the why.", "")},
@@ -181,7 +180,7 @@ func collectionsSection(s *State, w int) layout.Node {
 		if i == 1 {
 			trailing = []layout.Node{kit.Badge{Text: "M", Tone: kit.ToneWarning}.Layout()}
 		}
-		live[i] = kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: layout.IconFile, Title: name, Meta: "cmd/flat-design", Selected: i == s.row, Active: true, Trailing: trailing}.Layout()
+		live[i] = kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: layout.IconFile, Title: name, Meta: "cmd/flat-design", Selected: i == s.row, Active: true, Trailing: trailing, Bleed: true}.Layout()
 	}
 	row := func(r kit.ListRow) layout.Node {
 		if r.Icon == layout.IconNone {
@@ -190,7 +189,8 @@ func collectionsSection(s *State, w int) layout.Node {
 		if r.Title == "" {
 			r.Title = "main.go"
 		}
-		return r.Layout()
+		r.Bleed = true // in a card's column: its icon on the caption's edge
+		return bleedRoom(r.Layout())
 	}
 	const rowW = 30
 	rowState := func(caption string, r kit.ListRow) state {
@@ -202,7 +202,7 @@ func collectionsSection(s *State, w int) layout.Node {
 	pages.SelectPage(1)
 	return section("sec:collections", "Collections", "Rows of things to pick: lists, trees, tables and cards.",
 		specimen("List row", "A row in a list or a menu: an icon, a title, its details and trailing marks.", w,
-			state{caption: "Live: click a row", w: 44, fill: true, node: layout.Col{Children: live}},
+			state{caption: "Live: click a row", w: 44, fill: true, node: bleedRoom(layout.Col{Children: live})},
 			rowState("Rest", kit.ListRow{}),
 			rowState("Selected", kit.ListRow{Selected: true, Active: true}),
 			rowState("Selected, list not focused", kit.ListRow{Selected: true}),
@@ -217,12 +217,12 @@ func collectionsSection(s *State, w int) layout.Node {
 			state{caption: "Plain", w: rowW, fill: true, node: kit.Divider{}.Layout()},
 		),
 		specimen("Tree", "Rows that nest (flatui.Tree): disclosure marks open and close a folder.", w,
-			state{caption: "Open, closed, leaves", w: rowW, fill: true, node: layout.Col{Children: []layout.Node{
-				kit.ListRow{Icon: layout.IconFolder, Title: "flatui", Disclosure: kit.DisclosureOpen}.Layout(),
-				kit.ListRow{Icon: layout.IconFolder, Title: "kit", Disclosure: kit.DisclosureClosed, Indent: 1}.Layout(),
-				kit.ListRow{Icon: layout.IconGo, Title: "select.go", Disclosure: kit.DisclosureLeaf, Indent: 1, Selected: true, Active: true}.Layout(),
-				kit.ListRow{Icon: layout.IconGo, Title: "table.go", Disclosure: kit.DisclosureLeaf, Indent: 1}.Layout(),
-			}}},
+			state{caption: "Open, closed, leaves", w: rowW, fill: true, node: bleedRoom(layout.Col{Children: []layout.Node{
+				kit.ListRow{Icon: layout.IconFolder, Title: "flatui", Disclosure: kit.DisclosureOpen, Bleed: true}.Layout(),
+				kit.ListRow{Icon: layout.IconFolder, Title: "kit", Disclosure: kit.DisclosureClosed, Indent: 1, Bleed: true}.Layout(),
+				kit.ListRow{Icon: layout.IconGo, Title: "select.go", Disclosure: kit.DisclosureLeaf, Indent: 1, Selected: true, Active: true, Bleed: true}.Layout(),
+				kit.ListRow{Icon: layout.IconGo, Title: "table.go", Disclosure: kit.DisclosureLeaf, Indent: 1, Bleed: true}.Layout(),
+			}})},
 		),
 		specimen("Table", "Aligned columns under a header (flatui.Table).", w,
 			state{caption: "Header and rows", w: 34, fill: true, node: galleryTable()},
@@ -297,8 +297,8 @@ func structureSection(s *State, w int) layout.Node {
 			}}.Layout()},
 		),
 		specimen("Rule", "A line between parts: a hairline, or a rule.", w,
-			state{caption: "Hairline", w: 30, fill: true, node: layout.Rule{Hairline: true}},
-			state{caption: "Rule", w: 30, fill: true, node: layout.Rule{}},
+			state{caption: "Hairline", w: 30, node: layout.Rule{NodeBase: layout.NodeBase{W: layout.Fixed(30)}, Hairline: true}},
+			state{caption: "Rule", w: 30, node: layout.Rule{NodeBase: layout.NodeBase{W: layout.Fixed(30)}}},
 		),
 	)
 }

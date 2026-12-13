@@ -179,9 +179,8 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 	toggle := func(kind layout.ToggleKind, label string) layout.Node {
 		return layout.Toggle{Kind: kind, Label: label, Checked: true}
 	}
-	labelled := func(caption string, n layout.Node) layout.Node {
-		return layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-			layout.Label{Text: caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorSecondary}}, n}}
+	label := func(text string) layout.Node { // a step over its control
+		return layout.Label{NodeBase: layout.NodeBase{PadBottom: 1}, Text: text, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorSecondary}}
 	}
 	card := kit.Section{Card: true, Children: []layout.Node{kit.Setting{Name: "A row"}.Layout(), kit.Setting{Name: "Another row"}.Layout()}}.Layout()
 	rows := kit.Section{Card: true, Flush: true, Children: []layout.Node{
@@ -216,9 +215,9 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 			state{caption: "Rows: text at " + pt(sz.CardInset), w: 24, fill: true, node: card},
 			state{caption: "Picked: " + pt(sz.MenuInset) + ", text at " + pt(sz.CardInset), w: 24, fill: true, node: rows},
 		),
-		specimen("Rhythm", fmt.Sprintf("One step (%s) between a label and its control, and between a row of samples and their captions. Items side by side share a centre line; captions share one line.", pt(step)), w,
-			state{caption: "Label, a step, field", w: 28, node: labelled("Branch name", field)},
-			state{caption: "Label, a step, switch", w: 28, node: labelled("Autosave", toggle(layout.ToggleSwitch, "On"))},
+		specimen("Rhythm", fmt.Sprintf("One step (%s) between a label and its control, and between a row of samples and their captions. Items side by side share a centre line on their controls; a label hangs over a control and a message under it without moving it; captions share one line.", pt(step)), w,
+			state{caption: "Label, a step, field", w: 28, above: label("Branch name"), node: field},
+			state{caption: "Label, a step, switch", w: 28, above: label("Autosave"), node: toggle(layout.ToggleSwitch, "On")},
 		),
 	)
 }

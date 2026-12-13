@@ -644,8 +644,20 @@ func (pointMetric) share(total, ratio float64) float64 {
 	return total * min(ratio, 1)
 }
 
-// padding resolves a host's default component insets in points.
+// padding resolves a host's default component insets in points. A node
+// whose box bleeds out past its rect (Box.Bleed) gives up as much of its
+// side insets, so its content stays where it was drawn and its box
+// reaches out.
 func (p pointMetric) padding(n Node) sidesOf[float64] {
+	s := p.insets(n)
+	if bl := bleedOf[float64](p, getBox(n)); bl > 0 {
+		s.left, s.right = max(s.left-bl, 0), max(s.right-bl, 0)
+	}
+	return s
+}
+
+// insets is padding before a bleed takes its share.
+func (p pointMetric) insets(n Node) sidesOf[float64] {
 	if pp, ok := n.(interface {
 		panePadding() bool
 		paneSides() sides
@@ -668,9 +680,6 @@ func (p pointMetric) padding(n Node) sidesOf[float64] {
 	item := sidesOf[float64]{in.Vertical, in.Horizontal, in.Vertical, in.Horizontal}
 	switch l := n.(type) {
 	case Button:
-		if bl := bleedOf[float64](p, l.Box); bl > 0 { // the bezel bleeds out: its inset gives way
-			item.left, item.right = max(item.left-bl, 0), max(item.right-bl, 0)
-		}
 		return item
 	case Toggle:
 		// Boxless: no bezel to stand in from, so its glyph starts at the
@@ -830,6 +839,15 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		}
 		if l.Multiline && l.H.Kind == SizeAuto {
 			h = growSized[float64]()
+		}
+		if rows := l.H.Value; l.Multiline && !l.Bare && l.H.Kind == SizeFixed && rows >= 1 &&
+			p.DefaultPadding && p.ControlHeight > 0 && !math.IsInf(p.ControlHeight, 0) {
+			// H lines of text, as in a terminal, with a field's room above
+			// the first and below the last: a field's height, and a line
+			// more for each further one. (Lines of cells would leave the
+			// last line cut short or the room below it larger.)
+			_, pitch := p.text("M", l.Style, 0)
+			h.Value = capSized[float64](p, l.H, sized[float64]{Kind: SizeFixed, Value: float64(rows)*pitch + 2*p.controlRoom(l.Style)}, false).Value
 		}
 		return w, h
 	}

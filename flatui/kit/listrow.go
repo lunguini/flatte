@@ -102,6 +102,12 @@ type ListRow struct {
 	// than a list's: a picker's row in a popover's Children. Popover.Rows
 	// sets it on its rows itself.
 	Menu bool
+	// Bleed puts the row's content on the node's edges, so its icon lines
+	// up with the text above and below it, and its hover and selection
+	// fills reach a step out past them (layout.Box.Bleed): for a row
+	// set in a column of content, as a gallery's or a card's, rather than
+	// edge to edge in a pane. A terminal ignores it.
+	Bleed bool
 	// lineup is the widest titles of the rows this one lines up with: its
 	// title is as wide as they are (Popover.Rows sets it).
 	lineup []string
@@ -205,6 +211,9 @@ func (r ListRow) Layout() layout.Node {
 	}
 	kids = append(kids, r.Trailing...)
 	box := layout.Box{Round: true, Interactive: !r.Disabled}
+	if r.Bleed {
+		box.Bleed = layout.Steps(1)
+	}
 	switch {
 	case r.Selected && r.Active:
 		box.Selected = true

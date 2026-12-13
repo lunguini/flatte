@@ -578,7 +578,6 @@ var spacingExempt = map[string]string{
 	"kit.Keys":       "key caps inside text",
 	"kit.PaneHeader": "a bar: its row of actions",
 	"kit.Tabs":       "a tab strip: its tabs at the row inset",
-	"kit.Setting":    "a row of a Section card: its control is measured",
 	"layout.Slider":  "a track that fills its width: no text",
 }
 
@@ -672,6 +671,16 @@ type containerCase struct {
 }
 
 // fillOf is the rect of the first BoxOp filled with f.
+// washOf is the first hairline wash (FillPressed, under 2pt high) in s.
+func washOf(s layout.Scene) (layout.PointRect, bool) {
+	for _, op := range s.Ops {
+		if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == layout.FillPressed && b.Rect.H < 2 {
+			return b.Rect, true
+		}
+	}
+	return layout.PointRect{}, false
+}
+
 func fillOf(s layout.Scene, f layout.Fill) (layout.PointRect, bool) {
 	for _, op := range s.Ops {
 		if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == f {
@@ -754,6 +763,17 @@ func containerCases() []containerCase {
 				return layout.Row{NodeBase: layout.NodeBase{ID: id, W: layout.Grow(1), H: layout.ControlSize(), PadLeft: 1, PadRight: 1}, Align: layout.AlignCenter,
 					Children: []layout.Node{label("t"+id, probe)}}
 			}
+			// Its caption, over the card, stands where its rows' text does.
+			var capBad []string
+			titled := r.render(in(layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(30), NoPadding: true}, Children: []layout.Node{
+				kit.Section{Card: true, Title: probe, Children: []layout.Node{row("a")}}.Layout()}}))
+			if card, ok := fillOf(titled.scene, layout.FillTint); !ok {
+				capBad = append(capBad, "no titled card")
+			} else if got, ok := inkOn(titled.img, layout.PointRect{X: card.X, Y: card.Y - r.tokens().Bar, W: card.W, H: r.tokens().Bar}); !ok {
+				capBad = append(capBad, "no caption ink")
+			} else if in := r.lineBox(got, layout.TextStyle{Role: layout.TextCaption}).X - card.X; math.Abs(in-r.tokens().CardInset) > spacingTol {
+				capBad = append(capBad, fmt.Sprintf("its caption %.2f in from the card, want its rows' text's, the card inset %.2f", in, r.tokens().CardInset))
+			}
 			sec := kit.Section{Card: true, Children: []layout.Node{row("a"), row("b")}}.Layout()
 			s := r.render(in(layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(30), NoPadding: true}, Children: []layout.Node{sec}})).scene
 			card, ok := fillOf(s, layout.FillTint)
@@ -766,7 +786,7 @@ func containerCases() []containerCase {
 			if in := s.Rects["ta"].X - card.X; math.Abs(in-r.tokens().CardInset) > spacingTol {
 				bad = append(bad, fmt.Sprintf("a row's text %.2f in from the card, want the card inset %.2f", in, r.tokens().CardInset))
 			}
-			return bad
+			return append(bad, capBad...)
 		}},
 		{"card row", "kit.CardRow", func(r *rig) []string {
 			row := func(text string) layout.Node {
@@ -795,6 +815,107 @@ func containerCases() []containerCase {
 			p, a, b := s.Rects["pop"], s.Rects["r0"], s.Rects["r1"]
 			rows := layout.PointRect{X: a.X, Y: a.Y, W: a.W, H: b.Y + b.H - a.Y}
 			return equalRoom("popover rows", p, rows, r.tokens().MenuInset)
+		}},
+		{"section card hairline", "kit.Section", func(r *rig) []string {
+			// The wash between two rows starts a step in from the card's
+			// side and stops a step short of the other, with a Gutter too.
+			var bad []string
+			for _, gutter := range []bool{false, true} {
+				row := func(id string) layout.Node {
+					return layout.Row{NodeBase: layout.NodeBase{ID: id, W: layout.Grow(1), H: layout.ControlSize(), PadLeft: 1, PadRight: 1}, Children: []layout.Node{label("t"+id, probe)}}
+				}
+				sec := kit.Section{Card: true, Gutter: gutter, Children: []layout.Node{row("a"), row("b")}}.Layout()
+				s := r.render(in(layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(30), NoPadding: true}, Children: []layout.Node{sec}})).scene
+				card, _ := fillOf(s, layout.FillTint)
+				wash, ok := washOf(s)
+				if !ok {
+					return []string{"no hairline"}
+				}
+				if l, rt := wash.X-card.X, card.X+card.W-(wash.X+wash.W); math.Abs(l-r.step()) > spacingTol || math.Abs(rt-r.step()) > spacingTol {
+					bad = append(bad, fmt.Sprintf("gutter %v: hairline %.2f in from the left, %.2f from the right, want a step %.2f", gutter, l, rt, r.step()))
+				}
+			}
+			return bad
+		}},
+		{"setting without a control", "kit.Setting", func(r *rig) []string {
+			// Its name is centred in its row, as a row's text is, the
+			// gutter beside it.
+			row := func(text string) layout.Node {
+				return in(layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(30), NoPadding: true}, Children: []layout.Node{kit.Setting{ID: "c", Name: text}.Layout()}})
+			}
+			sh := r.render(row(probe))
+			box := sh.scene.Rects["c"]
+			got, ok := inkOn(sh.img, box)
+			if !ok {
+				return []string{"no text ink"}
+			}
+			line := r.lineBox(got, layout.TextStyle{Role: layout.TextStrong})
+			if top, bottom := line.Y-box.Y, box.Y+box.H-(line.Y+line.H); math.Abs(top-bottom) > spacingTol {
+				return []string{fmt.Sprintf("name %.2f below its row's top, %.2f above its bottom", top, bottom)}
+			}
+			return nil
+		}},
+		{"text area lines", "layout.Input", func(r *rig) []string {
+			// A text area H lines high shows H lines, the room a single
+			// line has above the first and below the last.
+			var bad []string
+			inkH := 0.0 // a line's ink, measured in a one-line area
+			for _, h := range []int{1, 2, 3, 4} {
+				v := strings.TrimSuffix(strings.Repeat(probe+"\n", h), "\n")
+				sh := r.render(in(layout.Input{NodeBase: layout.NodeBase{ID: "c", W: layout.Fixed(30), H: layout.Fixed(h)}, Multiline: true, Wrap: true, Value: v}))
+				box := sh.scene.Rects["c"]
+				inner := layout.PointRect{X: box.X + 4, Y: box.Y + 4, W: box.W - 8, H: box.H - 8}
+				all, ok := inkOn(sh.img, inner)
+				if !ok {
+					return []string{"no text ink"}
+				}
+				if h == 1 {
+					inkH = all.H
+				}
+				first, pitch := r.lineBox(all, layout.TextStyle{}), r.pitch(layout.TextStyle{})
+				// The last line's ink ends a pitch on from the line before's
+				// for each line: all h show, none cut short.
+				if want := inkH + float64(h-1)*pitch; math.Abs(all.H-want) > spacingTol {
+					bad = append(bad, fmt.Sprintf("%d lines high: its lines' ink %.2f high, want %.2f (a line cut short or missing)", h, all.H, want))
+				}
+				top, bottom := first.Y-box.Y, box.Y+box.H-(first.Y+float64(h)*pitch)
+				if want := r.room(layout.TextStyle{}); math.Abs(top-want) > spacingTol || math.Abs(bottom-want) > spacingTol {
+					bad = append(bad, fmt.Sprintf("%d lines high: room %.2f above the first line, %.2f below the last, want %.2f", h, top, bottom, want))
+				}
+			}
+			return bad
+		}},
+		{"tooltip", "window.tooltip", func(r *rig) []string {
+			// A tooltip's line stands the menu inset in from its bubble's
+			// top and bottom and a step from its sides.
+			meta := layout.TextStyle{Role: layout.TextMeta}
+			w, h := float64(r.cols)*r.m.Column, float64(r.lines)*r.m.Line
+			sf := &surface{h: &host{metrics: r.m}, width: w, height: h}
+			scene := sf.withTip(layout.Scene{}, presentation{tip: probe, tipX: 20, tipY: 4})
+			th := newTheme(fromDesign(&r.look.design, r.look.dark))
+			img := renderScene(scene, th, r.m, w, h, spacingScale, nil, presentation{}, 0, nil)
+			var bubble layout.PointRect
+			for _, op := range scene.Ops {
+				if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == layout.FillRaised {
+					bubble = b.Rect
+				}
+			}
+			inner := layout.PointRect{X: bubble.X + 5, Y: bubble.Y + 4, W: bubble.W - 10, H: bubble.H - 8} // inside its stroke and corners
+			got, ok := inkOn(img, inner)
+			if !ok {
+				return []string{"no tooltip text"}
+			}
+			line := r.lineBox(got, meta)
+			top, _, _, left := roomOf(bubble, line)
+			bottom := bubble.Y + bubble.H - (line.Y + line.H)
+			var bad []string
+			if mi := r.tokens().MenuInset; math.Abs(top-mi) > spacingTol || math.Abs(bottom-mi) > spacingTol {
+				bad = append(bad, fmt.Sprintf("line %.2f below the top, %.2f above the bottom, want the menu inset %.2f", top, bottom, mi))
+			}
+			if math.Abs(left-r.step()) > spacingTol {
+				bad = append(bad, fmt.Sprintf("line %.2f in from the side, want a step %.2f", left, r.step()))
+			}
+			return bad
 		}},
 		{"action", "kit.Action", func(r *rig) []string {
 			act := func(icon layout.IconName) layout.Node { return in(kit.Action{ID: "c", Icon: icon}.Layout()) }

@@ -72,7 +72,13 @@ func (s Setting) Layout() layout.Node {
 		if s.Control != nil {
 			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control}})
 		}
-		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: layout.AlignEnd, Children: []layout.Node{
+		// The gutter is level with a stacked control, at the bottom; with
+		// no control the text is centred beside it, as a row's is.
+		align := layout.AlignEnd
+		if s.Control == nil {
+			align = layout.AlignCenter
+		}
+		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: align, Children: []layout.Node{
 			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1}, Children: col},
 			gutter,
 		}}

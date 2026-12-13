@@ -479,7 +479,7 @@ whole viewport.
 | `layout.Toggle{Kind: ..., Label: ..., Checked: ...}` | A checkbox (`[x]`), switch (`[ ●]`/`[○ ]`), or radio button (`(•)`), with its label; native indicators in a window. One-of-many for radios is the app's. |
 | `layout.Slider{Value: ..., Fill: ...}` | A 0..1 value on a track: `━━━●───` in the terminal, a native slider in a window; fills the width on Auto. `ValueAt(x, width)` maps a terminal press or drag; a window sends `MouseEvent.Value` (see Inputs and the cursor). `Steps` (above 1) makes it stop at that many even values: `ValueAt` and `Stop(v)` (the stop's index) snap, the knob draws snapped, and a window marks each stop with a small dot on the track. |
 | `layout.Meter{Value: ..., Fill: ..., Track: ...}` | A horizontal gauge filled to `Value` (0..1): `█`/`░` cells in the terminal, a native bar in a window; fills the width on Auto, one line tall. |
-| `layout.Input{Value: ..., Caret: ..., Focused: ...}` | One-line field: shows a value and caret (usually from `TextField.Layout`); fills the width, one line tall. The focused Input places the cursor. `Multiline: true` makes it a text area (usually from `Textarea.Layout`): `Wrap` soft-wraps, `SelStart`/`SelEnd` select bytes (shown in `SelectionStyle`, reverse video when zero), `OffsetX`/`OffsetY` are the widget's scroll, and its Auto height grows. |
+| `layout.Input{Value: ..., Caret: ..., Focused: ...}` | One-line field: shows a value and caret (usually from `TextField.Layout`); fills the width, one line tall. The focused Input places the cursor. `Multiline: true` makes it a text area (usually from `Textarea.Layout`): `Wrap` soft-wraps, `SelStart`/`SelEnd` select bytes (shown in `SelectionStyle`, reverse video when zero), `OffsetX`/`OffsetY` are the widget's scroll, and its Auto height grows; `H: Fixed(n)` is n lines in either host (a window adds a field's room above and below). |
 | `layout.Rule{}` | A horizontal line: `─` in the terminal; in a window it paints a hairline through its one-line height. `Hairline: true` makes the window height 1pt (about a pixel) and still takes one terminal row. |
 | `layout.ScrollBar{Offset: ..., Visible: ..., Total: ..., Color: ...}` | Where a scrolled window is: `█` thumb on `░` track in the terminal (blank when everything fits), a thin native thumb in a window. One column wide, fills the height. |
 | `layout.Text{String: ...}` | Leaf carrying a pre-rendered (ANSI) string; auto-sizes to it. The escape hatch for anything the primitives don't cover. `Caret: &layout.Caret{X, Y}` puts a text caret at a content cell (code editors, terminal emulators): a blinking bar in a window, the hardware cursor in a terminal; the last visible caret in paint order wins. `Carets: []layout.Caret{...}` adds further carets for multi-cursor editing: a window draws each as the same blinking bar (`layout.CaretOp` in the scene); a terminal has one cursor and ignores them, so style those cells yourself. `OffsetY` (0–1) draws the text that fraction of a line higher in a window, clipped, with one more line of `String` showing below: smooth scrolling (terminals ignore it). `Face: layout.FaceTerminal` sets the grid in the theme's terminal type instead of code's (see [Grid faces](#grid-faces)). `Below: map[int]layout.Node{i: n}` lays a node out under line `i` of the grid in a GUI (a picture under the line that names it), the lines after it moving down. `Bands: []layout.Band{{From, To, Col, Pad, Fill}}` draws rounded boxes behind ranges of lines in a GUI, under the cells (a code block in a Markdown editor), from column `Col` reaching `Pad` points further left and `Rise` points above the first line (into room left under the line before with `Below`); terminals ignore them. `Scale: []float64{...}` zooms lines of the grid in a GUI, so one grid mixes sizes, `ScaleFrom` keeping a gutter at size 1 (see [Mixed line sizes](#mixed-line-sizes)). `Prose: []layout.ProseLine{...}` sets lines in the UI font at measured points (see [Prose lines](#prose-lines)). |
@@ -913,18 +913,23 @@ line up with each other on every gallery page.
 | Boxed control (button, field, menu button, text area): text from its sides | `Sizes.ControlInset` | 8 / 12 / 14 |
 | Boxed control: room above and below its line, centered | (`Control` − line) / 2 | ≈6.2 / 9.2 / 10.2 |
 | Text area: its first line's room from the top, at the side inset | as a single line's | ≈6.2 / 9.2 / 10.2 |
+| Text area `H: Fixed(n)`: n whole lines, a single line's room below the last as above the first | n lines + 2 × room | |
 | Boxless control (checkbox, radio, switch): side inset | none | 0 |
 | Boxless control: glyph → label | step | 6 / 8 / 10 |
 | Boxless control: height | its glyph or line, no control room | 19 at 13pt |
 | Short box (chip, badge, segment in its track): text from its sides, line centered | step | 6 / 8 / 10 |
 | Card: its rows' text from its sides (the card pads a step, a row carries a step; a specimen card pads its grid the same) | `Sizes.CardInset` (two steps) | 12 / 16 / 20 |
 | Section card: rows from its edges, all four sides | step | 6 / 8 / 10 |
+| Section card: its caption, over the card, at its rows' text | `CardInset` | 12 / 16 / 20 |
+| Section card: a hairline between rows, from either side (with `Gutter` too) | step | 6 / 8 / 10 |
+| Setting with no control: its name | centred in its row | |
+| Tooltip: its line from the bubble's top and bottom; from its sides | `MenuInset`; step | 4 / 6 / 8; 6 / 8 / 10 |
 | Popover, Flush card: rows' fill from the panel's edges, all four sides | `Sizes.MenuInset` | 4 / 6 / 8 |
 | Card row (picked): text in its fill, so it lands on the card inset | `CardInset` − `MenuInset` across, a step down | 8 / 10 / 12 |
 | Menu row: content in its fill | `ControlInset` across, centered down | |
 | Icon in a square (action, toggle button) | centered both ways | |
-| Boxless at rest (quiet button, action, toggle button) on a content edge: ink on the edge, fills into the gutter | `Box.Bleed` (`ControlInsetSize()` for a button) | |
-| Items side by side | one centre line (a block: one top); their captions on one line, a step under the tallest | |
+| Boxless at rest (quiet button, action, toggle button, list row) on a content edge: ink on the edge, fills into the gutter | `Box.Bleed` (`ControlInsetSize()` for a button, a step for `ListRow.Bleed`) | |
+| Items side by side | one centre line on their controls (a block: one top); a label over a control and a message under it hang off it and move no control; captions on one line, a step under the tallest | |
 
 A boxed control's side is about 1.3 times its vertical room (a 13pt
 line's ascent and descent are about 15.6pt). A checkbox, radio or switch has
@@ -932,7 +937,7 @@ no bezel to stand in from: its glyph starts at the content edge the text
 above and below it starts at. A quiet button, an action or a toggle button
 has a box that only shows on hover, press or on: where it starts or ends a
 column of content, set `Box.Bleed` (`kit.Action.Bleed`,
-`kit.ToggleButton.Bleed`) so its ink lines up with the text around it while
+`kit.ToggleButton.Bleed`, `kit.ListRow.Bleed`) so its ink lines up with the text around it while
 its fills reach out past it, as Linear's and GitHub's do; between others in
 a bar or a track (a segmented control) it keeps its inset. Leave the bleed's
 room beside it. `layout.CardInsetSize()` and `CardRowInsetSize()` are the
@@ -960,7 +965,7 @@ under the pointer until a `LeaveEvent` for the strip; `InsertAt: &slot` draws a 
 on a tab or list row keeps a cut-off name's extension, "agentl….go", over
 `layout.Label.KeepEnd`), `ListRow` (icon,
 title, meta, trailing nodes; `Selected` + `Active` is the strong
-selection, `Selected` alone the quiet one; `Indent` for trees; `Runs` for
+selection, `Selected` alone the quiet one; `Indent` for trees; `Bleed` puts its content on the node's edges and its fills a step out past them, for rows in a column of content; `Runs` for
 a rich title in `Title`'s place, a run with a zero `Style` taking the
 title's; `Detail` a column after the title — a signature — that a
 `Popover`'s rows line up past their widest title and cut before the

@@ -552,13 +552,14 @@ type Box struct {
 	// keep their focus look.
 	Focused bool
 	// Bleed draws the box, and takes the pointer, that far past the
-	// node's rect on its left and right (a Points or a token Size, such as
-	// ControlInsetSize; nothing in a terminal), so a box that is invisible at
-	// rest (a quiet button's, an action's) keeps its ink on the node's own
-	// edges, lined up with the text above and below it, while its hover,
-	// press and on fills reach out into the gutter around it. A Button
-	// gives up as much of its side inset, so its bezel keeps its size.
-	// Leave room for it beside the node. Terminals ignore it.
+	// node's rect on its left and right (a Points, Steps or token Size,
+	// such as ControlInsetSize; nothing in a terminal), so a box that is
+	// invisible at rest (a quiet button's, an action's, a list row's) keeps
+	// its ink on the node's own edges, lined up with the text above and
+	// below it, while its hover, press, selection and on fills reach out
+	// into the gutter around it. The node gives up as much of its side
+	// padding (a Button its inset), so its box keeps its size. Leave room
+	// for it beside the node. Terminals ignore it.
 	Bleed Size
 }
 
