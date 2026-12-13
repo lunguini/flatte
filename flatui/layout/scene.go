@@ -243,6 +243,25 @@ type ControlOp struct {
 // stroked chevron draws in an icon's box.
 const MenuChevronPoints = 8.5
 
+// A Toggle's indicator in a window, in points: a checkbox's or a radio's
+// square, a switch's track. A GUI draws it from its content box's left
+// edge (a toggle has no side inset: its glyph lines up with the text
+// above and below it), its label a step after it.
+const (
+	CheckPoints        = 14.0
+	SwitchWidthPoints  = 28.0
+	SwitchHeightPoints = 16.0
+)
+
+// ToggleIndicator is the width and height of a toggle's indicator in a
+// window, in points.
+func ToggleIndicator(k ToggleKind) (w, h float64) {
+	if k == ToggleSwitch {
+		return SwitchWidthPoints, SwitchHeightPoints
+	}
+	return CheckPoints, CheckPoints
+}
+
 // CellsOp draws terminal content — a Text leaf's ANSI string, a container's
 // Chrome, or any node the scene does not know — as a grid of Cols×Lines
 // monospace cells from the top-left of Rect. It is how every existing node
@@ -656,11 +675,17 @@ func (p pointMetric) padding(n Node) sidesOf[float64] {
 	case Button:
 		return item
 	case Toggle:
-		if l.Label == "" { // a bare switch or box is its own edge: it lines up with a field's or a button's bezel
-			return sidesOf[float64]{in.Vertical, 0, in.Vertical, 0}
-		}
-		return item
+		// Boxless: no bezel to stand in from, so its glyph starts at the
+		// content edge the text above and below it starts at, and its
+		// line is as tall as the glyph or the label.
+		return s
 	case Input:
+		if l.Multiline && !l.Bare {
+			// A text area's lines stand the room a single line has above
+			// and below it in a field, at the field's side inset.
+			v := p.controlRoom(l.Style)
+			return sidesOf[float64]{v, in.Horizontal, v, in.Horizontal}
+		}
 		if !l.Bare {
 			return item
 		}
@@ -674,6 +699,19 @@ func (p pointMetric) padding(n Node) sidesOf[float64] {
 		}
 	}
 	return s
+}
+
+// controlRoom is the room above and below a single line of text in
+// style in a control (ControlHeight tall), centered: what a text area
+// keeps above its first line and below its last. Without a control
+// height it is the vertical inset.
+func (p pointMetric) controlRoom(style TextStyle) float64 {
+	v := p.Insets.orDefault().Vertical
+	if c := p.ControlHeight; c > 0 && !math.IsInf(c, 0) {
+		_, line := p.text("M", style, 0)
+		v = max((c-line)/2, v)
+	}
+	return v
 }
 
 func (p pointMetric) paddedContent(n Node, nb NodeBase, w, h float64) (sw, sh sized[float64]) {
@@ -725,15 +763,13 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		if !p.DefaultPadding && !(p.ControlHeight > 0 && !math.IsInf(p.ControlHeight, 0)) {
 			return sizedOf[float64](p, n)
 		}
-		tw, th := p.text(l.Label, l.Style, 0)
-		indicator := p.cols(3)
-		if l.Kind == ToggleSwitch {
-			indicator = p.cols(4)
-		}
+		iw, ih := ToggleIndicator(l.Kind)
+		var tw, th float64
 		if l.Label != "" {
-			tw += p.Column
+			tw, th = p.text(l.Label, l.Style, 0)
+			tw += p.Step // a step between the glyph and its label
 		}
-		return p.controlContent(n, l.NodeBase, indicator+tw, max(th, p.Line))
+		return p.paddedContent(n, l.NodeBase, iw+tw, max(th, ih))
 	case Label:
 		if l.Wrap {
 			maxWidth := 0.0 // not known yet: unwrapped

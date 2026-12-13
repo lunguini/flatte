@@ -19,10 +19,14 @@ func TestPointControlsShareMinimumHeight(t *testing.T) {
 		Button{NodeBase: NodeBase{ID: "fixed", H: Points(12)}, Label: "small"},
 		Input{NodeBase: NodeBase{ID: "zero", H: Fixed(0)}},
 	}}, 200, 400, m)
-	for _, id := range []string{"button", "toggle", "input", "icon"} {
+	for _, id := range []string{"button", "input", "icon"} {
 		if got := s.Rects[id].H; got != 32 {
 			t.Errorf("%s height %v", id, got)
 		}
+	}
+	// A toggle is boxless: as tall as its indicator or its line, no more.
+	if got := s.Rects["toggle"].H; got != max(CheckPoints, 16) {
+		t.Errorf("toggle height %v, want its line's", got)
 	}
 	if r := s.Rects["icon"]; r.W != r.H {
 		t.Errorf("auto icon not square: %v", r)
@@ -51,10 +55,13 @@ func TestPointControlHeightGrowsForFontAndAcceptsOverride(t *testing.T) {
 	if s.Rects["normal"].H != 40 {
 		t.Fatalf("theme minimum ignored: %v", s.Rects["normal"])
 	}
-	for _, id := range []string{"large", "field", "toggle"} {
+	for _, id := range []string{"large", "field"} {
 		if s.Rects[id].H != 72 {
 			t.Errorf("%s clips larger text: %v", id, s.Rects[id])
 		}
+	}
+	if s.Rects["toggle"].H != 64 {
+		t.Errorf("toggle clips larger text: %v", s.Rects["toggle"])
 	}
 }
 
@@ -103,6 +110,41 @@ func TestPointDefaultInsetsFollowMetrics(t *testing.T) {
 		}
 		if bw := s.Rects["button"].W - 2*tc.h; bw != 12 { // "OK" in testMetrics
 			t.Errorf("%+v: button width %v", tc.in, bw)
+		}
+	}
+}
+
+// The spacing rules in points: a toggle has no side inset and its label
+// is a step after its indicator; a text area's lines stand the room a
+// single line has in a control, at the control's side inset.
+func TestPointSpacingRules(t *testing.T) {
+	m := testMetrics
+	m.DefaultPadding = true
+	m.ControlHeight = 34
+	m.Step = 8
+	m.Insets = Insets{Vertical: 4, Horizontal: 12, Panel: 12}
+	m.MeasureText = func(s string, _ TextStyle, _ float64) (float64, float64) { return float64(len(s)) * 7, 19 }
+	s := LayoutScene(Col{Align: AlignStart, Children: []Node{
+		Toggle{NodeBase: NodeBase{ID: "box"}, Label: "On"},
+		Toggle{NodeBase: NodeBase{ID: "switch"}, Kind: ToggleSwitch, Label: "On"},
+		Toggle{NodeBase: NodeBase{ID: "bare"}, Kind: ToggleSwitch},
+		Input{NodeBase: NodeBase{ID: "area", H: Points(80)}, Multiline: true, Value: "a"},
+	}}, 300, 400, m)
+	for id, want := range map[string]PointRect{
+		"box":    {W: CheckPoints + 8 + 14, H: 19},
+		"switch": {W: SwitchWidthPoints + 8 + 14, H: 19},
+		"bare":   {W: SwitchWidthPoints, H: SwitchHeightPoints},
+	} {
+		if got := s.Rects[id]; got.W != want.W || got.H != want.H {
+			t.Errorf("%s %vx%v, want %vx%v", id, got.W, got.H, want.W, want.H)
+		}
+	}
+	area := s.Rects["area"]
+	for _, op := range s.Ops {
+		if in, ok := op.(InputOp); ok && in.ID == "area" {
+			if top, left := in.Rect.Y-area.Y, in.Rect.X-area.X; top != (34-19)/2.0 || left != 12 {
+				t.Errorf("text area content at %v,%v from its box, want 12,7.5", left, top)
+			}
 		}
 	}
 }

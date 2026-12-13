@@ -46,17 +46,15 @@ func TestSnapshotControls(t *testing.T) {
 		t.Errorf("disabled default button %v, want it dimmed", c)
 	}
 	box := s.Rects["box"]
-	indW := float64(indicatorCols(layout.ControlCheckbox)) * m.Column
-	if c := at(box.X+12+indW/2-4, box.Y+box.H/2); !near(c, accent, 12) {
+	// A toggle has no side inset: its indicator starts at its left edge.
+	if c := at(box.X+layout.CheckPoints-3, box.Y+box.H/2); !near(c, accent, 12) {
 		t.Errorf("checked checkbox %v, want the accent", c)
 	}
 	on, off := s.Rects["on"], s.Rects["offsw"]
-	swW := float64(indicatorCols(layout.ControlSwitch)) * m.Column
-	// A bare switch has no side padding: it is its own edge.
-	if c := at(on.X+(swW-switchW)/2+3, on.Y+on.H/2); !near(c, accent, 30) {
+	if c := at(on.X+3, on.Y+on.H/2); !near(c, accent, 30) {
 		t.Errorf("switch on %v, want the accent track", c)
 	}
-	if c := at(off.X+(swW-switchW)/2+switchW-3, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.switchTrack().over(darkTheme.bg)), 12) {
+	if c := at(off.X+switchW-3, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.switchTrack().over(darkTheme.bg)), 12) {
 		t.Errorf("switch off %v, want the tinted track", c)
 	}
 	vol := s.Rects["vol"]
@@ -302,9 +300,8 @@ func TestFilledControlStates(t *testing.T) {
 		s := layout.LayoutScene(root(), 30*m.Column, 4*m.Line, m)
 		at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
 		on := s.Rects["on"]
-		swW := float64(indicatorCols(layout.ControlSwitch)) * m.Column
 		knob := switchH - 2*switchKnobInset
-		cx := on.X + (swW-switchW)/2 + switchW - switchKnobInset - knob/2
+		cx := on.X + switchW - switchKnobInset - knob/2
 		if c := at(cx, on.Y+on.H/2); !near(c, color.White, 12) {
 			t.Errorf("appearance %v: the on switch's thumb %v, want white", look, c)
 		}

@@ -899,6 +899,35 @@ column in a terminal), for content set as a control's label is (a
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 
+#### Spacing rules
+
+Every component spaces itself by these rules, in points, from the density's
+tokens (Compact / Regular / Comfortable); the window module's
+`TestSpacingRules` and `TestSpacingContainers` measure them from rendered
+pixels in each density and look, and `TestSpacingCoverage` fails for a kit
+component without a row.
+
+| Rule | Token | C / R / Cf |
+|---|---|---|
+| Step: a `Pad`/`Gap`, the gap control → caption, label → field, between grid rows | `Space[1]` | 6 / 8 / 10 |
+| Boxed control (button, field, menu button, text area): text from its sides | `Sizes.ControlInset` | 8 / 12 / 14 |
+| Boxed control: room above and below its line, centered | (`Control` − line) / 2 | ≈6.2 / 9.2 / 10.2 |
+| Text area: its first line's room from the top, at the side inset | as a single line's | ≈6.2 / 9.2 / 10.2 |
+| Boxless control (checkbox, radio, switch): side inset | none | 0 |
+| Boxless control: glyph → label | step | 6 / 8 / 10 |
+| Boxless control: height | its glyph or line, no control room | 19 at 13pt |
+| Short box (chip, badge, segment in its track): text from its sides, line centered | step | 6 / 8 / 10 |
+| Popover, Flush card: rows' fill from the panel's edges, all four sides | `Sizes.MenuInset` | 5 / 6 / 8 |
+| Card row, menu row: content in its fill | `ControlInset` across, centered down | |
+| Section card: padding, all four sides | step | 6 / 8 / 10 |
+| Icon in a square (action, toggle button) | centered both ways | |
+
+A boxed control's side is about 1.3 times its vertical room (a 13pt
+line's ascent and descent are about 15.6pt). A checkbox, radio or switch has
+no bezel to stand in from: its glyph starts at the content edge the text
+above and below it starts at (`layout.CheckPoints`, `SwitchWidthPoints`,
+`SwitchHeightPoints` are its indicator's size).
+
 ### Components (`flatui/kit`)
 
 Design-system pieces as plain structs whose `Layout()` builds the tree

@@ -115,8 +115,11 @@ func cell(st state, w int) layout.Node {
 	if st.fill {
 		align = layout.AlignStretch
 	}
+	// A step between the sample and its caption in a window, as between a
+	// label and its field (a terminal's caption sits on the next line).
 	return layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(w)}, Align: align, Children: []layout.Node{
 		st.node,
+		space(layout.Steps(1).Cells(0)),
 		layout.NewSpacer(),
 		layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: st.caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorMuted}, Truncate: true},
 	}}

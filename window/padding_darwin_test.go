@@ -105,10 +105,14 @@ func TestNativeRegularControlsUseThemeHeight(t *testing.T) {
 			layout.Input{NodeBase: layout.NodeBase{ID: "bare"}, Bare: true},
 		}}
 		scene := layout.LayoutScene(root, 300, 300, m)
-		for _, id := range []string{"button", "field", "toggle", "icon"} {
+		for _, id := range []string{"button", "field", "icon"} {
 			if scene.Rects[id].H != minimum {
 				t.Errorf("height %v %s %v", minimum, id, scene.Rects[id])
 			}
+		}
+		// A toggle is boxless: its line's height, not a control's.
+		if scene.Rects["toggle"].H >= minimum {
+			t.Errorf("height %v toggle %v: a toggle takes no control room", minimum, scene.Rects["toggle"])
 		}
 		if r := scene.Rects["icon"]; r.W != r.H {
 			t.Fatalf("icon is not square: %v", r)

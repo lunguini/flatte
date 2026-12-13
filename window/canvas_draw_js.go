@@ -826,11 +826,6 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		r = op.Rect
 	}
 	lk := p.theme.look()
-	cols := 3.0
-	if op.Kind == layout.ControlSwitch {
-		cols = 4
-	}
-	areaW := cols * p.metrics.Column
 	cy := r.Y + r.H/2
 	wash := lk.wash(b2f(hot), b2f(down))
 	var ind layout.PointRect
@@ -847,8 +842,8 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	}
 	switch op.Kind {
 	case layout.ControlSwitch:
-		const w, h = 28.0, 16.0
-		ind, rad = layout.PointRect{X: r.X + (areaW-w)/2, Y: cy - h/2, W: w, H: h}, h/2
+		const w, h = layout.SwitchWidthPoints, layout.SwitchHeightPoints
+		ind, rad = layout.PointRect{X: r.X, Y: cy - h/2, W: w, H: h}, h/2
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
 			track, thumb = lk.accent, lk.onAccent
@@ -871,7 +866,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		}
 		p.fillRounded(layout.PointRect{X: kx, Y: cy - knob/2, W: knob, H: knob}, knob/2, colorFromRGBA(p.dim(thumb, op.Disabled)))
 	case layout.ControlRadio:
-		ind, rad = layout.PointRect{X: r.X + (areaW-14)/2, Y: cy - 7, W: 14, H: 14}, 7
+		ind, rad = layout.PointRect{X: r.X, Y: cy - layout.CheckPoints/2, W: layout.CheckPoints, H: layout.CheckPoints}, layout.CheckPoints/2
 		fill := lk.field
 		if op.Checked {
 			fill = lk.accent
@@ -881,7 +876,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 			p.fillRounded(layout.PointRect{X: ind.X + 4.5, Y: ind.Y + 4.5, W: 5, H: 5}, 2.5, colorFromRGBA(p.dim(lk.onAccent, op.Disabled)))
 		}
 	default:
-		ind, rad = layout.PointRect{X: r.X + (areaW-14)/2, Y: cy - 7, W: 14, H: 14}, lk.check
+		ind, rad = layout.PointRect{X: r.X, Y: cy - layout.CheckPoints/2, W: layout.CheckPoints, H: layout.CheckPoints}, lk.check
 		fill := lk.field
 		if op.Checked {
 			fill = lk.accent
@@ -902,7 +897,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		baseline := r.Y + (r.H-(font.ascent+font.descent))/2 + font.ascent
 		p.ctx.Set("font", font.css)
 		p.fill(colorFromRGBA(p.dim(p.roleColor(op.Style), op.Disabled)))
-		p.ctx.Call("fillText", op.Label, r.X+areaW, baseline)
+		p.ctx.Call("fillText", op.Label, r.X+ind.W+p.metrics.Step, baseline)
 	}
 	if op.Focused && !op.Disabled {
 		p.ring(ind, rad)

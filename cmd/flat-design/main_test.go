@@ -629,3 +629,26 @@ func TestVolumeFollowsTheWindowsDrag(t *testing.T) {
 		t.Fatalf("a cancelled drag left the volume at %v, want 0.9", s.volume)
 	}
 }
+
+// TestSpecimenCaptionRhythm: a caption sits one step under its sample in
+// a window, whatever the sample: a boxed control's bezel, a toggle's line.
+func TestSpecimenCaptionRhythm(t *testing.T) {
+	m := layout.Metrics{Column: 7, Line: 19, Step: 8, DefaultPadding: true, ControlHeight: 34,
+		Insets: layout.Insets{Vertical: 4, Horizontal: 12, Panel: 12}}
+	for _, node := range []layout.Node{
+		layout.Button{NodeBase: layout.NodeBase{ID: "s"}, Label: "Commit"},
+		layout.Toggle{NodeBase: layout.NodeBase{ID: "s"}, Label: "Option"},
+		layout.Input{NodeBase: layout.NodeBase{ID: "s", W: layout.Fixed(10)}, Value: "x"},
+	} {
+		root := layout.Col{Children: []layout.Node{cell(state{caption: "Caption", node: node}, 18), layout.NewSpacer()}}
+		s := layout.LayoutScene(root, 400, 200, m)
+		sample := s.Rects["s"]
+		for _, op := range s.Ops {
+			if text, ok := op.(layout.TextOp); ok && text.Text == "Caption" {
+				if gap := text.Rect.Y - (sample.Y + sample.H); gap != m.Step {
+					t.Errorf("%T: caption %v under its sample, want a step", node, gap)
+				}
+			}
+		}
+	}
+}

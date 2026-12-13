@@ -3,16 +3,14 @@ package window
 import (
 	"math"
 
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
 // Control sizes in points.
 const (
-	checkSize = 14.0
-	switchW   = 28.0
-	switchH   = 16.0
+	checkSize = layout.CheckPoints
+	switchW   = layout.SwitchWidthPoints
+	switchH   = layout.SwitchHeightPoints
 )
 
 var white = rgba{1, 1, 1, 1}
@@ -182,28 +180,20 @@ func (p *painter) buttonText(c rgba, op layout.ControlOp) rgba {
 	return p.th.lk.disabled
 }
 
-// indicatorCols is a toggle indicator's terminal width, which its native
-// indicator is centered in and its label follows.
-func indicatorCols(k layout.ControlKind) int {
-	if k == layout.ControlSwitch {
-		return ansi.StringWidth("[ ●]")
-	}
-	return ansi.StringWidth("[x]")
-}
-
+// toggle draws a checkbox, radio or switch: its indicator from the left
+// of its content box (a boxless control has no side inset), centered
+// down, and its label a step after it.
 func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 	r := op.Content
 	if r == (layout.PointRect{}) {
 		r = op.Rect
 	}
-	cols := indicatorCols(op.Kind)
-	areaW := float64(cols) * p.m.Column
 	cy := r.Y + r.H/2
 	var ind CGRect
 	var rad float64
 	switch op.Kind {
 	case layout.ControlSwitch:
-		ind = cgRect(r.X+(areaW-switchW)/2, cy-switchH/2, switchW, switchH)
+		ind = cgRect(r.X, cy-switchH/2, switchW, switchH)
 		rad = switchH / 2
 		lk := p.th.lk
 		track, thumb := lk.field, lk.knob
@@ -236,7 +226,7 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 		cgContextAddEllipseInRect(p.ctx, cgRect(kx, cy-knob/2, knob, knob))
 		cgContextFillPath(p.ctx)
 	case layout.ControlRadio:
-		ind = cgRect(r.X+(areaW-checkSize)/2, cy-checkSize/2, checkSize, checkSize)
+		ind = cgRect(r.X, cy-checkSize/2, checkSize, checkSize)
 		rad = checkSize / 2
 		p.indicatorBox(ind, rad, op, hot, down)
 		if op.Checked {
@@ -246,7 +236,7 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 			cgContextFillPath(p.ctx)
 		}
 	default:
-		ind = cgRect(r.X+(areaW-checkSize)/2, cy-checkSize/2, checkSize, checkSize)
+		ind = cgRect(r.X, cy-checkSize/2, checkSize, checkSize)
 		rad = p.th.lk.check
 		p.indicatorBox(ind, rad, op, hot, down)
 		if op.Checked {
@@ -261,7 +251,7 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 	}
 	if op.Label != "" {
 		f := p.th.styleFont(op.Style)
-		x := r.X + float64(cols+1)*p.m.Column
+		x := r.X + ind.Size.Width + p.m.Step
 		p.line(op.Label, f, x, r.Y, r.H, p.dim(p.roleColor(op.Style), op.Disabled), nil, op.Style.Underline, op.Style.Strikethrough)
 	}
 	if op.Focused && !op.Disabled {
