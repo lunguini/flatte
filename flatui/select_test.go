@@ -88,11 +88,11 @@ func TestSelectCustomButtonKeepsPresentationAcrossOpenAndClosed(t *testing.T) {
 			if op, ok := raw.(layout.ControlOp); ok && op.ID == "choice" {
 				found = true
 				// Open, the menu has the keyboard: the trigger's mark turns up and its ring goes.
-				mark, focused := " ▾", true
+				mark, focused := layout.IconChevronDown, true
 				if open {
-					mark, focused = " ▴", false
+					mark, focused = layout.IconChevronUp, false
 				}
-				if op.Rect.W != 140 || op.Rect.H != 28 || op.Focused != focused || !op.Plain || !op.Default || !op.Style.Bold || op.Label != "One"+mark {
+				if op.Rect.W != 140 || op.Rect.H != 28 || op.Focused != focused || !op.Plain || !op.Default || !op.Style.Bold || op.Label != "One" || op.Chevron != mark {
 					t.Fatalf("open=%v button %+v", open, op)
 				}
 			}
@@ -310,13 +310,13 @@ func TestSelectOpenTriggerIsPressedNotFocused(t *testing.T) {
 	s.SetOptions([]string{"One", "Two"})
 	s.SetSearchable(true)
 	closed := s.Layout("pick", true).(layout.Button)
-	if !closed.Focused || closed.Label != "One ▾" {
+	if !closed.Focused || closed.Label != "One" || closed.Chevron != layout.IconChevronDown {
 		t.Fatalf("closed trigger %+v", closed)
 	}
 	s.Open()
 	row := s.Layout("pick", true).(layout.Row)
 	open := row.Children[0].(layout.Button)
-	if open.Focused || open.Label != "One ▴" {
+	if open.Focused || open.Label != "One" || open.Chevron != layout.IconChevronUp {
 		t.Fatalf("open trigger focused %v, label %q", open.Focused, open.Label)
 	}
 }

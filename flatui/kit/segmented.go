@@ -67,7 +67,7 @@ func (s Segmented) popup() layout.Node {
 	if s.Selected >= 0 && s.Selected < len(s.Options) {
 		label = s.Options[s.Selected]
 	}
-	button := layout.Button{NodeBase: layout.NodeBase{ID: s.ID, Tooltip: s.Tooltip}, Label: label + " ▾", Focused: s.Focused}
+	button := layout.Button{NodeBase: layout.NodeBase{ID: s.ID, Tooltip: s.Tooltip}, Label: label, Chevron: layout.IconChevronDown, Focused: s.Focused}
 	if !s.Open || len(s.Options) == 0 {
 		return button
 	}

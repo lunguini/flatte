@@ -801,6 +801,9 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		p.fill(colorFromRGBA(text))
 		p.ctx.Set("textAlign", "start")
 		p.ctx.Call("fillText", op.Label, content.X+(content.W-width)/2, baseline)
+		if shape, ok := menuChevron(op); ok {
+			p.shape(shape, text)
+		}
 	}
 	if op.Focused && !op.Disabled {
 		p.ring(bez, radius)

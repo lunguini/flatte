@@ -34,6 +34,13 @@ import (
 // its Label there, and a terminal that shows images draws the icon's shape
 // over it, as large as the space allows, in Style's color (reversed when
 // Focused).
+//
+// Chevron, IconChevronDown or IconChevronUp, ends a label button with a
+// menu's mark (a Select, a dropdown): " ▾" or " ▴" after the Label in the
+// terminal; in a GUI a chevron a layout step after the label, its ink
+// the control inset (the label's own inset) from the right edge, in the
+// label's color (ControlOp.Chevron). Other values, and icon buttons, draw
+// none.
 type Button struct {
 	NodeBase
 	Label                      string
@@ -41,6 +48,27 @@ type Button struct {
 	Default, Disabled, Focused bool
 	Icon                       IconName
 	Plain                      bool
+	Chevron                    IconName
+}
+
+// chevron is the menu mark the button ends in: IconChevronDown or
+// IconChevronUp, else IconNone.
+func (b Button) chevron() IconName {
+	if b.Icon != IconNone || (b.Chevron != IconChevronDown && b.Chevron != IconChevronUp) {
+		return IconNone
+	}
+	return b.Chevron
+}
+
+// text is the button's terminal label: its Label and its menu mark.
+func (b Button) text() string {
+	switch b.chevron() {
+	case IconChevronDown:
+		return b.Label + " ▾"
+	case IconChevronUp:
+		return b.Label + " ▴"
+	}
+	return b.Label
 }
 
 // ToggleKind is how a Toggle looks: they differ in look only.
@@ -123,7 +151,7 @@ func (s Slider) value() float64 { return s.snap(s.Value) }
 
 func (b Button) spelling() string {
 	open, closing := b.ends()
-	return open + b.Label + closing
+	return open + b.text() + closing
 }
 
 // ends are the terminal's brackets around a button's label: "[ " and " ]",
@@ -210,9 +238,9 @@ func (b Button) styledSpelling() string {
 	st := b.Style
 	st.Bold = st.Bold || b.Default
 	base := controlStyle(st, b.Disabled)
-	label := base.Render(b.Label)
+	label := base.Render(b.text())
 	if b.Focused && !b.Disabled {
-		label = base.Reverse(true).Render(b.Label)
+		label = base.Reverse(true).Render(b.text())
 	}
 	open, closing := b.ends()
 	return base.Render(open) + label + base.Render(closing)

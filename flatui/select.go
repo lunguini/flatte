@@ -177,12 +177,13 @@ func (s Select) Layout(id string, focused bool) layout.Node {
 // LayoutWithButton renders the dropdown using button's geometry, style,
 // focus and other presentation fields. Its ID identifies both the trigger
 // and the anchored popup (and is the id passed to Click). An empty Label
-// uses the current value and disclosure mark. The supplied button is copied.
+// uses the current value and its menu mark (Button.Chevron: down, up
+// while open). The supplied button is copied.
 func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 	id := button.ID
 	if !s.open {
 		if button.Label == "" {
-			button.Label = s.Value() + " ▾"
+			button.Label, button.Chevron = s.Value(), layout.IconChevronDown
 		}
 		return button
 	}
@@ -190,7 +191,7 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 	// trigger shows it is open, its mark turned up, and no focus ring, so
 	// one ring shows.
 	if button.Label == "" {
-		button.Label = s.Value() + " ▴"
+		button.Label, button.Chevron = s.Value(), layout.IconChevronUp
 	}
 	button.Focused = false
 	rows := s.list.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {

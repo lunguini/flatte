@@ -8,6 +8,26 @@ import (
 	"github.com/lunguini/flatte/internal/iconshape"
 )
 
+// chevronStroke is a chevron icon's line width (iconShape). Its arms
+// run at a slope of one half, so their square ends take chevronCap of
+// ink beyond the end points across (half the stroke times sin(atan ½)).
+const (
+	chevronStroke = 1.5
+	chevronCap    = chevronStroke / 2 / 2.2360679774997896 // ÷ √5
+)
+
+// menuChevron is a menu button's chevron (ControlOp.Chevron), its ink
+// filling op.ChevronRect across and centered in it down; false when it
+// has none.
+func menuChevron(op layout.ControlOp) (cellShape, bool) {
+	r := op.ChevronRect
+	if op.Chevron == layout.IconNone || r.W <= 2*chevronCap {
+		return cellShape{}, false
+	}
+	w := r.W - 2*chevronCap
+	return iconShape(op.Chevron, r.X+chevronCap, r.Y, w, r.H, w)
+}
+
 // iconShape is the shape of a layout.Icon drawn in the rect (x, y, w, h).
 // The first shapes are centered on the first column (where the terminal
 // spells the marker) and on the line, half a line high and no wider than
@@ -21,10 +41,10 @@ func iconShape(name layout.IconName, x, y, w, h, column float64) (cellShape, boo
 	chevron := []point{{cx - s/4, cy - s/2}, {cx + s/4, cy}, {cx - s/4, cy + s/2}}
 	switch name {
 	case layout.IconChevronRight:
-		return cellShape{polys: []poly{{pts: chevron, width: 1.5}}}, true
+		return cellShape{polys: []poly{{pts: chevron, width: chevronStroke}}}, true
 	case layout.IconChevronLeft, layout.IconChevronDown, layout.IconChevronUp:
 		turns := map[layout.IconName]int{layout.IconChevronDown: 1, layout.IconChevronLeft: 2, layout.IconChevronUp: 3}[name]
-		return cellShape{polys: []poly{{pts: rotated(chevron, point{cx, cy}, turns), width: 1.5}}}, true
+		return cellShape{polys: []poly{{pts: rotated(chevron, point{cx, cy}, turns), width: chevronStroke}}}, true
 	case layout.IconDisclosureClosed, layout.IconDisclosureOpen:
 		// A small open chevron, as Finder's and Xcode's outlines turn,
 		// not a filled triangle: right while closed, down while open.

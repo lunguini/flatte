@@ -75,3 +75,31 @@ func glyph(name layout.IconName) string {
 	}
 	return "•"
 }
+
+// MenuChevron ends a composed control that opens a menu (a quiet title
+// bar button of a kit.Icon and a label) as its leading icon starts it: a
+// chevron (about layout.MenuChevronPoints of ink, as a Button's Chevron)
+// a step after the label, then menuChevronEnd points, so its ink is as far
+// in from the right edge as the icon's ink is from the left (an icon's ink
+// sits that far inside its layout.IconSize box). Put it last in a Row
+// whose Gap is a step and whose padding is the same on both sides. up
+// turns it up (the menu open); c is its color. A terminal spells it ▾ or
+// ▴.
+func MenuChevron(up bool, c layout.TextColor) layout.Node {
+	name, text := layout.IconChevronDown, "▾"
+	if up {
+		name, text = layout.IconChevronUp, "▴"
+	}
+	icon := layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(menuChevronBox).Cells(1)}, Name: name, Text: text, Style: layout.TextStyle{Color: c}}
+	end := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(menuChevronEnd).Cells(0), NoPadding: true}}
+	return layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{icon, end}}
+}
+
+// menuChevronBox is MenuChevron's chevron box, in points (whole points, as
+// layout.Points takes): a chevron icon's square stroke ends reach a third
+// of a point past it on either side. menuChevronEnd is the room after it,
+// as a kit.Icon's ink sits about that far inside its box.
+const (
+	menuChevronBox = 8
+	menuChevronEnd = 3
+)

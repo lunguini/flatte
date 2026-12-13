@@ -106,3 +106,30 @@ func TestFileTypeIconsStayInTheirBox(t *testing.T) {
 		}
 	}
 }
+
+// A menu button's chevron fills its ChevronRect across with its ink, the
+// square ends of its stroke included, and centers in it down; a button
+// without one draws none.
+func TestMenuChevronInkFillsItsRect(t *testing.T) {
+	r := layout.PointRect{X: 40.25, Y: 10, W: layout.MenuChevronPoints, H: 26}
+	for _, name := range []layout.IconName{layout.IconChevronDown, layout.IconChevronUp} {
+		s, ok := menuChevron(layout.ControlOp{Chevron: name, ChevronRect: r})
+		if !ok || len(s.polys) != 1 || s.polys[0].width != chevronStroke {
+			t.Fatalf("chevron %d = %+v, %v", name, s, ok)
+		}
+		lo, hi, top, bottom := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+		for _, p := range s.polys[0].pts {
+			lo, hi = min(lo, p.X), max(hi, p.X)
+			top, bottom = min(top, p.Y), max(bottom, p.Y)
+		}
+		if math.Abs(lo-chevronCap-r.X) > 1e-9 || math.Abs(hi+chevronCap-(r.X+r.W)) > 1e-9 {
+			t.Errorf("chevron %d ink %v..%v, want %v..%v", name, lo-chevronCap, hi+chevronCap, r.X, r.X+r.W)
+		}
+		if math.Abs((top+bottom)/2-(r.Y+r.H/2)) > 1e-9 {
+			t.Errorf("chevron %d centered at %v, want %v", name, (top+bottom)/2, r.Y+r.H/2)
+		}
+	}
+	if _, ok := menuChevron(layout.ControlOp{ChevronRect: r}); ok {
+		t.Error("a button without a chevron draws one")
+	}
+}

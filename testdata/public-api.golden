@@ -1057,6 +1057,7 @@ flatui/kit package kit
   func DetailID(id string) string
   func HoldTabs(widths[]float64, i int, gap float64, limit float64, fill bool)[]float64
   func Icon(name layout.IconName, c layout.TextColor) layout.Node
+  func MenuChevron(up bool, c layout.TextColor) layout.Node
   func NameEnd(name string) int
   func OptionID(id string, i int) string
   func ResetAction(id string, tooltip string) layout.Node
@@ -1398,6 +1399,7 @@ flatui/layout package layout
   const ImageContain ImageFit = 0
   const ImageCover ImageFit = 1
   const ImageStretch ImageFit = 2
+  const MenuChevronPoints untyped float = 17/2
   const PointsPerColumn untyped int = 8
   const PointsPerLine untyped int = 16
   const ResizeColumns Resize = 1
@@ -1681,7 +1683,8 @@ flatui/layout package layout
   field Button.Focused bool [order=5]
   field Button.Icon IconName [order=6]
   field Button.Plain bool [order=7]
-  struct Button fields=8 comparable=false
+  field Button.Chevron IconName [order=8]
+  struct Button fields=9 comparable=false
   type Caret struct
   field Caret.X int [order=0]
   field Caret.Y int [order=1]
@@ -1736,7 +1739,9 @@ flatui/layout package layout
   field ControlOp.Icon IconName [order=13]
   field ControlOp.Plain bool [order=14]
   field ControlOp.Content PointRect [order=15]
-  struct ControlOp fields=16 comparable=true
+  field ControlOp.Chevron IconName [order=16]
+  field ControlOp.ChevronRect PointRect [order=17]
+  struct ControlOp fields=18 comparable=true
   type DuplicateIDDiagnostic struct
   field DuplicateIDDiagnostic.ID string [order=0]
   field DuplicateIDDiagnostic.FirstRect Rect [order=1]

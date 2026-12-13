@@ -230,7 +230,18 @@ type ControlOp struct {
 	// Content is the padded label/indicator area. A zero value uses Rect.
 	// Rect retains the outer bezel and full-size centered icon geometry.
 	Content PointRect
+	// Chevron is a menu button's mark (Button.Chevron: IconChevronDown or
+	// IconChevronUp; IconNone: none), drawn in the label's color with its
+	// ink filling ChevronRect across and centered in it down. Content then
+	// excludes it and the gap before it.
+	Chevron     IconName
+	ChevronRect PointRect
 }
+
+// MenuChevronPoints is the width of a menu button's chevron ink
+// (ControlOp.ChevronRect), in points: about half a 13pt line, as a
+// stroked chevron draws in an icon's box.
+const MenuChevronPoints = 8.5
 
 // CellsOp draws terminal content — a Text leaf's ANSI string, a container's
 // Chrome, or any node the scene does not know — as a grid of Cols×Lines
@@ -702,6 +713,9 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		if l.Icon != IconNone {
 			tw, th = p.Line, p.Line
 		}
+		if l.chevron() != IconNone { // a step, then the chevron
+			tw += p.Step + MenuChevronPoints
+		}
 		w, h = p.controlContent(n, l.NodeBase, tw, th)
 		if l.Icon != IconNone && l.W.Kind == SizeAuto && l.H.Kind == SizeAuto {
 			w.Value = h.Value
@@ -965,6 +979,20 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	switch l := n.(type) {
 	case Button:
 		control(ControlOp{ID: l.ID, Kind: ControlButton, Label: l.Label, Icon: l.Icon, Style: l.Style, Default: l.Default, Disabled: l.Disabled, Focused: l.Focused, Plain: l.Plain}, l.box())
+		if c := l.chevron(); c != IconNone {
+			// The chevron's ink ends where the label's inset begins on the
+			// right; the label centers in what is left before the gap.
+			op := p.ops[len(p.ops)-1].(ControlOp)
+			in := op.Content
+			if in == (PointRect{}) {
+				in = op.Rect
+			}
+			op.Content = in
+			op.Chevron = c
+			op.ChevronRect = PointRect{X: in.X + in.W - MenuChevronPoints, Y: in.Y, W: MenuChevronPoints, H: in.H}
+			op.Content.W = max(in.W-MenuChevronPoints-p.m.Step, 0)
+			p.ops[len(p.ops)-1] = op
+		}
 	case Toggle:
 		kind := ControlCheckbox
 		switch l.Kind {

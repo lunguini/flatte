@@ -159,6 +159,9 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 			content = r
 		}
 		p.line(op.Label, f, content.X+(content.W-w)/2, content.Y, content.H, p.buttonText(text, op), nil, op.Style.Underline, op.Style.Strikethrough)
+		if g, ok := menuChevron(op); ok {
+			p.shape(g, p.buttonText(text, op))
+		}
 	}
 	if op.Focused && !op.Disabled {
 		p.ring(bez, rad)
