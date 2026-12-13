@@ -1275,6 +1275,7 @@ flatui/layout package layout
   const BorderNone BorderKind = 0
   const BorderNormal BorderKind = 2
   const BorderRounded BorderKind = 1
+  const CheckPoints untyped float = 14
   const ColorAccent TextColor = 5
   const ColorDanger TextColor = 10
   const ColorDefault TextColor = 0
@@ -1419,6 +1420,8 @@ flatui/layout package layout
   const SizePoints SizeKind = 4
   const SizeSteps SizeKind = 6
   const SizeToken SizeKind = 5
+  const SwitchHeightPoints untyped float = 16
+  const SwitchWidthPoints untyped float = 28
   const TextBody TextRole = 0
   const TextCaption TextRole = 3
   const TextCode TextRole = 7
@@ -1467,6 +1470,7 @@ flatui/layout package layout
   func SolveWithDiagnostics(root Node, width int, height int)(map[string] Rect, []DuplicateIDDiagnostic)
   func Steps(n int) Size
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
+  func ToggleIndicator(k ToggleKind)(w float64, h float64)
   func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)
   method *LineScale.At(y int) float64
