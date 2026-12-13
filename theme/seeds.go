@@ -58,9 +58,11 @@ var (
 	// about 0.75 of the side inset (6.2/9.2/10.2pt), so a control reads
 	// a little wider than tall around its text, never twice. Bars and the
 	// header keep their margin around a control (4/4/4 and 7/7/7pt).
-	regularSizes     = Sizes{Row: 26, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12}
-	compactSizes     = Sizes{Row: 22, Control: 28, Bar: 36, Header: 42, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 8}
-	comfortableSizes = Sizes{Row: 30, Control: 36, Bar: 44, Header: 50, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14}
+	// Toggle glyphs keep one size at every density, as macOS's do: the
+	// density moves the room around them, not the glyph.
+	regularSizes     = Sizes{Row: 26, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12, Check: 14, SwitchWidth: 28, SwitchHeight: 16}
+	compactSizes     = Sizes{Row: 22, Control: 28, Bar: 36, Header: 42, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 8, Check: 14, SwitchWidth: 28, SwitchHeight: 16}
+	comfortableSizes = Sizes{Row: 30, Control: 36, Bar: 44, Header: 50, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14, Check: 14, SwitchWidth: 28, SwitchHeight: 16}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}

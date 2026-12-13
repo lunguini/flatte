@@ -1275,7 +1275,6 @@ flatui/layout package layout
   const BorderNone BorderKind = 0
   const BorderNormal BorderKind = 2
   const BorderRounded BorderKind = 1
-  const CheckPoints untyped float = 14
   const ColorAccent TextColor = 5
   const ColorDanger TextColor = 10
   const ColorDefault TextColor = 0
@@ -1420,8 +1419,6 @@ flatui/layout package layout
   const SizePoints SizeKind = 4
   const SizeSteps SizeKind = 6
   const SizeToken SizeKind = 5
-  const SwitchHeightPoints untyped float = 16
-  const SwitchWidthPoints untyped float = 28
   const TextBody TextRole = 0
   const TextCaption TextRole = 3
   const TextCode TextRole = 7
@@ -1434,6 +1431,7 @@ flatui/layout package layout
   const ToggleRadio ToggleKind = 2
   const ToggleSwitch ToggleKind = 1
   const TokenBar Token = 3
+  const TokenCheck Token = 9
   const TokenControl Token = 2
   const TokenControlInset Token = 8
   const TokenHeader Token = 4
@@ -1441,6 +1439,8 @@ flatui/layout package layout
   const TokenMenuInset Token = 7
   const TokenMenuRow Token = 6
   const TokenRow Token = 1
+  const TokenSwitchHeight Token = 11
+  const TokenSwitchWidth Token = 10
   func Auto() Size
   func BarSize() Size
   func ClampScroll(offset int, viewport int, content int) int
@@ -1470,7 +1470,7 @@ flatui/layout package layout
   func SolveWithDiagnostics(root Node, width int, height int)(map[string] Rect, []DuplicateIDDiagnostic)
   func Steps(n int) Size
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
-  func ToggleIndicator(k ToggleKind)(w float64, h float64)
+  func ToggleIndicator(s theme.Sizes, k ToggleKind)(w float64, h float64)
   func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)
   method *LineScale.At(y int) float64
@@ -2210,7 +2210,10 @@ theme package theme
   field Sizes.MenuRow float64 [order=5]
   field Sizes.MenuInset float64 [order=6]
   field Sizes.ControlInset float64 [order=7]
-  struct Sizes fields=8 comparable=true
+  field Sizes.Check float64 [order=8]
+  field Sizes.SwitchWidth float64 [order=9]
+  field Sizes.SwitchHeight float64 [order=10]
+  struct Sizes fields=11 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

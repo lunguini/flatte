@@ -32,10 +32,14 @@ func neon(s *State) {
 // section's tree, table and card rows (a window at Regular density).
 const collectionsScroll = 168
 
+// spacingRulesScroll is where the Space & shape page shows its spacing
+// rules (a window at Regular density).
+const spacingRulesScroll = 48
+
 // TestGallerySnapshots writes the gallery in a window, dark and light, to
 // compare the kit's look by eye: the Components page at its top and
 // scrolled down, with its overlays and focus showing, in the Neon theme,
-// at its Collections, and the Colors page. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
+// at its Collections, the Colors page, and the spacing rules. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
 func TestGallerySnapshots(t *testing.T) {
 	dir := os.Getenv("FLAT_GALLERY_SNAPSHOTS")
 	if dir == "" {
@@ -52,6 +56,7 @@ func TestGallerySnapshots(t *testing.T) {
 		{"components-neon", func(s *State) { components(s); neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
+		{"spacing-rules", func(s *State) { s.page = pageShape; s.scroll[pageShape] = spacingRulesScroll }},
 	} {
 		for _, look := range []struct {
 			name string

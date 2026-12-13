@@ -46,8 +46,10 @@ func TestSnapshotControls(t *testing.T) {
 		t.Errorf("disabled default button %v, want it dimmed", c)
 	}
 	box := s.Rects["box"]
+	checkSize, _ := layout.ToggleIndicator(m.Sizes, layout.ToggleCheckbox)
+	switchW, _ := layout.ToggleIndicator(m.Sizes, layout.ToggleSwitch)
 	// A toggle has no side inset: its indicator starts at its left edge.
-	if c := at(box.X+layout.CheckPoints-3, box.Y+box.H/2); !near(c, accent, 12) {
+	if c := at(box.X+checkSize-3, box.Y+box.H/2); !near(c, accent, 12) {
 		t.Errorf("checked checkbox %v, want the accent", c)
 	}
 	on, off := s.Rects["on"], s.Rects["offsw"]
@@ -300,6 +302,7 @@ func TestFilledControlStates(t *testing.T) {
 		s := layout.LayoutScene(root(), 30*m.Column, 4*m.Line, m)
 		at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
 		on := s.Rects["on"]
+		switchW, switchH := layout.ToggleIndicator(m.Sizes, layout.ToggleSwitch)
 		knob := switchH - 2*switchKnobInset
 		cx := on.X + switchW - switchKnobInset - knob/2
 		if c := at(cx, on.Y+on.H/2); !near(c, color.White, 12) {

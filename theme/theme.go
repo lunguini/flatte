@@ -220,6 +220,10 @@ type Sizes struct {
 	// twice as roomy across as it is tall. Zero takes the spacing
 	// scale's second step.
 	ControlInset float64
+	// Check is a checkbox's or a radio's square, and SwitchWidth and
+	// SwitchHeight a switch's track (layout.ToggleIndicator). A toggle has no side inset: its glyph lines up
+	// with the text above and below it, its label a step after it.
+	Check, SwitchWidth, SwitchHeight float64
 }
 
 // Radii are corner radii in points.

@@ -243,23 +243,18 @@ type ControlOp struct {
 // stroked chevron draws in an icon's box.
 const MenuChevronPoints = 8.5
 
-// A Toggle's indicator in a window, in points: a checkbox's or a radio's
-// square, a switch's track. A GUI draws it from its content box's left
-// edge (a toggle has no side inset: its glyph lines up with the text
-// above and below it), its label a step after it.
-const (
-	CheckPoints        = 14.0
-	SwitchWidthPoints  = 28.0
-	SwitchHeightPoints = 16.0
-)
-
-// ToggleIndicator is the width and height of a toggle's indicator in a
-// window, in points.
-func ToggleIndicator(k ToggleKind) (w, h float64) {
+// ToggleIndicator is the width and height in points of a toggle's
+// indicator in a window at the sizes s (theme.Sizes.Check, SwitchWidth,
+// SwitchHeight; the regular sizes where s has none): a checkbox's or a
+// radio's square, a switch's track. A GUI draws it from its content
+// box's left edge (a toggle has no side inset: its glyph lines up with
+// the text above and below it), its label a step after it.
+func ToggleIndicator(s theme.Sizes, k ToggleKind) (w, h float64) {
 	if k == ToggleSwitch {
-		return SwitchWidthPoints, SwitchHeightPoints
+		return tokenPoints(s, TokenSwitchWidth), tokenPoints(s, TokenSwitchHeight)
 	}
-	return CheckPoints, CheckPoints
+	c := tokenPoints(s, TokenCheck)
+	return c, c
 }
 
 // CellsOp draws terminal content — a Text leaf's ANSI string, a container's
@@ -763,7 +758,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		if !p.DefaultPadding && !(p.ControlHeight > 0 && !math.IsInf(p.ControlHeight, 0)) {
 			return sizedOf[float64](p, n)
 		}
-		iw, ih := ToggleIndicator(l.Kind)
+		iw, ih := ToggleIndicator(p.Sizes, l.Kind)
 		var tw, th float64
 		if l.Label != "" {
 			tw, th = p.text(l.Label, l.Style, 0)

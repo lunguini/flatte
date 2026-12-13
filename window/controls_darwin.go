@@ -6,13 +6,6 @@ import (
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
-// Control sizes in points.
-const (
-	checkSize = layout.CheckPoints
-	switchW   = layout.SwitchWidthPoints
-	switchH   = layout.SwitchHeightPoints
-)
-
 var white = rgba{1, 1, 1, 1}
 
 // control draws a ControlOp: hover and press are the host's (the painter's
@@ -191,8 +184,10 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 	cy := r.Y + r.H/2
 	var ind CGRect
 	var rad float64
+	checkSize, _ := layout.ToggleIndicator(p.m.Sizes, layout.ToggleCheckbox)
 	switch op.Kind {
 	case layout.ControlSwitch:
+		switchW, switchH := layout.ToggleIndicator(p.m.Sizes, layout.ToggleSwitch)
 		ind = cgRect(r.X, cy-switchH/2, switchW, switchH)
 		rad = switchH / 2
 		lk := p.th.lk

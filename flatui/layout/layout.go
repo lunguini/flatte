@@ -139,6 +139,9 @@ const (
 	TokenMenuRow                       // popover and menu rows (30)
 	TokenMenuInset                     // a popover list's inset from its edges (6)
 	TokenControlInset                  // a control's label inset from its sides (12)
+	TokenCheck                         // a checkbox's or a radio's square (14)
+	TokenSwitchWidth                   // a switch's track width (28)
+	TokenSwitchHeight                  // a switch's track height (16)
 	tokenEnd
 )
 
@@ -186,6 +189,12 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.MenuInset
 	case TokenControlInset:
 		return s.ControlInset
+	case TokenCheck:
+		return s.Check
+	case TokenSwitchWidth:
+		return s.SwitchWidth
+	case TokenSwitchHeight:
+		return s.SwitchHeight
 	}
 	return 0
 }

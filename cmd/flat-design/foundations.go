@@ -126,8 +126,10 @@ func typePage(t *theme.Theme) layout.Node {
 }
 
 // shapePage is the spacing, size, radius and stroke scales, each a table
-// of its tokens: the name, the value, the step drawn to scale, and its use.
-func shapePage(t *theme.Theme, g bool) layout.Node {
+// of its tokens: the name, the value, the step drawn to scale, and its use;
+// then the spacing rules the components keep to, each with live samples
+// whose captions give the room the current density takes.
+func shapePage(t *theme.Theme, pageW int, g bool) layout.Node {
 	bar := func(name string, pts float64, about string) []layout.Node {
 		w := layout.Fixed(max(int(pts/4), 1))
 		if g {
@@ -153,10 +155,63 @@ func shapePage(t *theme.Theme, g bool) layout.Node {
 			bar("row", sz.Row, "list, tree and tab rows"), bar("control", sz.Control, "buttons, fields"), bar("bar", sz.Bar, "pane headers, tab strips"),
 			bar("header", sz.Header, "the window header"), bar("icon", sz.Icon, "icons in rows"),
 			bar("menu-row", sz.MenuRow, "popover and menu rows"), bar("menu-inset", sz.MenuInset, "a popover's list inset"),
-			bar("control-inset", sz.ControlInset, "a control's label from its sides")),
+			bar("control-inset", sz.ControlInset, "a control's label from its sides"),
+			bar("check", sz.Check, "a checkbox's or a radio's square"), bar("switch-width", sz.SwitchWidth, "a switch's track"),
+			bar("switch-height", sz.SwitchHeight, "a switch's track height")),
 		scale("Radius and strokes", "Corners by the shape dial, and the lines' weights.",
 			bar("radius-sm", r.Sm, "rows, tabs, badges"), bar("radius-md", r.Md, "controls"), bar("radius-lg", r.Lg, "popovers"),
 			bar("divider", st.Divider, "separators"), bar("focus", st.Focus, "the focus ring")),
+		spacingRules(t, pageW),
+	)
+}
+
+// spacingRules are the rules every component's spacing keeps to, each
+// over live samples (the spacing test measures them in a window at every
+// density and look). The numbers are the current density's: room is the
+// space above and below a line in a control, (control - body line) / 2.
+func spacingRules(t *theme.Theme, w int) layout.Node {
+	sz, step := t.Size, t.Space[1]
+	room := (sz.Control - t.Type.Body.Line) / 2
+	pt := func(v float64) string { return fmt.Sprintf("%gpt", v) }
+	field := layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(defaultCellW)}, Value: "main.go"}
+	area := layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(30), H: layout.Fixed(3)}, Multiline: true, Wrap: true, Value: "First line\nsecond line"}
+	toggle := func(kind layout.ToggleKind, label string) layout.Node {
+		return layout.Toggle{Kind: kind, Label: label, Checked: true}
+	}
+	labelled := func(caption string, n layout.Node) layout.Node {
+		return layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
+			layout.Label{Text: caption, Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorSecondary}}, n}}
+	}
+	card := kit.Section{Card: true, Children: []layout.Node{layout.Label{Text: "Padded alike"}, layout.Label{Text: "on every side"}}}.Layout()
+	rows := kit.Section{Card: true, Flush: true, Children: []layout.Node{
+		kit.CardRow{Selected: true, Children: []layout.Node{layout.Label{Text: "Selected row"}}}.Layout(),
+		kit.CardRow{Children: []layout.Node{layout.Label{Text: "Row"}}}.Layout(),
+	}}.Layout()
+	return section("sec:spacing-rules", "Spacing rules",
+		"Every component keeps to these, on the 4pt grid, at every density; the numbers are this density's.",
+		specimen("Boxed controls", fmt.Sprintf("A button's, a field's or a select's text stands control-inset (%s) in from its sides, centred in its height: %s above and below.",
+			pt(sz.ControlInset), pt(room)), w,
+			state{caption: "Button: " + pt(sz.ControlInset) + " sides", node: layout.Button{Label: "Commit", Default: true}},
+			state{caption: "Field: " + pt(sz.ControlInset) + " sides", node: field},
+			state{caption: "Chip: a step, " + pt(step), node: kit.Chip{Text: "Open", Icon: layout.IconFile}.Layout()},
+		),
+		specimen("Text area", fmt.Sprintf("Its first line takes a single line's room (%s) from the top, as a field's does; its sides keep control-inset.", pt(room)), w,
+			state{caption: "First line " + pt(room) + " down", w: 30, node: area},
+		),
+		specimen("Boxless controls", fmt.Sprintf("A checkbox, a radio or a switch has no side inset, so its glyph lines up with the text above and below it; its label is a step (%s) after the glyph.", pt(step)), w,
+			state{caption: "Glyph on the caption's edge", w: 28, node: toggle(layout.ToggleCheckbox, "Checkbox")},
+			state{caption: "Label a step after", w: 28, node: toggle(layout.ToggleRadio, "Radio")},
+			state{caption: "As tall as its line", w: 28, node: toggle(layout.ToggleSwitch, "Switch")},
+		),
+		specimen("Containers", fmt.Sprintf("A card pads its content alike on every side (a step, %s). A picked row's fill stands menu-inset (%s) inside the card, its text control-inset (%s) inside the fill.",
+			pt(step), pt(sz.MenuInset), pt(sz.ControlInset)), w,
+			state{caption: "Card: " + pt(step) + " all round", w: 24, fill: true, node: card},
+			state{caption: "Rows: " + pt(sz.MenuInset) + " then " + pt(sz.ControlInset), w: 24, fill: true, node: rows},
+		),
+		specimen("Rhythm", fmt.Sprintf("One step (%s) between a label and its control, and between a sample and its caption.", pt(step)), w,
+			state{caption: "Label, a step, field", w: 28, node: labelled("Branch name", field)},
+			state{caption: "Label, a step, switch", w: 28, node: labelled("Autosave", toggle(layout.ToggleSwitch, "On"))},
+		),
 	)
 }
 

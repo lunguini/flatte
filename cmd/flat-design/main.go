@@ -437,7 +437,7 @@ func View(s *State, ctx flatte.RenderContext) flatte.Frame {
 	case pageType:
 		page = typePage(t)
 	case pageShape:
-		page = shapePage(t, ctx.Graphical)
+		page = shapePage(t, w, ctx.Graphical)
 	case pageIcons:
 		page = iconsPage(w)
 	case pageComponents:

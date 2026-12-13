@@ -25,7 +25,7 @@ func TestPointControlsShareMinimumHeight(t *testing.T) {
 		}
 	}
 	// A toggle is boxless: as tall as its indicator or its line, no more.
-	if got := s.Rects["toggle"].H; got != max(CheckPoints, 16) {
+	if got := s.Rects["toggle"].H; got != 16 /* the line's; the 14pt check is shorter */ {
 		t.Errorf("toggle height %v, want its line's", got)
 	}
 	if r := s.Rects["icon"]; r.W != r.H {
@@ -122,6 +122,9 @@ func TestPointSpacingRules(t *testing.T) {
 	m.DefaultPadding = true
 	m.ControlHeight = 34
 	m.Step = 8
+	// The glyphs are theme.Sizes tokens: a theme that changes them moves
+	// the layout with it.
+	m.Sizes.Check, m.Sizes.SwitchWidth, m.Sizes.SwitchHeight = 15, 30, 21
 	m.Insets = Insets{Vertical: 4, Horizontal: 12, Panel: 12}
 	m.MeasureText = func(s string, _ TextStyle, _ float64) (float64, float64) { return float64(len(s)) * 7, 19 }
 	s := LayoutScene(Col{Align: AlignStart, Children: []Node{
@@ -131,9 +134,9 @@ func TestPointSpacingRules(t *testing.T) {
 		Input{NodeBase: NodeBase{ID: "area", H: Points(80)}, Multiline: true, Value: "a"},
 	}}, 300, 400, m)
 	for id, want := range map[string]PointRect{
-		"box":    {W: CheckPoints + 8 + 14, H: 19},
-		"switch": {W: SwitchWidthPoints + 8 + 14, H: 19},
-		"bare":   {W: SwitchWidthPoints, H: SwitchHeightPoints},
+		"box":    {W: 15 + 8 + 14, H: 19},
+		"switch": {W: 30 + 8 + 14, H: 21},
+		"bare":   {W: 30, H: 21},
 	} {
 		if got := s.Rects[id]; got.W != want.W || got.H != want.H {
 			t.Errorf("%s %vx%v, want %vx%v", id, got.W, got.H, want.W, want.H)

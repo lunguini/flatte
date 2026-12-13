@@ -830,6 +830,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	wash := lk.wash(b2f(hot), b2f(down))
 	var ind layout.PointRect
 	var rad float64
+	check, _ := layout.ToggleIndicator(p.metrics.Sizes, layout.ToggleCheckbox)
 	box := func(fill rgba, outline bool) {
 		p.fillRounded(ind, rad, colorFromRGBA(p.dim(wash.over(fill), op.Disabled)))
 		if !op.Checked && outline {
@@ -842,7 +843,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	}
 	switch op.Kind {
 	case layout.ControlSwitch:
-		const w, h = layout.SwitchWidthPoints, layout.SwitchHeightPoints
+		w, h := layout.ToggleIndicator(p.metrics.Sizes, layout.ToggleSwitch)
 		ind, rad = layout.PointRect{X: r.X, Y: cy - h/2, W: w, H: h}, h/2
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
@@ -866,7 +867,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		}
 		p.fillRounded(layout.PointRect{X: kx, Y: cy - knob/2, W: knob, H: knob}, knob/2, colorFromRGBA(p.dim(thumb, op.Disabled)))
 	case layout.ControlRadio:
-		ind, rad = layout.PointRect{X: r.X, Y: cy - layout.CheckPoints/2, W: layout.CheckPoints, H: layout.CheckPoints}, layout.CheckPoints/2
+		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, check/2
 		fill := lk.field
 		if op.Checked {
 			fill = lk.accent
@@ -876,7 +877,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 			p.fillRounded(layout.PointRect{X: ind.X + 4.5, Y: ind.Y + 4.5, W: 5, H: 5}, 2.5, colorFromRGBA(p.dim(lk.onAccent, op.Disabled)))
 		}
 	default:
-		ind, rad = layout.PointRect{X: r.X, Y: cy - layout.CheckPoints/2, W: layout.CheckPoints, H: layout.CheckPoints}, lk.check
+		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, lk.check
 		fill := lk.field
 		if op.Checked {
 			fill = lk.accent

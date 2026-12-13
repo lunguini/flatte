@@ -511,10 +511,11 @@ func (r *rig) measureBoxless(c spacingCase) ([]string, measured) {
 	if gap := line.X - (glyph.X + glyph.W); math.Abs(gap-r.step()) > spacingTol {
 		bad = append(bad, fmt.Sprintf("label %.2fpt after the glyph, want a step (%.2f)", gap, r.step()))
 	}
-	indH := layout.CheckPoints
+	kind := layout.ToggleCheckbox
 	if strings.HasPrefix(c.name, "switch") {
-		indH = layout.SwitchHeightPoints
+		kind = layout.ToggleSwitch
 	}
+	_, indH := layout.ToggleIndicator(r.m.Sizes, kind)
 	if want := max(indH, r.pitch(layout.TextStyle{})); math.Abs(tg.H-want) > spacingTol {
 		bad = append(bad, fmt.Sprintf("%.2fpt tall, want its line's %.2f (no control room)", tg.H, want))
 	}
