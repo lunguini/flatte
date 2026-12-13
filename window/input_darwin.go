@@ -27,7 +27,7 @@ func (p *painter) input(op layout.InputOp) {
 			}
 			lk := p.th.lk
 			rad := min(lk.radius, field.Size.Height/2)
-			hot := p.hovered == op.ID || p.hovered == clearHoverID(op.ID)
+			hot := op.ID != "" && (p.hovered == op.ID || p.hovered == clearHoverID(op.ID))
 			fill, outline, width := lk.fieldLook(op.Focused, hot, p.th.text)
 			if op.Focused {
 				p.fill(fill)

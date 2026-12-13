@@ -206,10 +206,15 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			fx.Quit()
 		}
 	case flatte.MouseEvent:
+		// A window follows a drag on the slider to its release (or Escape,
+		// which brings back the old value), whatever the pointer crosses.
+		if e.HasValue && e.Target == idVolume {
+			s.volume = e.Value
+		}
 		if s.scrollMouse(e) || e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
 			return
 		}
-		if e.Target == idVolume {
+		if e.Target == idVolume && !e.HasValue {
 			s.volume = layout.Slider{}.ValueAt(e.X-e.TargetRect.X, e.TargetRect.W)
 		}
 		click(s, e.Target)

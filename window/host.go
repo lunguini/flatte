@@ -118,6 +118,8 @@ type surface struct {
 	// drag is the ID of the Input a left-button drag began on: pointer
 	// events report carets for it until the button is released.
 	drag string
+	// slide is the slider a left-button drag began on (see sliderMouse).
+	slide *sliderDrag
 	// goal is the x a run of vertical caret moves keeps, for the Input goalID
 	// whose caret the last move left at goalCaret.
 	goal      float64

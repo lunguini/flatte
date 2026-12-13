@@ -226,8 +226,11 @@ func handleMouse(s *State, m flatte.MouseEvent) {
 		switch {
 		case m.Action == flatte.MouseRelease || m.Button != flatte.MouseLeft:
 			s.dragging = false
+			if m.Cancel { // Escape in a window: the value before the press
+				s.settings.Volume = m.Value
+			}
 		case m.Action == flatte.MouseMotion:
-			s.settings.Volume = layout.Slider{}.ValueAt(m.X-s.volumeRect.X, s.volumeRect.W)
+			s.settings.Volume = volumeAt(m, s.volumeRect)
 		}
 		return
 	}
@@ -260,11 +263,21 @@ func handleMouse(s *State, m flatte.MouseEvent) {
 			}
 		case fieldVolume:
 			s.dragging, s.volumeRect = true, m.TargetRect
-			s.settings.Volume = layout.Slider{}.ValueAt(m.X-m.TargetRect.X, m.TargetRect.W)
+			s.settings.Volume = volumeAt(m, m.TargetRect)
 		default:
 			activate(s)
 		}
 	}
+}
+
+// volumeAt is the volume a press or drag m asks for on the slider at rect: a
+// window gives the value under the pointer, exact along the knob's travel; a
+// terminal's cell is mapped across the slider.
+func volumeAt(m flatte.MouseEvent, rect layout.Rect) float64 {
+	if m.HasValue {
+		return m.Value
+	}
+	return layout.Slider{}.ValueAt(m.X-rect.X, rect.W)
 }
 
 // labelWidth is the width of the left column of field names.

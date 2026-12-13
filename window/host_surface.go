@@ -28,6 +28,10 @@ func (s *surface) resize(width, height float64) {
 // backend's layout, keeping the x a run of vertical moves started at.
 func (s *surface) key(ev flatte.KeyEvent) {
 	h := s.h
+	// Escape during a slider drag puts the value back, and is not the app's.
+	if ev.Key == flatte.KeyEscape && ev.Mod == 0 && s.cancelSlide() {
+		return
+	}
 	// ⌘C copies selected label text; with none it is the app's.
 	if ev == copyKey && s.copySelection() {
 		return
@@ -63,7 +67,7 @@ func menuEventForKey(menus []flatte.Menu, key flatte.KeyEvent) (flatte.MenuEvent
 
 // control is the control with id in the scene; ok is false when there is
 // none or it is disabled.
-func (s *surface) control(id string) (layout.ControlOp, bool) { //nolint:unparam // the op, for callers that act on it
+func (s *surface) control(id string) (layout.ControlOp, bool) {
 	if id == "" {
 		return layout.ControlOp{}, false
 	}
@@ -112,6 +116,9 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 	inputHovered := false
 	if x >= 0 && y >= 0 {
 		id, _ = scene.HitTest(x, y)
+		if op, ok := s.sliderAt(scene, x, y, id); ok {
+			id = op.ID // the sliver a press would grab
+		}
 		tooltip = scene.TooltipAt(x, y)
 		if input, ok := s.input(id); ok {
 			inputHovered = true
@@ -134,6 +141,9 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 				id = ""
 			}
 		}
+	}
+	if d := s.slide; d != nil && !d.cancelled {
+		id, shape = d.id, pointerHand // a dragged slider is held wherever the pointer is
 	}
 	if shape == pointerArrow {
 		if _, _, ok := s.selectableAt(x, y); ok {

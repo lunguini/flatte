@@ -89,8 +89,27 @@ func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action fl
 	if dragging {
 		id, r = s.drag, scene.Rects[s.drag]
 	}
+	// A drag that began on a slider stays on it, wherever the pointer goes,
+	// carrying the value under it; a press the slider's sliver grabs is the
+	// slider's.
+	var slider layout.ControlOp
+	sliding, swallow := false, false
+	if button == flatte.MouseLeft && !mod.Contains(flatte.ModCtrl) {
+		if action == flatte.MousePress {
+			slider, sliding = s.sliderPress(scene, x, y, id)
+		} else {
+			slider, sliding = s.sliderDragged(x, y)
+		}
+		if sliding {
+			id, r = slider.ID, scene.Rects[slider.ID]
+			swallow = s.slide.cancelled
+		}
+	}
 	ev := s.pointerAt(x, y, id, r)
 	ev.Button, ev.Action, ev.Mod, ev.Clicks = button, action, mod, max(clicks, 1)
+	if sliding {
+		ev.Value, ev.HasValue = sliderValueAt(slider, x), true
+	}
 	if action == flatte.MousePress && s.tip.text != "" && !s.tip.off {
 		// A press hides the tooltip until the pointer moves to another.
 		if s.tip.shown(s.now()) {
@@ -123,7 +142,7 @@ func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action fl
 		}
 	}
 	if button == flatte.MouseLeft && action == flatte.MouseRelease {
-		s.drag = ""
+		s.drag, s.slide = "", nil
 	}
 	// A control shows pressed while the left button is down on it.
 	if button == flatte.MouseLeft {
@@ -152,7 +171,9 @@ func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action fl
 			s.invalidate()
 		}
 	}
-	h.handle(ev)
+	if !swallow { // what is left of a cancelled drag is nobody's
+		h.handle(ev)
+	}
 }
 
 func (s *surface) hit(x, y float64) string {
