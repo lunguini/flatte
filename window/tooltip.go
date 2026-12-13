@@ -31,7 +31,9 @@ const (
 	tipBelow  = 18
 	tipAbove  = 6
 	tipMargin = 4
-	tipMaxW   = 320
+	// tipMaxW is the widest a tooltip's text runs before it wraps: about
+	// 45 characters of meta text, a calm line to read at a glance.
+	tipMaxW = 280
 )
 
 // withTip is scene with p's tooltip drawn over it: a raised bubble near
@@ -43,24 +45,23 @@ func (s *surface) withTip(scene layout.Scene, p presentation) layout.Scene {
 		return scene
 	}
 	m := s.h.metrics
-	bubble := func() layout.Node {
+	// The text stands the menu inset in from the top and bottom and a
+	// step from the sides (the design's tokens, so density restyles it):
+	// a little wider than tall around it, as a control's label is.
+	padY, padX := tokenOr(m.Sizes.MenuInset, 6), tokenOr(m.Step, 8)
+	bubble := func(w float64) layout.Col {
+		edge := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(int(math.Round(padY))), NoPadding: true}}
+		side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(int(math.Round(padX))), NoPadding: true}}
+		text := layout.Label{NodeBase: layout.NodeBase{W: layout.Points(int(math.Ceil(w)))}, Text: p.tip, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true}
 		return layout.Col{
-			NodeBase: layout.NodeBase{ID: "tip", NoPadding: true, PadLeft: 1, PadRight: 1, Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
-			Children: []layout.Node{layout.Label{NodeBase: layout.NodeBase{W: layout.Points(0)}, Text: p.tip, Style: layout.TextStyle{Role: layout.TextMeta}}},
+			NodeBase: layout.NodeBase{ID: "tip", NoPadding: true, Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
+			Children: []layout.Node{edge, layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{side, text, side}}, edge},
 		}
 	}
 	// Measure the bubble at the text's width (bounded), then place it.
 	w, _ := tipTextSize(m, p.tip)
-	w = min(w, tipMaxW, s.width-2*tipMargin)
-	label := func(n layout.Node) layout.Node {
-		c := n.(layout.Col)
-		l := c.Children[0].(layout.Label)
-		l.W = layout.Points(int(math.Ceil(w)))
-		l.Wrap = true
-		c.Children[0] = l
-		return c
-	}
-	probe := layout.LayoutScene(layout.Row{Align: layout.AlignStart, Children: []layout.Node{label(bubble())}}, s.width, s.height, m)
+	w = max(min(w, tipMaxW, s.width-2*tipMargin-2*padX), 0)
+	probe := layout.LayoutScene(layout.Row{Align: layout.AlignStart, Children: []layout.Node{bubble(w)}}, s.width, s.height, m)
 	r := probe.Rects["tip"]
 	x := min(max(p.tipX, tipMargin), s.width-r.W-tipMargin)
 	y := p.tipY + tipBelow
@@ -71,13 +72,21 @@ func (s *surface) withTip(scene layout.Scene, p presentation) layout.Scene {
 	x = max(x, 0)
 	// A layer of its own at the place, so it is drawn as popovers are:
 	// raised, its edge a hairline and its shadow the elevation.
-	tip := label(bubble()).(layout.Col)
+	tip := bubble(w)
 	tip.Overlay = true
 	tip.At = &layout.Point{X: math.Round(x) / m.Column, Y: math.Round(y) / m.Line}
 	placed := layout.LayoutScene(layout.Col{Children: []layout.Node{tip}}, s.width, s.height, m)
 	out := scene
 	out.Ops = append(append([]layout.Op(nil), scene.Ops...), placed.Ops...)
 	return out
+}
+
+// tokenOr is v, or or when the metrics have none.
+func tokenOr(v, or float64) float64 {
+	if v > 0 {
+		return v
+	}
+	return or
 }
 
 // tipTextSize is the tooltip text's natural size in the window's metrics.

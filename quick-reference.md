@@ -721,12 +721,14 @@ follow them when composing beyond the kit:
 - **Selection is one role, the accent's tint.** A selected list, tree or
   table row, a menu's or popover's highlighted row, a picked card and a
   `Select`'s choice all take `FillSelection` (`Palette.SelectionActive`,
-  the content mixed toward the accent) while their list has focus, and
-  `FillSelectionInactive` (`SelectionInactive`, the content mixed
-  `theme.SelectionInactiveMix` toward the accent: a lighter step of the
-  same hue) when it has not; `FillSelectionRaised` is that step on a
-  raised card. Both derive from the accent in every theme and seed, so
-  no selection turns a neutral gray. A slider's or progress bar's track
+  the accent's tint in its own hue, standing off the content, the
+  chrome, a popover and a tinted card by `theme.SelectionContrast`,
+  1.6:1, with text at 4.5:1 or more on it) while their list has focus,
+  and `FillSelectionInactive` (`SelectionInactive`, a quieter tint that
+  still stands off them by `theme.SelectionInactiveContrast`, 1.3:1)
+  when it has not; `FillSelectionRaised` is the same on a raised card.
+  Both derive from the accent in every theme and seed, so no selection
+  turns a neutral gray. A slider's or progress bar's track
   is a neutral groove, not the selection.
 - **Text reads at high contrast**: body text about 19:1 (light) and
   14.6:1 (dark) on content, secondary text above 9:1, code colors 7:1 or
@@ -888,7 +890,8 @@ two columns in a terminal), which `kit.Icon` and a `ListRow`'s glyph take.
 Per density (Compact / Regular / Comfortable) the sizes are: row 22/26/30,
 control 24/30/34, bar 30/38/42, header 38/44/48, menu row 26/30/34, and
 `Sizes.ControlInset`, a control's label inset left and right (a button's,
-a field's text, an item row's), 6/12/14.
+a field's text, an item row's), 6/10/13: about 1.4 times the room
+above and below the label, never twice it.
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 
@@ -936,7 +939,7 @@ button with a short `Label` or an `Icon`: a control-sized square in a
 window, bare while off and pressed in (`FillInset`) while `On`; flipping it on a click, Space or Enter is
 the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text; a neutral one is lifted like a button, a toned one on its tone's tint), `Section`, `Divider` (a titled line between a list's
 groups),
-`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent with `NameTip` as its tooltip, and `Reset` — a `kit.ResetAction(id, tooltip)`, a small round button, while the value is not its default — shows in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge; the words are the app's), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card a little inside its sides and hairlines while their text sits where a plain card's does), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room, or over it with `Over`, centered on it and level with its top, so a title bar's search field opens into its results as one surface, its `Field` row at the field's height — as tall as its content, `Width`
+`Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent with `NameTip` as its tooltip, and `Reset` — a `kit.ResetAction(id, tooltip)`, a small round button, while the value is not its default — shows in a gutter at the row's end that is always kept, so a change moves nothing and every row's control ends at one edge; the words are the app's), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) spans the card the menu inset (`layout.MenuInsetSize()`) inside its sides and hairlines, as a popover's rows do, their text a step further in, never nearer the fill's edge than the fill is to the card's), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room, or over it with `Over`, centered on it and level with its top, so a title bar's search field opens into its results as one surface, its `Field` row at the field's height — as tall as its content, `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the
 top a `Header` line — a mode switch, a status, actions, a cell apart —
 an optional `Field` — a quick open's query, spanning the panel; an `Input` is drawn bare, a bar tall, its text in line with the rows' and a hairline under it, so the panel is the field, `FieldIcon` (a search glass) before it in the rows' icon column —
@@ -1620,7 +1623,7 @@ fill on an unfilled strip, a plain gap between them (`Tabs.Gap`); the
 background tabs get the `FillInactive` wash over it; `Tabs.Plain` leaves the active tab's
 name unbolded. `kit.ListRow.Plain` does so for a selected row, `Strong` makes any row bold.
 `kit.PaneHeader.Bare` leaves a header on its pane's own surface,
-and `Box.Tight` gives a `Round` box the control radius tabs have, `Box.Pill` fully round ends (a circle when square: a small round button), and `Box.InsetRight` stops a box's drawing short of its right side (a card with a gutter beside it), `Box.InsetX` draws it inside both sides (a card row's selection). Terminals draw nothing for it, so mark the
+and `Box.Tight` gives a `Round` box the control radius tabs have, `Box.Pill` fully round ends (a circle when square: a small round button), and `Box.InsetRight` stops a box's drawing short of its right side (a card with a gutter beside it), `Box.InsetX` draws it inside both sides (an option's fill inside a track), `Box.Focused` rings it as a focused control is ringed — one ring around a control made of several nodes (a `kit.Segmented`'s track), the controls inside drawing none of their own in a GUI. Terminals draw nothing for it, so mark the
 node another way there as well (bold, a glyph). `Box.Flat` squares the two
 corners along one side of a `Round` box (`Flat: layout.SideBottom` rounds
 only the top, for a tab or a tab bar standing on the panel below); its

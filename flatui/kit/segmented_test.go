@@ -86,3 +86,36 @@ func TestSegmentedPopupShowsAllOptionsWhenOpen(t *testing.T) {
 		t.Fatal("the highlighted option has no click target")
 	}
 }
+
+// A focused segmented control has one edge: the track is ringed (its box
+// is the focus) and the chosen option, the accent pill inside it, draws
+// no ring of its own and no outline; no option has a border.
+func TestSegmentedFocusRingsTheTrackOnly(t *testing.T) {
+	seg := Segmented{ID: "indent", Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: 1, Focused: true}
+	scene := layout.LayoutScene(seg.Layout(), 400, 40, points)
+	track, rings := false, 0
+	for _, op := range scene.Ops {
+		switch op := op.(type) {
+		case layout.BoxOp:
+			if op.Box.Focused {
+				rings++
+				track = op.ID == "indent" && op.Rect == scene.Rects["indent"]
+			}
+			if op.Box.Border != layout.BorderNone {
+				t.Errorf("%s has a border", op.ID)
+			}
+		case layout.ControlOp:
+			if op.Focused {
+				t.Errorf("option %s draws its own focus ring", op.ID)
+			}
+		}
+	}
+	if rings != 1 || !track {
+		t.Fatalf("%d focused boxes, track ringed %v: want the track alone", rings, track)
+	}
+	// The terminal still marks the chosen option as focused.
+	b := seg.Layout().(layout.Fit).Preferred.(layout.Row).Children[1].(layout.Button)
+	if !b.Focused {
+		t.Error("the chosen option lost its focus mark (a terminal's)")
+	}
+}

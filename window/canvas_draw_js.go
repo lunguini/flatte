@@ -302,6 +302,9 @@ func (p *canvasPainter) fillBox(box layout.Box, r layout.PointRect, c color.Colo
 func (p *canvasPainter) box(op layout.BoxOp) {
 	raised := p.inLayer && op.Rect == p.layer
 	p.inLayer = false
+	if op.Box.Focused { // last, around all of it
+		defer p.ring(op.Rect, canvasBoxFillRadius(op.Box, op.Rect, p.theme))
+	}
 	if bd := op.Box.Backdrop; bd != nil && bd.Source != nil {
 		p.ctx.Call("save")
 		if bd.Opacity > 0 && bd.Opacity < 1 {

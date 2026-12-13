@@ -79,9 +79,9 @@ const (
 	// its surface (gray on a light palette, a lighter gray on a dark one).
 	FillInactive
 	// FillSelectionRaised is the selected row on a raised card in a pane
-	// without focus: SelectionInactive is mixed from the content surface,
-	// and on a card (Raised, lighter in a dark palette) it all but
-	// vanishes. The focused selection (FillSelection) reads on both.
+	// without focus: the palette's SelectionInactive, which stands off a
+	// card and a popover as it does off the content (theme.
+	// SelectionInactiveContrast). Kept so callers need not know that.
 	FillSelectionRaised
 	// FillTint is the palette's Tint: a quiet wash that shapes a group
 	// (a card of settings, of sessions) on any surface without an outline,
@@ -97,13 +97,6 @@ const (
 	// what it covers in both appearances.
 	FillInset
 )
-
-// selectionRaisedMix is how far FillSelectionRaised moves the card's
-// color toward the accent: further than SelectionInactive moves the
-// content's (theme.SelectionInactiveMix), as a card is lighter in a dark
-// palette, so it stands off the card as that does off a list, in the
-// selection's one hue.
-const selectionRaisedMix = 0.14
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
 const (
@@ -140,7 +133,7 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 	case FillSelectionInactive:
 		return p.SelectionInactive, true
 	case FillSelectionRaised:
-		return theme.Mix(p.Raised, p.Accent, selectionRaisedMix), true
+		return p.SelectionInactive, true
 	case FillPressed:
 		return p.Pressed, true
 	case FillInactive:

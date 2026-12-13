@@ -331,6 +331,10 @@ func (p *painter) box(op layout.BoxOp) {
 	if bd := op.Box.Backdrop; bd != nil && bd.Source != nil {
 		p.backdrop(op, *bd)
 	}
+	if op.Box.Focused { // last, around all of it
+		r := rectOf(op.Rect)
+		defer p.ring(r, boxFillRadius(op.Box, r, p.th))
+	}
 	defer p.hoverFill(op)
 	defer p.edge(op)
 	if op.Box.Selected {

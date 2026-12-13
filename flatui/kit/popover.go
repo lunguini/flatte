@@ -200,10 +200,7 @@ func insetChild(n layout.Node) layout.Node {
 		c.Child = insetChild(c.Child)
 		return c
 	}
-	side := layout.Col{NodeBase: layout.NodeBase{W: layout.MenuInsetSize(), NoPadding: true}}
-	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{
-		side, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, NoPadding: true}, Children: []layout.Node{n}}, side,
-	}}
+	return menuInset(layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1, NoPadding: true}, Children: []layout.Node{n}})
 }
 
 // listRows lays rows out as a list: each Group's caption over its first

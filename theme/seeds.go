@@ -51,12 +51,14 @@ var (
 	// clear a 13pt line by a comfortable margin: IntelliJ's popups are
 	// 28px, macOS menus 22pt with far fewer items. Regular's list rows,
 	// controls and bars sit at IntelliJ New UI's and macOS's own (a 26pt
-	// tree row, a 30pt button, a 38pt tab strip) with a 12pt label inset
-	// in a control; Compact keeps IntelliJ's compact mode's (22, 24, 30,
-	// a 6pt inset) and Comfortable steps up from Regular as far again.
-	regularSizes     = Sizes{Row: 26, Control: 30, Bar: 38, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12}
+	// tree row, a 30pt button, a 38pt tab strip); Compact keeps IntelliJ's
+	// compact mode's (22, 24, 30) and Comfortable steps up from Regular as
+	// far again. A control's label inset (ControlInset) is about 1.4 times
+	// the room above and below its label, (Control − a 13pt line of about
+	// 15.6pt) / 2: wider than tall around the text, never twice it.
+	regularSizes     = Sizes{Row: 26, Control: 30, Bar: 38, Header: 44, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 10}
 	compactSizes     = Sizes{Row: 22, Control: 24, Bar: 30, Header: 38, Icon: 14, MenuRow: 26, MenuInset: 5, ControlInset: 6}
-	comfortableSizes = Sizes{Row: 30, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14}
+	comfortableSizes = Sizes{Row: 30, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 13}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}
@@ -99,11 +101,63 @@ func (t Theme) With(s Seeds) Theme {
 // strings near 6:1).
 const codeContrast = 7.0
 
-// SelectionInactiveMix is how far the unfocused selection moves a surface
-// toward the accent: selection is one role, the accent's tint, so a list
-// without focus keeps its hue (a lighter step of the focused selection's)
-// instead of turning a neutral gray that reads as another color.
-const SelectionInactiveMix = 0.09
+// SelectionContrast is what the focused selection (SelectionActive)
+// reaches against every surface a selected row sits on — the content,
+// the chrome, a raised popover and a tinted card — and
+// SelectionInactiveContrast the unfocused one's (SelectionInactive): a
+// selection that is seen at a glance, and a quieter one that still
+// stands off the surface. Both are the accent's tint (one hue), mixed
+// from the content toward the accent no further than keeps Text at 4.5:1
+// on it.
+const (
+	SelectionContrast         = 1.6
+	SelectionInactiveContrast = 1.3
+)
+
+// selectionChroma and selectionInactiveChroma are the least share of the
+// accent's chroma the focused and the unfocused selection keep, however
+// light their mix: the focused one a clear blue, not the content's grey
+// with a little blue in it; the unfocused one quieter.
+const (
+	selectionChroma         = 0.55
+	selectionInactiveChroma = 0.2
+)
+
+// selectionTint is the accent's tint over p's content that stands off
+// each surface a selected row sits on by need: the least mix toward a
+// that does, else the mix that stands off them most while text can still
+// read on it (black or white at 7:1). Text that falls short on it — a
+// low-contrast scheme's — is conformed to it afterwards, as on any fill.
+func selectionTint(p *Palette, a color.NRGBA, need, chroma float64) color.NRGBA {
+	surfaces := []color.NRGBA{p.Content, p.Chrome, p.Raised, Over(p.Tint, p.Content)}
+	reads := func(c color.NRGBA) bool {
+		return max(Contrast(Hex("#000000"), c), Contrast(Hex("#ffffff"), c)) >= 7
+	}
+	ac := toOKLab(a)
+	// The mix's lightness in the accent's own hue, at least chroma of
+	// its chroma.
+	tint := func(m float64) color.NRGBA {
+		c := toOKLab(Mix(p.Content, a, m))
+		k := max(m, chroma)
+		c.a, c.b = ac.a*k, ac.b*k
+		return c.nrgba()
+	}
+	best, bestOff := p.Content, 0.0
+	for i := 4; i <= 100; i++ {
+		c := tint(float64(i) / 100)
+		if !reads(c) {
+			break
+		}
+		off := worst(c, surfaces...)
+		if off >= need {
+			return c
+		}
+		if off > bestOff {
+			best, bestOff = c, off
+		}
+	}
+	return best
+}
 
 // withAccent derives p's accent family from a: hover a step toward
 // contrast, selection a tint of it over the content surface.
@@ -123,19 +177,17 @@ func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 	}
 	if dark {
 		p.AccentHover = shift(a, 0.06)
-		p.SelectionActive = Mix(p.Content, a, 0.2)
-		p.SelectionInactive = Mix(p.Content, a, SelectionInactiveMix)
 		p.TextSelection = Mix(p.Content, a, 0.42)
 		p.InfoTint = Mix(p.Content, a, 0.16)
 		p.OnAccent = Hex("#0b1220")
 	} else {
 		p.AccentHover = shift(a, -0.06)
-		p.SelectionActive = Mix(p.Content, a, 0.16)
-		p.SelectionInactive = Mix(p.Content, a, SelectionInactiveMix)
 		p.TextSelection = Mix(p.Content, a, 0.3)
 		p.InfoTint = Mix(p.Content, a, 0.1)
 		p.OnAccent = Hex("#ffffff")
 	}
+	p.SelectionActive = selectionTint(&p, a, SelectionContrast, selectionChroma)
+	p.SelectionInactive = selectionTint(&p, a, SelectionInactiveContrast, selectionInactiveChroma)
 	if Contrast(p.OnAccent, a) < 4.5 { // a light accent in light mode, or a dark one in dark
 		p.OnAccent = Hex("#ffffff")
 		if Contrast(p.OnAccent, a) < Contrast(Hex("#0b1220"), a) {

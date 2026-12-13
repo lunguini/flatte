@@ -845,6 +845,19 @@ type scenePainter struct {
 	below     []float64   // and the room under its lines (Text.Below)
 	prose     []ProseLine // and its prose lines (Text.Prose)
 	wide      int         // and the columns its widest line takes, with prose lines (which may hold more than fit)
+	// focus is, for each container being painted, whether its box is
+	// Focused: controls inside a focused box draw no ring of their own.
+	focus []bool
+}
+
+// inFocus reports whether a container being painted has a Focused box.
+func (p *scenePainter) inFocus() bool {
+	for _, f := range p.focus {
+		if f {
+			return true
+		}
+	}
+	return false
 }
 
 // tooltip records n's tooltip over its visible area.
@@ -875,7 +888,7 @@ func (p *scenePainter) box(r, clip rect[float64], b Box) {
 		in = min(in, r.W/2)
 		r.X, r.W = r.X+in, r.W-2*in
 	}
-	if b.hasBorder() || b.hasBackground() || b.Fill != FillNone || b.Selected || b.Hover != nil || b.Interactive || b.Backdrop != nil || b.Resize != ResizeNone || b.ReportLeave || b.Edge != SideNone {
+	if b.hasBorder() || b.hasBackground() || b.Fill != FillNone || b.Selected || b.Hover != nil || b.Interactive || b.Backdrop != nil || b.Resize != ResizeNone || b.ReportLeave || b.Edge != SideNone || b.Focused {
 		p.ops = append(p.ops, BoxOp{Rect: PointRect(r), Clip: PointRect(clip), Box: b, ID: p.id})
 	}
 	if b.Wash != FillNone { // a second box of the same shape, drawn over the first
@@ -943,6 +956,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	control := func(op ControlOp, b Box) {
 		p.box(r, clip, b)
 		op.Rect, op.Clip = p.content(n, r), PointRect(clip)
+		op.Focused = op.Focused && !p.inFocus() // the box around it is ringed
 		if p.m.DefaultPadding && op.Kind != ControlSlider {
 			op.Content, op.Rect = op.Rect, PointRect(r)
 		}
@@ -1111,12 +1125,16 @@ func (p *scenePainter) accessLeaf(n Node, r, clip rect[float64], from int) {
 }
 
 func (p *scenePainter) exit(Node) {
+	if n := len(p.focus); n > 0 {
+		p.focus = p.focus[:n-1]
+	}
 	if p.m.Access {
 		p.access.exit()
 	}
 }
 
 func (p *scenePainter) chrome(n Node, r, clip rect[float64]) {
+	p.focus = append(p.focus, getBox(n).Focused)
 	if p.m.Access {
 		p.access.enter(n, PointRect(intersectOf[float64](p.m, r, clip)))
 	}

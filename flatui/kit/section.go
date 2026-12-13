@@ -27,10 +27,14 @@ type Section struct {
 }
 
 // CardRow is a row of a Flush card that can be picked: its children a
-// step in from every side, as a plain card's rows sit, over a rounded
-// fill that spans the card a little inside its sides and the hairlines
-// around it. Selected rows take the selection, the strong one when Active
-// (the list has focus), else the one that reads on a card.
+// step in from every side, over a rounded fill that spans the card the
+// menu inset (layout.MenuInsetSize) inside its sides and the hairlines
+// around it, as a popover's rows stand inside the popover. The row's own
+// step is never less than that inset at any density, so its text sits
+// further from the fill's edge than the fill from the card's. Selected
+// rows take the selection, the strong one when Active (the list has
+// focus), else the quiet one. Its node ID, hover and clicks are the
+// fill's; the inset around it is the card's.
 type CardRow struct {
 	ID       string
 	Tooltip  string
@@ -39,20 +43,25 @@ type CardRow struct {
 	Children []layout.Node
 }
 
-// cardRowInset is how far, in points, a CardRow's fill stands inside the
-// card's sides and its hairlines.
-const cardRowInset = 4
-
 func (r CardRow) Layout() layout.Node {
-	box := layout.Box{Interactive: r.ID != "", Round: true, InsetX: cardRowInset, InsetY: cardRowInset}
+	box := layout.Box{Interactive: r.ID != "", Round: true}
 	if r.Selected {
 		box.Fill = layout.FillSelectionRaised
 		if r.Active {
 			box.Fill = layout.FillSelection
 		}
 	}
-	return layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box,
+	row := layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box,
 		Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}}, Children: r.Children}
+	edge := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.MenuInsetSize(), NoPadding: true}}
+	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{edge, menuInset(row), edge}}
+}
+
+// menuInset is n between two columns of the menu inset (nothing in a
+// terminal): a row's fill standing in from a card's or a popover's sides.
+func menuInset(n layout.Node) layout.Node {
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.MenuInsetSize(), NoPadding: true}}
+	return layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{side, n, side}}
 }
 
 // base is the Section's outer node: a group named by its caption for a
@@ -117,8 +126,8 @@ func (s Section) flush(kids []layout.Node) layout.Node {
 	rows := make([]layout.Node, 0, 2*len(s.Children))
 	for i, c := range s.Children {
 		if i > 0 {
-			rows = append(rows, layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true,
-				Box: layout.Box{Fill: layout.FillPressed, InsetX: cardRowInset}}})
+			rows = append(rows, menuInset(layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Points(1).Cells(0), NoPadding: true,
+				Box: layout.Box{Fill: layout.FillPressed}}}))
 		}
 		rows = append(rows, c)
 	}

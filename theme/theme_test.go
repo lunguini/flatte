@@ -318,28 +318,82 @@ func readsAtHighContrast(t *testing.T, th Theme) {
 }
 
 // Selection is one role, the accent's tint, in every built-in theme and
-// appearance: the unfocused selection keeps the accent's hue, a lighter
-// step of the focused one's, and still stands off the content.
-func TestSelectionIsOneAccentRole(t *testing.T) {
+// appearance, and is seen: the focused selection stands off every surface
+// a selected row sits on (the content, the chrome, a popover, a tinted
+// card) by SelectionContrast with Text still at 4.5:1 on it; the
+// unfocused one by SelectionInactiveContrast, a visibly quieter step of
+// the same hue.
+func TestSelectionIsOneVisibleAccentRole(t *testing.T) {
 	for _, n := range Builtin() {
 		for _, a := range []struct {
 			name string
 			p    Palette
 		}{{"light", n.Theme.Light}, {"dark", n.Theme.Dark}} {
 			p := a.p
-			if want := Mix(p.Content, p.Accent, SelectionInactiveMix); p.SelectionInactive != want {
-				t.Errorf("%s %s: SelectionInactive %v is not the accent's tint %v", n.Name, a.name, p.SelectionInactive, want)
+			surfaces := map[string]color.NRGBA{"Content": p.Content, "Chrome": p.Chrome, "Raised": p.Raised, "card": Over(p.Tint, p.Content)}
+			for what, c := range map[string]color.NRGBA{"SelectionActive": p.SelectionActive, "SelectionInactive": p.SelectionInactive} {
+				need := SelectionContrast
+				if what == "SelectionInactive" {
+					need = SelectionInactiveContrast
+				}
+				for sn, s := range surfaces {
+					if r := Contrast(c, s); r < need {
+						t.Errorf("%s %s: %s on %s is %.2f:1, want %.2f", n.Name, a.name, what, sn, r, need)
+					}
+				}
+				if r := Contrast(p.Text, c); r < 4.5 {
+					t.Errorf("%s %s: Text on %s is %.2f:1", n.Name, a.name, what, r)
+				}
+				// One hue: the accent's.
+				if d := hueOff(c, p.Accent); d > hueSlack {
+					t.Errorf("%s %s: %s %v is not the accent's tint (%.2f rad off its hue)", n.Name, a.name, what, c, d)
+				}
 			}
 			toContent := func(c color.NRGBA) float64 { return okDist(c, p.Content) }
-			in, act := toContent(p.SelectionInactive), toContent(p.SelectionActive)
-			if in <= 0.015 || in >= act {
-				t.Errorf("%s %s: unfocused selection %.3f from the content, focused %.3f: want a visible, lighter step", n.Name, a.name, in, act)
+			if in, act := toContent(p.SelectionInactive), toContent(p.SelectionActive); in >= act {
+				t.Errorf("%s %s: unfocused selection %.3f from the content, focused %.3f: want a quieter step", n.Name, a.name, in, act)
 			}
 		}
 	}
 }
 
+// hueSlack is how far a tint's OKLab hue may turn from its accent's:
+// 8-bit rounding and the sRGB gamut bend a pale tint's hue a little.
+const hueSlack = 0.2
+
+// hueOff is the angle, in radians, between a's and b's OKLab hues.
+func hueOff(a, b color.NRGBA) float64 {
+	x, y := toOKLab(a), toOKLab(b)
+	d := math.Abs(math.Atan2(x.b, x.a) - math.Atan2(y.b, y.a))
+	if d > math.Pi {
+		d = 2*math.Pi - d
+	}
+	return d
+}
+
 func okDist(a, b color.NRGBA) float64 {
 	x, y := toOKLab(a), toOKLab(b)
 	return math.Sqrt((x.L-y.L)*(x.L-y.L) + (x.a-y.a)*(x.a-y.a) + (x.b-y.b)*(x.b-y.b))
+}
+
+// At every density a control's label inset is 1.25 to 1.5 times the room
+// above and below its label (a 13pt line is about 1.2 em), not twice it;
+// and a row's own inset (a step) is at least the inset that stands its
+// selection off a card's or a popover's edge (MenuInset), so its text is
+// never closer to the selection's edge than the selection is to the
+// card's.
+func TestInsetsKeepTheirProportions(t *testing.T) {
+	for _, d := range []struct {
+		name string
+		th   Theme
+	}{{"regular", Default()}, {"compact", Default().With(Seeds{Density: Compact})}, {"comfortable", Default().With(Seeds{Density: Comfortable})}} {
+		s := d.th.Size
+		vertical := (s.Control - 1.2*d.th.Type.Body.Size) / 2
+		if r := s.ControlInset / vertical; r < 1.25 || r > 1.5 {
+			t.Errorf("%s: control inset %.0f is %.2f times the %.1f above and below the label, want 1.25–1.5", d.name, s.ControlInset, r, vertical)
+		}
+		if step := d.th.Space[1]; step < s.MenuInset {
+			t.Errorf("%s: a row's inset %.0f is less than the card inset %.0f", d.name, step, s.MenuInset)
+		}
+	}
 }

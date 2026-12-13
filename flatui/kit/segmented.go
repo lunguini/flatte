@@ -42,8 +42,10 @@ func (s Segmented) Layout() layout.Node {
 		// than the page); the chosen one is the selection, filled with the
 		// accent under on-accent text and inset SegmentInset points from
 		// the track's edges, so a rim of the track frames it on any
-		// surface and in every theme. The control's focus lands on it
-		// alone. A plain Button fills the track's height and centers its
+		// surface and in every theme, with no edge of its own. Focus rings
+		// the track in a window — one edge around the control, not a
+		// second around the selection — and marks the chosen option in a
+		// terminal. A plain Button fills the track's height and centers its
 		// label, a step from either side. (A terminal ignores the inset:
 		// the chosen option's cells are accent.)
 		kids[i] = layout.Button{
@@ -53,7 +55,7 @@ func (s Segmented) Layout() layout.Node {
 		}
 	}
 	wide := layout.Row{
-		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillLift, Round: true},
+		NodeBase: layout.NodeBase{ID: s.ID, H: layout.ControlSize(), NoPadding: true, Tooltip: s.Tooltip, Box: layout.Box{Fill: layout.FillLift, Round: true, Focused: s.Focused},
 			Access: layout.Access{Role: layout.AccessGroup}},
 		Align: layout.AlignStretch, Children: kids,
 	}

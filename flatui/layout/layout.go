@@ -496,6 +496,12 @@ type Box struct {
 	// and right, as InsetY does top and bottom: a selection inset from a
 	// card's sides while the row keeps its width. Terminals ignore it.
 	InsetX float64
+	// Focused rings the box as a GUI rings a focused control: the focus
+	// of a control made of several nodes (a segmented control's track),
+	// one ring around all of it. The controls inside it draw no ring of
+	// their own in a GUI; in a terminal, which draws nothing for it, they
+	// keep their focus look.
+	Focused bool
 }
 
 // Side is one side of a box (Box.Edge).

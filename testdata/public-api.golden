@@ -1657,7 +1657,8 @@ flatui/layout package layout
   field Box.Pill bool [order=19]
   field Box.InsetRight float64 [order=20]
   field Box.InsetX float64 [order=21]
-  struct Box fields=22 comparable=true
+  field Box.Focused bool [order=22]
+  struct Box fields=23 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
@@ -2055,7 +2056,8 @@ theme package theme
   const ControlsOutlined ControlStyle = 1
   const Regular Density = 0
   const Round Roundness = 2
-  const SelectionInactiveMix untyped float = 9/100
+  const SelectionContrast untyped float = 8/5
+  const SelectionInactiveContrast untyped float = 13/10
   const Square Roundness = 1
   const Subtle Roundness = 0
   func Builtin()[]Named

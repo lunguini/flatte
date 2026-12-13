@@ -1,6 +1,7 @@
 package window
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -90,5 +91,51 @@ func TestHostDrawsTooltipAfterARest(t *testing.T) {
 	op, ok = tipText(h.withTip(h.scene, p), n)
 	if !ok || op.Rect.X+op.Rect.W > 400 || op.Rect.Y+op.Rect.H > 300 || op.Rect.Y >= 299 {
 		t.Errorf("corner tooltip at %+v, want inside the window above the pointer", op.Rect)
+	}
+}
+
+// A tooltip's text stands the menu inset in from the bubble's top and
+// bottom and a step from its sides (the design's tokens: a little wider
+// than tall around it), and a long one wraps at a calm width.
+func TestTooltipIsPaddedByTheTokens(t *testing.T) {
+	s := controlsState()
+	h, _ := newTestHost(t, s)
+	now := time.Unix(1000, 0)
+	h.clock = func() time.Time { return now }
+	h.start(800, 400)
+	h.render()
+	for _, text := range []string{"Confirm", "A tooltip that goes on and on about what a control does, far past the width a tooltip should run to before it wraps"} {
+		h.tip = tipState{text: text, x: 20, y: 20, since: now.Add(-tipDelay)}
+		p := h.presentation()
+		n := len(h.scene.Ops)
+		drawn := h.withTip(h.scene, p)
+		var bubble layout.PointRect
+		for _, op := range drawn.Ops[n:] {
+			if b, ok := op.(layout.BoxOp); ok && b.Box.Fill == layout.FillRaised {
+				bubble = b.Rect
+				break
+			}
+		}
+		var top, bottom, left, right float64 = 1e9, 0, 1e9, 0
+		for _, op := range drawn.Ops[n:] {
+			if tx, ok := op.(layout.TextOp); ok {
+				top, bottom = min(top, tx.Rect.Y), max(bottom, tx.Rect.Y+tx.Rect.H)
+				left, right = min(left, tx.Rect.X), max(right, tx.Rect.X+tx.Rect.W)
+			}
+		}
+		m := h.metrics // a border that takes room (this host's) adds to the inset
+		padY, padX := tokenOr(m.Sizes.MenuInset, 6)+m.Border, tokenOr(m.Step, 8)+m.Border
+		if got := top - bubble.Y; math.Abs(got-padY) > 0.5 {
+			t.Errorf("%q: text %.1f below the bubble's top, want the menu inset %.0f", text, got, padY)
+		}
+		if got := bubble.Y + bubble.H - bottom; math.Abs(got-padY) > 0.5 {
+			t.Errorf("%q: text %.1f above the bubble's bottom, want %.0f", text, got, padY)
+		}
+		if got := left - bubble.X; math.Abs(got-padX) > 0.5 {
+			t.Errorf("%q: text %.1f in from the bubble's side, want a step %.0f", text, got, padX)
+		}
+		if right-left > tipMaxW+0.5 {
+			t.Errorf("%q: text %.0f wide, want at most %d", text, right-left, tipMaxW)
+		}
 	}
 }

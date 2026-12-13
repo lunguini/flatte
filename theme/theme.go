@@ -215,8 +215,10 @@ type Sizes struct {
 	// (layout.MenuInsetSize).
 	MenuInset float64
 	// ControlInset is how far a control's label stands in from its left
-	// and right (a button's, a field's text, an item row's): zero takes
-	// the spacing scale's second step.
+	// and right (a button's, a field's text, an item row's): about 1.4
+	// times the room above and below the label, so a control is not
+	// twice as roomy across as it is tall. Zero takes the spacing
+	// scale's second step.
 	ControlInset float64
 }
 

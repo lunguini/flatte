@@ -91,8 +91,8 @@ func TestSchemeDerivesFromShiftedColors(t *testing.T) {
 	if p.Accent == s.Light.Accent {
 		t.Fatal("the pale accent was not shifted")
 	}
-	if want := Mix(p.Content, p.Accent, 0.16); p.SelectionActive != want {
-		t.Errorf("selection %v is not drawn from the shifted accent (%v)", p.SelectionActive, want)
+	if want := selectionTint(&p, p.Accent, SelectionContrast, selectionChroma); p.SelectionActive != want {
+		t.Errorf("selection %v is not drawn from the shifted accent %v (want %v)", p.SelectionActive, p.Accent, want)
 	}
 	// The status may move again against its own tint, but the tint is not
 	// the raw neon one.
