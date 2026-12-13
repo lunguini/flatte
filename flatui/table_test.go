@@ -164,20 +164,27 @@ func TestTableNodesMatchTheStringViews(t *testing.T) {
 	}
 }
 
-// In a window a table's cells sit inset as a list row's (a selected row's
-// fill stands clear of its text); a terminal's columns are unchanged.
+// In a window a table's rows are list rows: the row height (the Row
+// token) and their cells a step in from either side, as a ListRow's
+// content, header and body alike; a terminal's columns are unchanged.
 func TestTableCellsInsetInAWindow(t *testing.T) {
 	var tb Table
 	tb.SetColumns([]Column{{Title: "Name", Width: 6}})
-	row := tb.Cells([]string{"a.go"}, layout.TextStyle{})
-	if !row.ItemPadding {
-		t.Fatal("cells are not inset in a window")
-	}
 	m := layout.Metrics{Column: 8, Line: 16, Step: 8, DefaultPadding: true}
-	s := layout.LayoutScene(layout.Col{Children: []layout.Node{layout.Row{NodeBase: layout.NodeBase{ID: "r"}, Children: []layout.Node{row}}}}, 200, 40, m)
-	for _, op := range s.Ops {
-		if o, ok := op.(layout.TextOp); ok && o.Text == "a.go" && o.Rect.X-s.Rects["r"].X < 8 {
-			t.Errorf("cell text at %v, row at %v", o.Rect, s.Rects["r"])
+	for _, row := range []layout.Row{tb.HeaderLayout(layout.TextStyle{}), tb.Cells([]string{"a.go"}, layout.TextStyle{})} {
+		s := layout.LayoutScene(layout.Col{Align: layout.AlignStart, Children: []layout.Node{layout.Row{NodeBase: layout.NodeBase{ID: "r"}, Children: []layout.Node{row}}}}, 200, 80, m)
+		r := s.Rects["r"]
+		if r.H != 26 {
+			t.Errorf("row height %v, want the Row token's 26", r.H)
+		}
+		var text layout.PointRect
+		for _, op := range s.Ops {
+			if o, ok := op.(layout.TextOp); ok && o.Text != "" {
+				text = o.Rect
+			}
+		}
+		if left, right := text.X-r.X, r.X+r.W-(text.X+text.W); left != m.Step || right != m.Step {
+			t.Errorf("cell text %v in row %v: insets %v/%v, want a step", text, r, left, right)
 		}
 	}
 	if got := tb.alignRow([]string{"a.go"}); got != "a.go  " {

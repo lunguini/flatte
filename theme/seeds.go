@@ -119,10 +119,13 @@ const (
 // selectionChroma and selectionInactiveChroma are the least share of the
 // accent's chroma the focused and the unfocused selection keep, however
 // light their mix: the focused one a clear blue, not the content's grey
-// with a little blue in it; the unfocused one quieter.
+// with a little blue in it; the unfocused one nearly as much (about 90%
+// of the focused one's in a dark palette, 70% in a light one, where the
+// sRGB gamut caps a pale blue's): still the accent, calmer by lightness
+// alone, not greyed out.
 const (
 	selectionChroma         = 0.55
-	selectionInactiveChroma = 0.2
+	selectionInactiveChroma = 0.5
 )
 
 // selectionTint is the accent's tint over p's content that stands off

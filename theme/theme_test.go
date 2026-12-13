@@ -318,44 +318,74 @@ func readsAtHighContrast(t *testing.T, th Theme) {
 }
 
 // Selection is one role, the accent's tint, in every built-in theme and
-// appearance, and is seen: the focused selection stands off every surface
-// a selected row sits on (the content, the chrome, a popover, a tinted
-// card) by SelectionContrast with Text still at 4.5:1 on it; the
-// unfocused one by SelectionInactiveContrast, a visibly quieter step of
-// the same hue.
+// appearance and with a seeded accent, and is seen: the focused selection
+// stands off every surface a selected row sits on (the content, the
+// chrome, a popover, a tinted card) by SelectionContrast with Text still
+// at 4.5:1 on it; the unfocused one by SelectionInactiveContrast. The
+// unfocused one is a calmer step of the same accent, not a grey: it keeps
+// most of the focused one's chroma (inactiveChromaShare) and differs from
+// it by lightness, the focused one still visibly stronger (1.15:1
+// between them, further from the content).
 func TestSelectionIsOneVisibleAccentRole(t *testing.T) {
+	themes := map[string]Theme{}
 	for _, n := range Builtin() {
+		themes[n.Name] = n.Theme
+	}
+	for name, a := range map[string]Pair{
+		"teal": {Hex("#0e7468"), Hex("#4fd1c0")}, "violet": {Hex("#6d3fd8"), Hex("#b69bff")}, "graphite": {Hex("#3d4450"), Hex("#c3c9d3")},
+	} {
+		themes["seeded "+name] = Default().With(Seeds{Accent: &a})
+	}
+	for name, th := range themes {
 		for _, a := range []struct {
 			name string
 			p    Palette
-		}{{"light", n.Theme.Light}, {"dark", n.Theme.Dark}} {
-			p := a.p
-			surfaces := map[string]color.NRGBA{"Content": p.Content, "Chrome": p.Chrome, "Raised": p.Raised, "card": Over(p.Tint, p.Content)}
-			for what, c := range map[string]color.NRGBA{"SelectionActive": p.SelectionActive, "SelectionInactive": p.SelectionInactive} {
-				need := SelectionContrast
-				if what == "SelectionInactive" {
-					need = SelectionInactiveContrast
-				}
-				for sn, s := range surfaces {
-					if r := Contrast(c, s); r < need {
-						t.Errorf("%s %s: %s on %s is %.2f:1, want %.2f", n.Name, a.name, what, sn, r, need)
-					}
-				}
-				if r := Contrast(p.Text, c); r < 4.5 {
-					t.Errorf("%s %s: Text on %s is %.2f:1", n.Name, a.name, what, r)
-				}
-				// One hue: the accent's.
-				if d := hueOff(c, p.Accent); d > hueSlack {
-					t.Errorf("%s %s: %s %v is not the accent's tint (%.2f rad off its hue)", n.Name, a.name, what, c, d)
-				}
-			}
-			toContent := func(c color.NRGBA) float64 { return okDist(c, p.Content) }
-			if in, act := toContent(p.SelectionInactive), toContent(p.SelectionActive); in >= act {
-				t.Errorf("%s %s: unfocused selection %.3f from the content, focused %.3f: want a quieter step", n.Name, a.name, in, act)
-			}
+		}{{"light", th.Light}, {"dark", th.Dark}} {
+			checkSelection(t, name+" "+a.name, a.p)
 		}
 	}
 }
+
+// inactiveChromaShare is the least share of the focused selection's
+// OKLab chroma the unfocused one keeps: about 70%, less a little for the
+// sRGB gamut, which caps a pale blue's chroma in a light palette.
+const inactiveChromaShare = 0.68
+
+func checkSelection(t *testing.T, name string, p Palette) {
+	t.Helper()
+	surfaces := map[string]color.NRGBA{"Content": p.Content, "Chrome": p.Chrome, "Raised": p.Raised, "card": Over(p.Tint, p.Content)}
+	for what, c := range map[string]color.NRGBA{"SelectionActive": p.SelectionActive, "SelectionInactive": p.SelectionInactive} {
+		need := SelectionContrast
+		if what == "SelectionInactive" {
+			need = SelectionInactiveContrast
+		}
+		for sn, s := range surfaces {
+			if r := Contrast(c, s); r < need {
+				t.Errorf("%s: %s on %s is %.2f:1, want %.2f", name, what, sn, r, need)
+			}
+		}
+		if r := Contrast(p.Text, c); r < 4.5 {
+			t.Errorf("%s: Text on %s is %.2f:1", name, what, r)
+		}
+		// One hue: the accent's.
+		if d := hueOff(c, p.Accent); d > hueSlack {
+			t.Errorf("%s: %s %v is not the accent's tint (%.2f rad off its hue)", name, what, c, d)
+		}
+	}
+	toContent := func(c color.NRGBA) float64 { return okDist(c, p.Content) }
+	if in, act := toContent(p.SelectionInactive), toContent(p.SelectionActive); in >= act {
+		t.Errorf("%s: unfocused selection %.3f from the content, focused %.3f: want a quieter step", name, in, act)
+	}
+	if in, act := chroma(p.SelectionInactive), chroma(p.SelectionActive); in < inactiveChromaShare*act {
+		t.Errorf("%s: unfocused selection's chroma %.3f is %.0f%% of the focused one's %.3f: want %.0f%%, the accent not a grey", name, in, 100*in/act, act, 100*inactiveChromaShare)
+	}
+	if r := Contrast(p.SelectionActive, p.SelectionInactive); r < 1.15 {
+		t.Errorf("%s: focused and unfocused selection are %.2f:1 apart, want 1.15", name, r)
+	}
+}
+
+// chroma is c's OKLab chroma.
+func chroma(c color.NRGBA) float64 { o := toOKLab(c); return math.Hypot(o.a, o.b) }
 
 // hueSlack is how far a tint's OKLab hue may turn from its accent's:
 // 8-bit rounding and the sRGB gamut bend a pale tint's hue a little.

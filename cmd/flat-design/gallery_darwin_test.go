@@ -28,10 +28,14 @@ func neon(s *State) {
 	s.restyle()
 }
 
+// collectionsScroll is where the Components page shows its Collections
+// section's tree, table and card rows (a window at Regular density).
+const collectionsScroll = 168
+
 // TestGallerySnapshots writes the gallery in a window, dark and light, to
 // compare the kit's look by eye: the Components page at its top and
 // scrolled down, with its overlays and focus showing, in the Neon theme,
-// and the Colors page. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
+// at its Collections, and the Colors page. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
 func TestGallerySnapshots(t *testing.T) {
 	dir := os.Getenv("FLAT_GALLERY_SNAPSHOTS")
 	if dir == "" {
@@ -46,6 +50,7 @@ func TestGallerySnapshots(t *testing.T) {
 		{"components-scrolled", func(s *State) { components(s); s.scroll[pageComponents] = 64.5 }},
 		{"components-states", func(s *State) { components(s); states(s) }},
 		{"components-neon", func(s *State) { components(s); neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
+		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
 	} {
 		for _, look := range []struct {

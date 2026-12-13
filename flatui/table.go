@@ -108,18 +108,20 @@ func (t Table) HeaderLayout(style layout.TextStyle) layout.Row {
 // proportional font too; it composes to the aligned text View renders.
 // Missing cells are blank.
 func (t Table) Cells(cells []string, style layout.TextStyle) layout.Row {
-	// A GUI insets the cells as a list row's (ItemPadding), so a
-	// selected row's fill stands clear of its text; a terminal's cells
-	// are unchanged.
-	row := layout.Row{NodeBase: layout.NodeBase{Gap: 1, ItemPadding: true}}
+	// A GUI sets the cells as a list row's content (kit.ListRow): a row
+	// the Row token tall, a step in from either side, so a selected row's
+	// fill stands clear of its text as a list's does; a terminal's cells
+	// are unchanged (one line, no inset).
+	cols := layout.Row{NodeBase: layout.NodeBase{Gap: 1, NoPadding: true}, Align: layout.AlignCenter}
 	for i, c := range t.cols {
 		text := ""
 		if i < len(cells) {
 			text = cells[i]
 		}
-		row.Children = append(row.Children, layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(max(c.Width, 0))}, Text: text, Style: style})
+		cols.Children = append(cols.Children, layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(max(c.Width, 0))}, Text: text, Style: style})
 	}
-	return row
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Steps(1).Cells(0), NoPadding: true}}
+	return layout.Row{NodeBase: layout.NodeBase{H: layout.RowSize(), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{side, cols, side}}
 }
 
 // Rows returns the visible body rows as nodes, like List.Rows: row receives

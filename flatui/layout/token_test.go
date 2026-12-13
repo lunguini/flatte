@@ -65,3 +65,22 @@ func TestTokenSizesInPoints(t *testing.T) {
 		t.Errorf("icon width %v", w)
 	}
 }
+
+// ControlInsetSize is a control's label inset across: the theme's
+// ControlInset in a window (density restyles it), a column in a terminal.
+func TestControlInsetSize(t *testing.T) {
+	tree := Row{Align: AlignStart, Children: []Node{
+		Text{NodeBase: NodeBase{ID: "inset", W: ControlInsetSize()}, String: ""},
+	}}
+	if w := Compose(tree, 40, 4).Rects["inset"].W; w != 1 {
+		t.Errorf("terminal inset %d columns, want 1", w)
+	}
+	m := testMetrics
+	if w := LayoutScene(tree, 400, 40, m).Rects["inset"].W; w != 12 {
+		t.Errorf("default inset %v, want 12", w)
+	}
+	m.Sizes = theme.Default().With(theme.Seeds{Density: theme.Compact}).Size
+	if w := LayoutScene(tree, 400, 40, m).Rects["inset"].W; w != 8 {
+		t.Errorf("compact inset %v, want 8", w)
+	}
+}

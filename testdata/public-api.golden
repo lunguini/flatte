@@ -1430,6 +1430,7 @@ flatui/layout package layout
   const ToggleSwitch ToggleKind = 1
   const TokenBar Token = 3
   const TokenControl Token = 2
+  const TokenControlInset Token = 8
   const TokenHeader Token = 4
   const TokenIcon Token = 5
   const TokenMenuInset Token = 7
@@ -1440,6 +1441,7 @@ flatui/layout package layout
   func ClampScroll(offset int, viewport int, content int) int
   func Compose(root Node, width int, height int) Composition
   func ComposeWithColorProfile(root Node, width int, height int, profile colorprofile.Profile) Composition
+  func ControlInsetSize() Size
   func ControlSize() Size
   func FillColor(p*theme.Palette, f Fill)(c color.NRGBA, ok bool)
   func Fixed(n int) Size

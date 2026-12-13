@@ -26,11 +26,13 @@ type Section struct {
 	Flush bool
 }
 
-// CardRow is a row of a Flush card that can be picked: its children a
-// step in from every side, over a rounded fill that spans the card the
-// menu inset (layout.MenuInsetSize) inside its sides and the hairlines
-// around it, as a popover's rows stand inside the popover. The row's own
-// step is never less than that inset at any density, so its text sits
+// CardRow is a row of a Flush card that can be picked: its children the
+// control inset (layout.ControlInsetSize) in from the fill's sides and a
+// step from its top and bottom, as a control's label sits in its bezel,
+// over a rounded fill that stands the menu inset (layout.MenuInsetSize)
+// inside the card's sides and the hairlines around it on all four sides,
+// as a popover's rows stand inside the popover. Both of the row's own
+// insets are more than that one at every density, so its text sits
 // further from the fill's edge than the fill from the card's. Selected
 // rows take the selection, the strong one when Active (the list has
 // focus), else the quiet one. Its node ID, hover and clicks are the
@@ -51,8 +53,13 @@ func (r CardRow) Layout() layout.Node {
 			box.Fill = layout.FillSelection
 		}
 	}
-	row := layout.Col{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), Pad: 1, Tooltip: r.Tooltip, Box: box,
-		Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}}, Children: r.Children}
+	// The content sits in the fill as a control's label in its bezel: the
+	// control inset across (a column in a terminal), a step above and
+	// below, so it reads a little wider than tall around its text.
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.ControlInsetSize(), NoPadding: true}}
+	content := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: r.Children}
+	row := layout.Row{NodeBase: layout.NodeBase{ID: r.ID, W: layout.Grow(1), PadTop: 1, PadBottom: 1, Tooltip: r.Tooltip, Box: box,
+		Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}}, Children: []layout.Node{side, content, side}}
 	edge := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.MenuInsetSize(), NoPadding: true}}
 	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{edge, menuInset(row), edge}}
 }

@@ -131,13 +131,14 @@ const (
 type Token int
 
 const (
-	TokenRow       Token = iota + 1 // list, tree and tab rows (26pt regular)
-	TokenControl                    // buttons, fields, segmented controls (34)
-	TokenBar                        // pane headers, tab strips, toolbars (42)
-	TokenHeader                     // the window header strip (48)
-	TokenIcon                       // an icon's width in rows, tabs and buttons (16)
-	TokenMenuRow                    // popover and menu rows (30)
-	TokenMenuInset                  // a popover list's inset from its edges (6)
+	TokenRow          Token = iota + 1 // list, tree and tab rows (26pt regular)
+	TokenControl                       // buttons, fields, segmented controls (34)
+	TokenBar                           // pane headers, tab strips, toolbars (42)
+	TokenHeader                        // the window header strip (48)
+	TokenIcon                          // an icon's width in rows, tabs and buttons (16)
+	TokenMenuRow                       // popover and menu rows (30)
+	TokenMenuInset                     // a popover list's inset from its edges (6)
+	TokenControlInset                  // a control's label inset from its sides (12)
 	tokenEnd
 )
 
@@ -158,6 +159,14 @@ func MenuRowSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuRow)}
 // the border.
 func MenuInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuInset)}.Cells(0) }
 
+// ControlInsetSize is how far a control's label stands in from its sides
+// (theme.Sizes.ControlInset), a column in a terminal: the side room of
+// anything that should sit as a control does around its text, such as a
+// card row's content inside its fill.
+func ControlInsetSize() Size {
+	return Size{Kind: SizeToken, Value: int(TokenControlInset)}.Cells(1)
+}
+
 // of is t's length in s (0: none).
 func (t Token) of(s theme.Sizes) float64 {
 	switch t {
@@ -175,6 +184,8 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.MenuRow
 	case TokenMenuInset:
 		return s.MenuInset
+	case TokenControlInset:
+		return s.ControlInset
 	}
 	return 0
 }
