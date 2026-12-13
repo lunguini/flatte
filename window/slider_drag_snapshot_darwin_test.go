@@ -44,7 +44,7 @@ func TestSliderDragSnapshots(t *testing.T) {
 		const w, hgt = 420.0, 260.0
 		b := &fakeBackend{}
 		h := newHost(context.Background(), testApp(s), m, b.post, func() {}, func() {})
-		defer func() { h.cancel(); h.session.Cancel() }()
+		t.Cleanup(func() { h.cancel(); h.session.Cancel() })
 		h.clock = func() time.Time { return now }
 		h.start(w, hgt)
 		h.render()
