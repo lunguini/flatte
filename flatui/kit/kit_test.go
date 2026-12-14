@@ -1246,7 +1246,7 @@ func TestTabsInsertAt(t *testing.T) {
 	found := false
 	for _, op := range s.Ops {
 		if box, ok := op.(layout.BoxOp); ok && box.Rect == s.Rects["tabs.insert"] {
-			found = box.Box.Fill == layout.FillAccent && box.Rect.W >= 2
+			found = box.Box.Fill == layout.FillAccentMark && box.Rect.W >= 2
 		}
 	}
 	if !found {

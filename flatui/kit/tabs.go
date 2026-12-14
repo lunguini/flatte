@@ -239,7 +239,7 @@ func (t Tabs) insertLine(w int) layout.Node {
 	if t.ID != "" {
 		id = t.ID + ".insert"
 	}
-	return layout.Col{NodeBase: layout.NodeBase{ID: id, W: layout.Points(w), H: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillAccent}}}
+	return layout.Col{NodeBase: layout.NodeBase{ID: id, W: layout.Points(w), H: layout.Grow(1), NoPadding: true, Box: layout.Box{Fill: layout.FillAccentMark}}}
 }
 
 // rest is the room after an unfilled strip's tabs: Rest, padded as End is,

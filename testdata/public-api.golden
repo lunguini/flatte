@@ -1316,6 +1316,7 @@ flatui/layout package layout
   const FaceCode Face = 0
   const FaceTerminal Face = 1
   const FillAccent Fill = 8
+  const FillAccentMark Fill = 32
   const FillBorder Fill = 25
   const FillCanvas Fill = 4
   const FillChrome Fill = 5

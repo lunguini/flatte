@@ -96,6 +96,10 @@ const (
 	// state (a chosen segment, a toggle button that is on), darker than
 	// what it covers in both appearances.
 	FillInset
+	// FillAccentMark is the palette's Accent as a fill with nothing on
+	// it: an insertion line, a thin indicator bar. Unlike FillAccent it
+	// stays the light accent in dark, where a thin mark needs to stand out.
+	FillAccentMark
 )
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
@@ -144,6 +148,8 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.Lift, true
 	case FillInset:
 		return p.Inset, true
+	case FillAccentMark:
+		return p.Accent, true
 	case FillInfoTint:
 		return p.InfoTint, true
 	case FillSuccessTint:
