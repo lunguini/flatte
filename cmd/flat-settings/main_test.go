@@ -25,19 +25,19 @@ func TestKeyboardDrivesEveryControl(t *testing.T) {
 		t.Fatalf("typing in the name field: %q", s.name.Value)
 	}
 	send(s, key(flatte.KeyTab), space()) // notifications off
-	if s.settings.Notifications {
+	if s.current().Notifications {
 		t.Fatal("space did not toggle the switch")
 	}
 	send(s, key(flatte.KeyTab), space()) // sounds is disabled now
-	if !s.settings.Sounds {
+	if !s.current().Sounds {
 		t.Fatal("a disabled checkbox changed")
 	}
 	send(s, key(flatte.KeyTab), key(flatte.KeyRight), key(flatte.KeyRight))
-	if s.settings.Theme != 2 {
-		t.Fatalf("theme %d, want Dark", s.settings.Theme)
+	if s.current().Theme != 2 {
+		t.Fatalf("theme %d, want Dark", s.current().Theme)
 	}
 	send(s, key(flatte.KeyTab), key(flatte.KeyLeft), key(flatte.KeyLeft))
-	if v := s.settings.Volume; v < 0.49 || v > 0.51 {
+	if v := s.current().Volume; v < 0.49 || v > 0.51 {
 		t.Fatalf("volume %v, want 0.5", v)
 	}
 	send(s, key(flatte.KeyTab), key(flatte.KeyEnter), key(flatte.KeyDown), key(flatte.KeyDown), key(flatte.KeyEnter))
@@ -87,16 +87,16 @@ func TestMouseDrivesEveryControl(t *testing.T) {
 		d.Send(flatte.MouseEvent{X: r.X + dx, Y: r.Y, Button: flatte.MouseLeft, Action: flatte.MouseRelease})
 	}
 	click("notify", 1)
-	if s.settings.Notifications || !s.focus.Focused(fieldNotify) {
-		t.Fatalf("switch click: on %v focus %d", s.settings.Notifications, s.focus.Index())
+	if s.current().Notifications || !s.focus.Focused(fieldNotify) {
+		t.Fatalf("switch click: on %v focus %d", s.current().Notifications, s.focus.Index())
 	}
-	click("theme:light", 1)
-	if s.settings.Theme != 1 {
-		t.Fatalf("radio click: theme %d", s.settings.Theme)
+	click("theme:1", 1)
+	if s.current().Theme != 1 {
+		t.Fatalf("radio click: theme %d", s.current().Theme)
 	}
 	click("volume", 0)
-	if s.settings.Volume != 0 {
-		t.Fatalf("slider press at its start: %v", s.settings.Volume)
+	if s.current().Volume != 0 {
+		t.Fatalf("slider press at its start: %v", s.current().Volume)
 	}
 	// A drag past the slider's end ends at 1.
 	_, comp := flatte.ComposeFrame(d.Frame(), 64, 22)
@@ -104,8 +104,8 @@ func TestMouseDrivesEveryControl(t *testing.T) {
 	d.Send(flatte.MouseEvent{X: r.X, Y: r.Y, Button: flatte.MouseLeft, Action: flatte.MousePress})
 	d.Send(flatte.MouseEvent{X: r.X + r.W + 5, Y: r.Y + 3, Button: flatte.MouseLeft, Action: flatte.MouseMotion})
 	d.Send(flatte.MouseEvent{X: r.X + r.W + 5, Y: r.Y + 3, Button: flatte.MouseLeft, Action: flatte.MouseRelease})
-	if s.settings.Volume != 1 || s.dragging {
-		t.Fatalf("slider drag: %v dragging %v", s.settings.Volume, s.dragging)
+	if s.current().Volume != 1 {
+		t.Fatalf("slider drag: %v ", s.current().Volume)
 	}
 	click("language", 1)
 	if !s.language.IsOpen() {
@@ -165,5 +165,21 @@ func TestNameFieldUsesTextFieldEditing(t *testing.T) {
 	send(s, flatte.PasteEvent{Text: "a\nb"})
 	if s.name.Value != "Helloab World" {
 		t.Fatalf("paste put a newline in the field: %q", s.name.Value)
+	}
+}
+
+// A click focuses a control without its focus ring; Tab rings it.
+func TestFocusRingOnlyFromTheKeyboard(t *testing.T) {
+	d := flatest.Start(flatte.App[State]{State: NewState(), Handle: Handle, View: View}, 64)
+	d.Send(flatte.ResizeEvent{Width: 64, Height: 22})
+	_, comp := flatte.ComposeFrame(d.Frame(), 64, 22)
+	r := comp.Rects["notify"]
+	d.Send(flatte.MouseEvent{X: r.X + 1, Y: r.Y, Button: flatte.MouseLeft, Action: flatte.MousePress})
+	if s := d.State(); !s.focus.Focused(fieldNotify) || s.focus.Ring(fieldNotify) {
+		t.Fatalf("a click: focus %d ring %v", s.focus.Index(), s.focus.Ring(fieldNotify))
+	}
+	d.Send(flatte.KeyEvent{Key: flatte.KeyTab})
+	if s := d.State(); !s.focus.Ring(fieldSounds) {
+		t.Fatal("Tab did not ring the next control")
 	}
 }

@@ -393,8 +393,8 @@ func TestComponentsDemoClicks(t *testing.T) {
 		pressShown(t, d, id)
 	}
 	s := d.State()
-	if s.row != 2 || s.tab != 1 || s.choice.Selected() != 2 || s.indent.Selected() != 0 || s.wrap.Checked || !s.popover.IsOpen() {
-		t.Fatalf("demo state row %d tab %d choice %d indent %d wrap %v popover %v", s.row, s.tab, s.choice.Selected(), s.indent.Selected(), s.wrap.Checked, s.popover.IsOpen())
+	if s.row != 2 || s.tabs.Active != 1 || s.choice.Selected() != 2 || s.indent.Selected() != 0 || s.wrap.Checked || !s.popover.IsOpen() {
+		t.Fatalf("demo state row %d tab %d choice %d indent %d wrap %v popover %v", s.row, s.tabs.Active, s.choice.Selected(), s.indent.Selected(), s.wrap.Checked, s.popover.IsOpen())
 	}
 	if !strings.Contains(flatest.CleanFrame(d.Frame().Content), "Return opens the file.") {
 		t.Error("popover not shown")

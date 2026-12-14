@@ -242,7 +242,6 @@ func collectionsSection(s *State, w int) layout.Node {
 
 func structureSection(s *State, w int) layout.Node {
 	f := s.ring
-	tabs := []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}, {ID: tabPrefix + "2", Label: "kit.go"}}
 	still := []kit.Tab{{Label: "main.go"}, {Label: "theme.go", Modified: true}}
 	closable := []kit.Tab{{Label: "main.go", Close: "close:0"}, {Label: "theme.go", Close: "close:1"}}
 	icons := []kit.Tab{{Label: "main.go", Icon: layout.IconGo}, {Label: "README.md", Icon: layout.IconMarkdown}}
@@ -271,7 +270,7 @@ func structureSection(s *State, w int) layout.Node {
 	}
 	return section("sec:structure", "Structure", "The frame an app is built in: tabs, pane headers, sections, settings and rules.",
 		specimen("Tabs", "Open documents or views; the active one stands on its pane.", w,
-			strip("Live: click a tab", kit.Tabs{Tabs: tabs, Active: s.tab}),
+			state{caption: "Live: click, drag, ⇧⌘[ ]", w: stripW, fill: true, node: s.tabs.Layout(kit.Tabs{ID: idTabs, Tabs: s.tabDocs})},
 			strip("Pane without focus", kit.Tabs{Tabs: still, Unfocused: true}),
 			strip("Closable", kit.Tabs{Tabs: closable}),
 			strip("Icons", kit.Tabs{Tabs: icons}),

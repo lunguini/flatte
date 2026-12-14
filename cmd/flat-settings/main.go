@@ -48,41 +48,49 @@ func defaults() Settings {
 	return Settings{Name: "Ada", Notifications: true, Sounds: true, Volume: 0.6}
 }
 
+// State is the form: each control's own flatui state (worked through its
+// Handle), the focus, the saved settings and the status line.
 type State struct {
 	focus    flatui.FocusRing
 	name     flatui.TextField
+	notify   flatui.Toggle
+	sounds   flatui.Toggle // disabled while notifications are off
+	theme    flatui.Select // inline: a radio group
+	volume   flatui.Slider
 	language flatui.Select
-	settings Settings
 	saved    Settings
 	status   string
-	// dragging is the slider being dragged (its rect when pressed).
-	dragging   bool
-	volumeRect layout.Rect
 }
 
 func NewState() *State {
 	s := &State{}
 	s.focus.SetCount(fieldCount)
+	s.theme.SetOptions(themes)
+	s.theme.SetInline(true)
 	s.language.SetOptions([]string{"English", "Français", "Deutsch", "Español", "日本語"})
 	s.apply(defaults())
-	s.saved = s.settings
+	s.saved = s.current()
 	return s
 }
 
 // apply loads settings into the form.
 func (s *State) apply(v Settings) {
-	s.settings = v
 	s.name.Value = v.Name
 	s.name.SetCursor(len(v.Name))
+	s.notify.Checked, s.sounds.Checked = v.Notifications, v.Sounds
+	s.theme.Select(v.Theme)
+	s.volume.Value = v.Volume
 	s.language.Select(v.Language)
+	s.sync()
 }
+
+// sync follows up a change: sounds play only with notifications on.
+func (s *State) sync() { s.sounds.Disabled = !s.notify.Checked }
 
 // current is the form's settings now.
 func (s *State) current() Settings {
-	v := s.settings
-	v.Name = s.name.Value
-	v.Language = s.language.Selected()
-	return v
+	return Settings{Name: s.name.Value, Notifications: s.notify.Checked, Sounds: s.sounds.Checked,
+		Theme: s.theme.Selected(), Volume: s.volume.Value, Language: s.language.Selected()}
 }
 
 func (s *State) dirty() bool { return s.current() != s.saved }
@@ -97,6 +105,26 @@ func (s *State) reset() {
 	s.status = "Reset to defaults."
 }
 
+// control is focus stop f's flatui control, nil for the name field and
+// the buttons.
+func (s *State) control(f int) interface {
+	Handle(id string, ev flatte.Event) bool
+} {
+	switch f {
+	case fieldNotify:
+		return &s.notify
+	case fieldSounds:
+		return &s.sounds
+	case fieldTheme:
+		return &s.theme
+	case fieldVolume:
+		return &s.volume
+	case fieldLanguage:
+		return &s.language
+	}
+	return nil
+}
+
 func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
 	case flatte.KeyEvent:
@@ -108,13 +136,21 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			s.name.InsertText(e.Text)
 		}
 	}
+	s.sync()
 }
 
+// handleKey gives an open dropdown, then the focused control, its keys
+// (each control's Handle is the whole of it: Space flips a switch, the
+// arrows step the theme and the volume); Tab, ↑/↓ move focus, Enter and
+// Space press a button, Esc quits.
 func handleKey(s *State, key flatte.KeyEvent, fx flatte.Effects[State]) {
-	// The dropdown is flatui's: its Handle is the whole of it, focused or
-	// open (Tab closes it and moves focus on).
-	if (s.language.IsOpen() || s.focus.Focused(fieldLanguage)) && s.language.Handle(fieldIDs[fieldLanguage], key) {
+	if s.language.IsOpen() && s.language.Handle(fieldIDs[fieldLanguage], key) {
 		return
+	}
+	if f := s.focus.Index(); f != fieldName && key.Key != flatte.KeyTab {
+		if c := s.control(f); c != nil && c.Handle(fieldIDs[f], key) {
+			return
+		}
 	}
 	switch key.Key {
 	case flatte.KeyEscape, flatte.KeyCtrlC:
@@ -132,39 +168,17 @@ func handleKey(s *State, key flatte.KeyEvent, fx flatte.Effects[State]) {
 		editName(s, key)
 		return
 	}
-	switch key.Key {
-	case flatte.KeyUp:
-		if s.focus.Focused(fieldTheme) {
-			s.settings.Theme = (s.settings.Theme + len(themes) - 1) % len(themes)
-		} else {
-			s.focus.Prev()
-		}
-	case flatte.KeyDown:
-		if s.focus.Focused(fieldTheme) {
-			s.settings.Theme = (s.settings.Theme + 1) % len(themes)
-		} else {
-			s.focus.Next()
-		}
-	case flatte.KeyLeft, flatte.KeyRight:
-		step := 0.05
-		if key.Key == flatte.KeyLeft {
-			step = -step
-		}
-		switch {
-		case s.focus.Focused(fieldVolume):
-			s.settings.Volume = min(max(s.settings.Volume+step, 0), 1)
-		case s.focus.Focused(fieldTheme):
-			if step < 0 {
-				s.settings.Theme = (s.settings.Theme + len(themes) - 1) % len(themes)
-			} else {
-				s.settings.Theme = (s.settings.Theme + 1) % len(themes)
-			}
-		}
-	case flatte.KeyEnter:
-		activate(s)
-	case flatte.KeyCharacter:
-		if key.Rune == ' ' {
-			activate(s)
+	switch {
+	case key.Key == flatte.KeyUp:
+		s.focus.Prev()
+	case key.Key == flatte.KeyDown:
+		s.focus.Next()
+	case key.Key == flatte.KeyEnter, key.Key == flatte.KeyCharacter && key.Rune == ' ':
+		switch s.focus.Index() {
+		case fieldReset:
+			s.reset()
+		case fieldSave:
+			s.save()
 		}
 	}
 }
@@ -179,94 +193,46 @@ func editName(s *State, key flatte.KeyEvent) {
 	s.name.Edit(key)
 }
 
-// activate is Enter or Space on the focused control.
-func activate(s *State) {
-	switch s.focus.Index() {
-	case fieldNotify:
-		s.settings.Notifications = !s.settings.Notifications
-	case fieldSounds:
-		if s.settings.Notifications {
-			s.settings.Sounds = !s.settings.Sounds
-		}
-	case fieldTheme:
-		s.settings.Theme = (s.settings.Theme + 1) % len(themes)
-	case fieldLanguage:
-		s.language.Open()
-	case fieldReset:
-		s.reset()
-	case fieldSave:
-		s.save()
-	}
-}
-
-// handleMouse: a click focuses the control it hits and acts on it; a
-// press on the slider sets the volume and a drag follows it.
+// handleMouse gives each control its pointer events (an open dropdown
+// every one, the slider its drag wherever it goes); a press focuses what
+// it hits, by the pointer (no ring), and presses a button.
 func handleMouse(s *State, m flatte.MouseEvent) {
-	// The dropdown takes its own clicks and, while open, every click (one
-	// outside closes it and goes no further).
-	if id := fieldIDs[fieldLanguage]; !s.dragging && s.language.Handle(id, m) {
-		if m.Action == flatte.MousePress && strings.HasPrefix(m.Target, id) {
-			s.focus.Select(fieldLanguage)
+	press := m.Action == flatte.MousePress && m.Button == flatte.MouseLeft
+	if s.language.IsOpen() && s.language.Handle(fieldIDs[fieldLanguage], m) {
+		return
+	}
+	if s.volume.Handle(fieldIDs[fieldVolume], m) {
+		if press {
+			s.focus.Point(fieldVolume)
 		}
 		return
 	}
-	if !s.dragging && s.name.HandleMouse(fieldIDs[fieldName], m) {
-		if m.Action == flatte.MousePress {
-			s.focus.Select(fieldName)
-		}
-		return
-	}
-	if s.dragging {
-		switch {
-		case m.Action == flatte.MouseRelease || m.Button != flatte.MouseLeft:
-			s.dragging = false
-			if m.Cancel { // Escape in a window: the value before the press
-				s.settings.Volume = m.Value
-			}
-		case m.Action == flatte.MouseMotion:
-			s.settings.Volume = volumeAt(m, s.volumeRect)
-		}
-		return
-	}
-	if m.Button != flatte.MouseLeft || m.Action != flatte.MousePress {
-		return
-	}
-	if i, ok := strings.CutPrefix(m.Target, "theme:"); ok {
-		for t, name := range themes {
-			if strings.EqualFold(name, i) {
-				s.focus.Select(fieldTheme)
-				s.settings.Theme = t
-			}
+	if s.name.HandleMouse(fieldIDs[fieldName], m) {
+		if press {
+			s.focus.Point(fieldName)
 		}
 		return
 	}
 	for f, id := range fieldIDs {
-		if m.Target != id {
+		if m.Target != id && !strings.HasPrefix(m.Target, id+":") {
 			continue
 		}
-		s.focus.Select(f)
-		switch f {
-		case fieldName:
-			if m.HasCaret {
-				s.name.SetCursor(m.Caret)
-			}
-		case fieldVolume:
-			s.dragging, s.volumeRect = true, m.TargetRect
-			s.settings.Volume = volumeAt(m, m.TargetRect)
-		default:
-			activate(s)
+		if press {
+			s.focus.Point(f)
 		}
+		if c := s.control(f); c != nil {
+			c.Handle(id, m)
+			return
+		}
+		switch {
+		case !press:
+		case f == fieldReset:
+			s.reset()
+		case f == fieldSave:
+			s.save()
+		}
+		return
 	}
-}
-
-// volumeAt is the volume a press or drag m asks for on the slider at rect: a
-// window gives the value under the pointer, exact along the knob's travel; a
-// terminal's cell is mapped across the slider.
-func volumeAt(m flatte.MouseEvent, rect layout.Rect) float64 {
-	if m.HasValue {
-		return m.Value
-	}
-	return layout.Slider{}.ValueAt(m.X-rect.X, rect.W)
 }
 
 // labelWidth is the width of the left column of field names.
@@ -281,17 +247,18 @@ func field(name string, control layout.Node) layout.Node {
 }
 
 func View(s *State, _ flatte.RenderContext) flatte.Frame {
-	v, f := s.settings, s.focus.Focused
-	name := s.name.Layout(fieldIDs[fieldName], f(fieldName))
+	// A text field shows focus by its caret either way; the others ring
+	// only when the keyboard focused them.
+	v, f := s.current(), s.focus.Ring
+	name := s.name.Layout(fieldIDs[fieldName], s.focus.Focused(fieldName))
 	name.Clearable = true
 	name.W = layout.Fixed(24)
-	radios := layout.Row{NodeBase: layout.NodeBase{Gap: 2}}
-	for i, t := range themes {
-		radios.Children = append(radios.Children, layout.Toggle{
-			NodeBase: layout.NodeBase{ID: "theme:" + strings.ToLower(t)},
-			Kind:     layout.ToggleRadio, Label: t, Checked: v.Theme == i, Focused: f(fieldTheme) && v.Theme == i,
-		})
-	}
+	notify := s.notify.Layout(fieldIDs[fieldNotify], layout.ToggleSwitch, onOff(v.Notifications), f(fieldNotify))
+	notify.Tooltip = "Show a banner when something needs you"
+	sounds := s.sounds
+	sounds.Checked = sounds.Checked && !sounds.Disabled // off while it cannot play
+	volume := s.volume.Layout(fieldIDs[fieldVolume], f(fieldVolume))
+	volume.W = layout.Fixed(24)
 	status := s.status
 	if s.dirty() {
 		status = "Unsaved changes."
@@ -301,18 +268,12 @@ func View(s *State, _ flatte.RenderContext) flatte.Frame {
 		layout.Label{},
 		field("Name", name),
 		layout.Label{},
-		field("Notifications", layout.Toggle{
-			NodeBase: layout.NodeBase{ID: fieldIDs[fieldNotify], Tooltip: "Show a banner when something needs you"},
-			Kind:     layout.ToggleSwitch, Label: onOff(v.Notifications), Checked: v.Notifications, Focused: f(fieldNotify),
-		}),
-		field("", layout.Toggle{
-			NodeBase: layout.NodeBase{ID: fieldIDs[fieldSounds]},
-			Label:    "Play sounds", Checked: v.Sounds && v.Notifications, Disabled: !v.Notifications, Focused: f(fieldSounds),
-		}),
+		field("Notifications", notify),
+		field("", sounds.Layout(fieldIDs[fieldSounds], layout.ToggleCheckbox, "Play sounds", f(fieldSounds))),
 		layout.Label{},
-		field("Theme", radios),
+		field("Theme", s.theme.LayoutRadios(fieldIDs[fieldTheme], f(fieldTheme), false)),
 		field("Volume", layout.Row{Children: []layout.Node{
-			layout.Slider{NodeBase: layout.NodeBase{ID: fieldIDs[fieldVolume], W: layout.Fixed(24)}, Value: v.Volume, Focused: f(fieldVolume)},
+			volume,
 			layout.Label{Text: fmt.Sprintf("  %3.0f%%", v.Volume*100)},
 		}}),
 		field("Language", s.language.Layout(fieldIDs[fieldLanguage], f(fieldLanguage))),

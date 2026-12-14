@@ -25,9 +25,9 @@ type Select struct {
 	list       List // over shown
 	searchable bool
 	query      TextField
-	shown      []int  // the options the query matches, in order
-	typed      string // type-to-select's prefix so far
-	pop        Popup  // whether the list is open, and its dismissal
+	shown      []int      // the options the query matches, in order
+	typed      typeBuffer // type-to-select's prefix so far
+	pop        Popup      // whether the list is open, and its dismissal
 	wheel      float64
 	inline     bool // the arrows step the closed choice (SetInline)
 	disabled   bool
@@ -100,7 +100,7 @@ func (s Select) Value() string {
 // Select chooses option i (clamped) and closes the list.
 func (s *Select) Select(i int) {
 	s.selected = min(max(i, 0), max(len(s.options)-1, 0))
-	s.pop.open, s.typed = false, ""
+	s.pop.open, s.typed = false, typeBuffer{}
 }
 
 // IsOpen reports whether the list is open; Highlighted is the option
@@ -118,11 +118,11 @@ func (s Select) Highlighted() int {
 func (s *Select) Open() {
 	s.pop.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
-	s.typed = ""
+	s.typed = typeBuffer{}
 	s.filter()
 }
 
-func (s *Select) Close() { s.pop.open, s.typed = false, "" }
+func (s *Select) Close() { s.pop.open, s.typed = false, typeBuffer{} }
 
 func (s *Select) Toggle() {
 	if s.pop.open {

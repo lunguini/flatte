@@ -35,10 +35,11 @@ func TestOpenMenusTakeTheClickOutside(t *testing.T) {
 func TestDialTypeAhead(t *testing.T) {
 	d := start(t, 120, 40)
 	press(t, d, idDensity)
-	char(d, 'c') // from Regular, the next option starting with c
+	char(d, 'c') // the first option starting with c, then the next
+	char(d, 'c')
 	key(d, flatte.KeyEnter)
 	if s := d.State(); s.dials[dialDensity].IsOpen() || s.dial(dialDensity) != 2 {
-		t.Fatalf("typing c chose density %d (open %v)", s.dial(dialDensity), s.dials[dialDensity].IsOpen())
+		t.Fatalf("typing cc chose density %d (open %v)", s.dial(dialDensity), s.dials[dialDensity].IsOpen())
 	}
 	press(t, d, idShape)
 	char(d, '3') // no shape by that name, and no page change while open
@@ -104,5 +105,30 @@ func TestControlKeysAreTheWidgets(t *testing.T) {
 	char(d, 'q')
 	if !d.Quit() {
 		t.Fatal("q on a radio did not quit")
+	}
+}
+
+// The live tab strip is a flatui.TabStrip: a click shows a tab, ⇧⌘] the
+// next (wrapping), and a drag reorders the tabs.
+func TestLiveTabStrip(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	pressShown(t, d, tabPrefix+"1")
+	d.Send(flatte.MouseEvent{Button: flatte.MouseLeft, Action: flatte.MouseRelease})
+	if a := d.State().tabs.Active; a != 1 {
+		t.Fatalf("a click showed tab %d", a)
+	}
+	cmd := flatte.ModShift | flatte.ModSuper
+	d.Send(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: ']', Mod: cmd})
+	d.Send(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: ']', Mod: cmd})
+	if a := d.State().tabs.Active; a != 0 {
+		t.Fatalf("⇧⌘] twice from tab 1 showed %d", a)
+	}
+	from, to := d.State().rects[tabPrefix+"0"], d.State().rects[tabPrefix+"2"]
+	d.Send(flatte.MouseEvent{X: from.X + 1, Y: from.Y, Button: flatte.MouseLeft, Action: flatte.MousePress})
+	d.Send(flatte.MouseEvent{X: to.X + to.W - 1, Y: to.Y, Button: flatte.MouseLeft, Action: flatte.MouseMotion})
+	d.Send(flatte.MouseEvent{X: to.X + to.W - 1, Y: to.Y, Button: flatte.MouseLeft, Action: flatte.MouseRelease})
+	if s := d.State(); s.tabDocs[2].Label != "main.go" || s.tabs.Active != 2 {
+		t.Fatalf("dragging main.go last: %v, active %d", s.tabDocs, s.tabs.Active)
 	}
 }

@@ -17,7 +17,9 @@ import (
 //	↑/↓               the previous or next item, kept in view
 //	Home/End, ⌘↑/⌘↓   the first or last
 //	Page Up/Down      a page (Height rows)
-//	a letter          the next item whose Label starts with what was typed
+//	a letter          the first item whose Label starts with what was typed
+//	                  (a second of letters makes a prefix; the same letter
+//	                  again steps through its items)
 //	a left press      on a row selects it
 //	the wheel         over the list scrolls it, leaving the selection
 //	the scroll bar    a press or drag on Bar(id) scrolls to it
@@ -61,7 +63,7 @@ func (l *List) handleKey(e flatte.KeyEvent) bool {
 		}
 		return true
 	}
-	l.typed = ""
+	l.typed = typeBuffer{}
 	if l.multi && e.Key == flatte.KeyCharacter && e.Mod == flatte.ModSuper && e.Rune|0x20 == 'a' {
 		l.SelectAll()
 		return true
@@ -148,7 +150,8 @@ func over(id, target string) bool {
 //	Page Up/Down      a page
 //	→                 expands a folder; on an open one, its first child
 //	←                 collapses an open folder; elsewhere, its parent
-//	a letter          the next row whose label starts with what was typed
+//	a letter          the first row whose label starts with what was typed
+//	                  (typed within a second; the same letter again steps)
 //	a left press      on a row selects it; a double click toggles a folder
 //	the wheel         over the tree scrolls it, leaving the cursor
 func (t *Tree) Handle(id string, ev flatte.Event) bool {
@@ -188,7 +191,7 @@ func (t *Tree) handleKey(e flatte.KeyEvent) bool {
 		}
 		return true
 	}
-	t.typed = ""
+	t.typed = typeBuffer{}
 	if to, ok := navTo(e, t.cursor, len(rows), t.height); ok {
 		t.SelectVisible(to)
 		return true
@@ -302,28 +305,39 @@ func (t *TabBar) Handle(ev flatte.Event) bool {
 }
 
 func (t *TabBar) handleKey(e flatte.KeyEvent) bool {
+	to, ok := tabKey(e, t.active, len(t.Items))
+	if ok {
+		t.active = to
+	}
+	return ok
+}
+
+// tabKey is the tab a key shows in a strip of n tabs showing active: ←/→
+// and Home/End (stopping at the ends), ⇧⌘[ / ⇧⌘] and ⌃⇧⇥ / ⌃⇥ (wrapping).
+func tabKey(e flatte.KeyEvent, active, n int) (int, bool) {
+	if n == 0 {
+		return active, false
+	}
 	shiftCmd := flatte.ModShift | flatte.ModSuper
 	switch {
 	case e.Key == flatte.KeyCharacter && e.Mod == shiftCmd && (e.Rune == '[' || e.Rune == '{'),
 		e.Key == flatte.KeyTab && e.Mod == flatte.ModCtrl|flatte.ModShift:
-		t.Prev()
+		return (active + n - 1) % n, true
 	case e.Key == flatte.KeyCharacter && e.Mod == shiftCmd && (e.Rune == ']' || e.Rune == '}'),
 		e.Key == flatte.KeyTab && e.Mod == flatte.ModCtrl:
-		t.Next()
+		return (active + 1) % n, true
 	case e.Mod != 0:
-		return false
+		return active, false
 	case e.Key == flatte.KeyLeft:
-		t.SetActive(t.active - 1)
+		return max(active-1, 0), true
 	case e.Key == flatte.KeyRight:
-		t.SetActive(t.active + 1)
+		return min(active+1, n-1), true
 	case e.Key == flatte.KeyHome:
-		t.SetActive(0)
+		return 0, true
 	case e.Key == flatte.KeyEnd:
-		t.SetActive(len(t.Items) - 1)
-	default:
-		return false
+		return n - 1, true
 	}
-	return true
+	return active, false
 }
 
 // Handle applies a key to the paginator while it has focus and reports

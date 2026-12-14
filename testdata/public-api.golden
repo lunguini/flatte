@@ -595,6 +595,9 @@ flatui package flatui
   const EditUndo untyped string = "flatui.edit.undo"
   const KeyMapFull KeyMapMode = 1
   const KeyMapShort KeyMapMode = 0
+  const TabClose TabChangeKind = 1
+  const TabMove TabChangeKind = 2
+  const TabNone TabChangeKind = 0
   func Card(lines[]string, maxWidth int) string
   func CardBodyHeight(totalHeight int, pinnedRows int) int
   func CardBodyWidth(totalWidth int) int
@@ -678,6 +681,8 @@ flatui package flatui
   method *TabBar.WithColors(f color.Color, i color.Color, bg color.Color) *TabBar
   method *TabBar.WithGlyphs(g TabGlyphs) *TabBar
   method *TabBar.WithID(id string) *TabBar
+  method *TabStrip.Handle(ev flatte.Event)(TabChange, bool)
+  method *TabStrip.SetTabs(tabs[]kit.Tab)
   method *Table.Handle(id string, ev flatte.Event) bool
   method *Table.MoveDown()
   method *Table.MoveUp()
@@ -829,6 +834,7 @@ flatui package flatui
   method Spinner.View() string
   method Stopwatch.Elapsed() time.Duration
   method Stopwatch.Running() bool
+  method TabStrip.Layout(strip kit.Tabs) layout.Node
   method Table.Bar(id string) layout.ScrollBar
   method Table.Cells(cells[]string, style layout.TextStyle) layout.Row
   method Table.Cursor() int
@@ -921,7 +927,7 @@ flatui package flatui
   field List.<unexported> int [order=2]
   field List.<unexported> int [order=3]
   field List.<unexported> float64 [order=4]
-  field List.<unexported> string [order=5]
+  field List.<unexported> typeBuffer [order=5]
   field List.<unexported> barDrag [order=6]
   field List.<unexported> bool [order=7]
   field List.<unexported> map[int] bool [order=8]
@@ -955,7 +961,7 @@ flatui package flatui
   field Select.<unexported> bool [order=3]
   field Select.<unexported> TextField [order=4]
   field Select.<unexported> []int [order=5]
-  field Select.<unexported> string [order=6]
+  field Select.<unexported> typeBuffer [order=6]
   field Select.<unexported> Popup [order=7]
   field Select.<unexported> float64 [order=8]
   field Select.<unexported> bool [order=9]
@@ -965,7 +971,9 @@ flatui package flatui
   field Slider.Value float64 [order=0]
   field Slider.Steps int [order=1]
   field Slider.Disabled bool [order=2]
-  struct Slider fields=3 comparable=true
+  field Slider.<unexported> bool [order=3]
+  field Slider.<unexported> layout.Rect [order=4]
+  struct Slider fields=5 comparable=true
   type Spinner struct
   field Spinner.<unexported> []string [order=0]
   field Spinner.<unexported> int [order=1]
@@ -992,6 +1000,12 @@ flatui package flatui
   field TabBarBorder.Bottom bool [order=4]
   field TabBarBorder.Left bool [order=5]
   struct TabBarBorder fields=6 comparable=true
+  type TabChange struct
+  field TabChange.Kind TabChangeKind [order=0]
+  field TabChange.Index int [order=1]
+  field TabChange.To int [order=2]
+  struct TabChange fields=3 comparable=true
+  type TabChangeKind int
   type TabGlyphs struct
   field TabGlyphs.Left string [order=0]
   field TabGlyphs.Right string [order=1]
@@ -1000,6 +1014,16 @@ flatui package flatui
   field TabItem.ID string [order=0]
   field TabItem.Label string [order=1]
   struct TabItem fields=2 comparable=true
+  type TabStrip struct
+  field TabStrip.Active int [order=0]
+  field TabStrip.<unexported> []string [order=1]
+  field TabStrip.<unexported> []string [order=2]
+  field TabStrip.<unexported> bool [order=3]
+  field TabStrip.<unexported> int [order=4]
+  field TabStrip.<unexported> int [order=5]
+  field TabStrip.<unexported> bool [order=6]
+  field TabStrip.<unexported> int [order=7]
+  struct TabStrip fields=8 comparable=false
   type Table struct
   field Table.<unexported> []Column [order=0]
   field Table.<unexported> [][]string [order=1]
@@ -1065,7 +1089,7 @@ flatui package flatui
   field Tree.<unexported> int [order=3]
   field Tree.<unexported> int [order=4]
   field Tree.<unexported> bool [order=5]
-  field Tree.<unexported> string [order=6]
+  field Tree.<unexported> typeBuffer [order=6]
   field Tree.<unexported> float64 [order=7]
   struct Tree fields=8 comparable=false
   type TreeNode struct

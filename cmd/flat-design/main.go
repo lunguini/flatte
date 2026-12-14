@@ -63,6 +63,7 @@ const (
 	idMode     = "mode"
 	rowPrefix  = "row:"
 	tabPrefix  = "tab:"
+	idTabs     = "tabs"
 	idChoice   = "choice"
 	idIndent   = "indent"
 	idWrap     = "wrap"
@@ -144,8 +145,10 @@ type State struct {
 	points  map[string]layout.PointRect // a window's (nil in a terminal)
 	line    float64                     // a window's line height in points (0 in a terminal)
 
-	row, tab int
-	choice   flatui.Select // the segmented controls (inline)
+	row      int
+	tabDocs  []kit.Tab       // the live tab strip's tabs, in their order
+	tabs     flatui.TabStrip // and its state (a drag moves tabDocs)
+	choice   flatui.Select   // the segmented controls (inline)
 	indent   flatui.Select
 	wrap     flatui.Toggle
 	popover  flatui.Popup
@@ -183,6 +186,8 @@ func NewState() *State {
 	s.radio.Select(2)
 	s.wrap.Checked, s.format.Checked, s.autosave.Checked = true, true, true
 	s.volume.Value = 0.6
+	s.tabDocs = []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}, {ID: tabPrefix + "2", Label: "kit.go"}}
+	s.tabs.SetTabs(s.tabDocs)
 	s.dropdown.SetOptions(appearanceNames)
 	s.font.Value = "Menlo"
 	s.notes.SetValue("A commit message:\nthe first line a summary, then the why.")
@@ -247,7 +252,7 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			in.Handle(e.Target, ev, fx)
 		}
 	case flatte.KeyEvent:
-		if s.openHandle(ev) || controlKey(s, e, fx) || s.scrollKey(e) {
+		if s.openHandle(ev) || controlKey(s, e, fx) || e.Mod != 0 && s.tabKey(e) || s.scrollKey(e) {
 			return
 		}
 		cycle := map[rune]int{'t': dialTheme, 'd': dialDensity, 'r': dialShape, 'a': dialAccent, 'm': dialMode}
@@ -283,6 +288,10 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 		// A text input takes its clicks and drags; a press also focuses it
 		// (above).
 		if in := s.textInput(e.Target); in != nil && in.Handle(e.Target, e, fx) {
+			return
+		}
+		if change, used := s.tabs.Handle(e); used {
+			s.applyTab(change)
 			return
 		}
 		if s.scrollMouse(e) || e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
@@ -359,6 +368,21 @@ func (s *State) openHandle(ev flatte.Event) bool {
 		}
 	}
 	return false
+}
+
+// tabKey gives the tab strip the app-wide tab keys (⇧⌘[ ], ⌃⇥).
+func (s *State) tabKey(e flatte.KeyEvent) bool {
+	_, used := s.tabs.Handle(e)
+	return used
+}
+
+// applyTab moves a dragged tab in tabDocs (the strip has no close actions).
+func (s *State) applyTab(c flatui.TabChange) {
+	if c.Kind == flatui.TabMove {
+		tab := s.tabDocs[c.Index]
+		s.tabDocs = slices.Insert(slices.Delete(s.tabDocs, c.Index, c.Index+1), c.To, tab)
+		s.tabs.SetTabs(s.tabDocs)
+	}
 }
 
 // used follows up a control's change: a dial restyles the showcase.
@@ -467,8 +491,6 @@ func click(s *State, target string) {
 	switch {
 	case strings.HasPrefix(target, rowPrefix):
 		s.row, _ = strconv.Atoi(target[len(rowPrefix):])
-	case strings.HasPrefix(target, tabPrefix):
-		s.tab, _ = strconv.Atoi(target[len(tabPrefix):])
 	}
 }
 

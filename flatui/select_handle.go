@@ -19,7 +19,9 @@ import (
 // Closed, with focus, as a pop-up button:
 //
 //	Space, Enter, ↑/↓, ⌥↓   open the list, the chosen option highlighted
-//	a letter               chooses the next option starting with what was typed
+//	a letter               chooses the first option starting with what was typed
+//	                       (letters a second apart make a prefix; the same
+//	                       letter again steps through its options)
 //
 // Closed, with focus, inline (SetInline: a segmented control, a radio
 // group, whose options are all in view):
@@ -37,7 +39,7 @@ import (
 //	Enter, Space           choose the highlighted option and close
 //	Esc                    close without choosing
 //	Tab                    close; the app moves focus
-//	a letter               highlight the next option starting with what was typed
+//	a letter               highlight the first option starting with what was typed
 //	                       (a searchable select types it into its query instead)
 //
 // The pointer: a press on the button opens or closes the list; a press on
@@ -88,7 +90,7 @@ const selectPage = 10
 
 func (s *Select) handleKey(e flatte.KeyEvent) bool {
 	if _, ok := typedRune(e); !ok {
-		s.typed = "" // type-to-select starts again
+		s.typed = typeBuffer{} // type-to-select starts again
 	}
 	if !s.pop.open {
 		return s.closedKey(e)
@@ -207,7 +209,7 @@ func (s *Select) handleMouse(id string, e flatte.MouseEvent) bool {
 		return true
 	}
 	if s.pop.dismiss(id, e) {
-		s.typed = ""
+		s.typed = typeBuffer{}
 		return true
 	}
 	return false

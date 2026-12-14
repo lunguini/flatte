@@ -24,9 +24,9 @@ type List struct {
 	cursor int
 	offset int
 	height int
-	wheel  float64 // a trackpad's part rows, for Handle
-	typed  string  // type-to-select's prefix, for Handle
-	bar    barDrag // the scroll bar held, for Handle
+	wheel  float64    // a trackpad's part rows, for Handle
+	typed  typeBuffer // type-to-select's prefix, for Handle
+	bar    barDrag    // the scroll bar held, for Handle
 	multi  bool
 	chosen map[int]bool // the selection set, with multi
 	anchor int          // where a ⇧ extension starts, with multi

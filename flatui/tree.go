@@ -34,8 +34,8 @@ type Tree struct {
 	offset   int
 	height   int
 	sticky   bool
-	typed    string  // type-to-select's prefix, for Handle
-	wheel    float64 // a trackpad's part rows, for Handle
+	typed    typeBuffer // type-to-select's prefix, for Handle
+	wheel    float64    // a trackpad's part rows, for Handle
 }
 
 // SetSticky turns sticky folders on: Pinned reports them, and moving the

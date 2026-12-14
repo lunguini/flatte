@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatest"
@@ -360,5 +361,61 @@ func TestTabBarAndPaginatorHandle(t *testing.T) {
 		if !p.Handle(key(s.k, 0)) || p.Page() != s.want {
 			t.Fatalf("step %d: page %d, want %d", i, p.Page(), s.want)
 		}
+	}
+}
+
+// Type-to-select is a Mac's: the first item with the prefix, letters a
+// second apart building it, the same letter again stepping, and a pause
+// starting over.
+func TestTypeAheadFirstMatchAndPause(t *testing.T) {
+	at := time.Unix(0, 0)
+	typeAheadNow = func() time.Time { return at }
+	t.Cleanup(func() { typeAheadNow = time.Now })
+	names := []string{"Sepia", "Light", "System", "Solar", "Dim"}
+	label := func(i int) string { return names[i] }
+	var b typeBuffer
+	steps := []struct {
+		r       rune
+		pause   bool
+		current int
+		want    int
+	}{
+		{'s', false, 1, 0}, // the first from the top, not the next after Light
+		{'s', false, 0, 2}, // the same letter again steps
+		{'s', false, 2, 3},
+		{'s', false, 3, 0}, // and wraps
+		{'s', true, 3, 0},  // after a pause: the first again
+		{'y', false, 0, 2}, // "sy"
+		{'x', false, 2, -1},
+		{'d', true, 2, 4},
+	}
+	for k, st := range steps {
+		if st.pause {
+			at = at.Add(typeAheadPause)
+		} else {
+			at = at.Add(typeAheadPause / 4)
+		}
+		if got := typeAhead(&b, st.r, st.current, len(names), label); got != st.want {
+			t.Fatalf("step %d %q: %d, want %d", k, st.r, got, st.want)
+		}
+	}
+}
+
+// A terminal's drag on a slider follows the pointer off it, to the
+// release, by the rect it was pressed in.
+func TestSliderFollowsATerminalDrag(t *testing.T) {
+	var s Slider
+	rect := layout.Rect{X: 10, Y: 2, W: 11, H: 1}
+	ev := func(a flatte.MouseAction, x int, target string) bool {
+		return s.Handle("vol", flatte.MouseEvent{X: x, Y: 2, Button: flatte.MouseLeft, Action: a, Target: target, TargetRect: rect})
+	}
+	if !ev(flatte.MousePress, 10, "vol") || s.Value != 0 {
+		t.Fatalf("a press at the start: %v", s.Value)
+	}
+	if !ev(flatte.MouseMotion, 40, "") || s.Value != 1 {
+		t.Fatalf("a drag past the end: %v", s.Value)
+	}
+	if !ev(flatte.MouseRelease, 40, "") || ev(flatte.MouseMotion, 12, "") || s.Value != 1 {
+		t.Fatalf("after the release: %v", s.Value)
 	}
 }

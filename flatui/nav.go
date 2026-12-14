@@ -2,6 +2,7 @@ package flatui
 
 import (
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/lunguini/flatte"
@@ -61,36 +62,57 @@ func typedRune(e flatte.KeyEvent) (rune, bool) {
 	return e.Rune, true
 }
 
-// typeAhead adds r to typed (a widget's prefix so far) and returns the
-// item it picks among count labelled by label, -1 for none: the first,
-// after from, starting with the prefix, case-blind. One letter typed again
-// steps through the items with that initial, as a native list does; a
-// prefix no item starts with starts again at r. The widget clears typed on
-// any other key, so a pause needs no clock: the next letter that matches
-// nothing begins a new prefix.
-func typeAhead(typed *string, r rune, from, count int, label func(int) string) int {
+// typeAheadPause is how long type-to-select keeps what was typed: a
+// letter within it extends the prefix, one after it starts a new one.
+const typeAheadPause = time.Second
+
+// typeAheadNow is type-to-select's clock (a test's to set).
+var typeAheadNow = time.Now
+
+// typeBuffer is a widget's type-to-select prefix and when it was last
+// typed into.
+type typeBuffer struct {
+	text string
+	at   time.Time
+}
+
+// typeAhead adds r to b and returns the item it picks among count
+// labelled by label, -1 for none, as a Mac's lists and menus do: the first
+// item (from the top) whose label starts with the prefix, case-blind. The
+// same letter typed again steps through the items with that initial after
+// current; a prefix no item starts with starts again at r. The prefix
+// lasts typeAheadPause after each letter; the widget also clears it on any
+// other key.
+func typeAhead(b *typeBuffer, r rune, current, count int, label func(int) string) int {
+	now := typeAheadNow()
 	letter := string(unicode.ToLower(r))
-	prefix := *typed + letter
-	if strings.Trim(prefix, letter) == "" {
-		prefix = letter
+	prefix := letter
+	if b.text != "" && now.Sub(b.at) < typeAheadPause {
+		prefix = b.text + letter
 	}
-	find := func(prefix string, after int) int {
-		for k := 1; k <= count; k++ {
-			if i := (after + k) % count; strings.HasPrefix(strings.ToLower(label(i)), prefix) {
+	b.at = now
+	starts := func(i int, p string) bool { return strings.HasPrefix(strings.ToLower(label(i)), p) }
+	first := func(p string) int {
+		for i := range count {
+			if starts(i, p) {
 				return i
 			}
 		}
 		return -1
 	}
-	after := max(from, -1) + count
-	if prefix != letter { // a longer prefix may still be the current item
-		after--
+	if prefix != letter && strings.Trim(prefix, letter) == "" { // the same letter again
+		b.text = prefix
+		for k := 1; k <= count; k++ {
+			if i := (max(current, -1) + k) % count; starts(i, letter) {
+				return i
+			}
+		}
+		return -1
 	}
-	i := find(prefix, after)
-	if i < 0 && prefix != letter {
-		prefix = letter
-		i = find(prefix, max(from, -1)+count)
+	if i := first(prefix); i >= 0 {
+		b.text = prefix
+		return i
 	}
-	*typed = prefix
-	return i
+	b.text = letter
+	return first(letter)
 }

@@ -52,18 +52,23 @@ type Slider struct {
 	Value    float64
 	Steps    int
 	Disabled bool
+
+	held bool        // a terminal's press, followed to its release
+	rect layout.Rect // the slider's rect at the press
 }
 
 // Handle applies ev to the slider laid out with id and reports whether it
-// used it: give it its keys while it has focus and the pointer events on
-// it. A disabled slider uses nothing.
+// used it: give it its keys while it has focus and every pointer event
+// (it takes those on it, and a drag of its own). A disabled slider uses
+// nothing.
 //
 //	←/↓, →/↑       a stop (a twentieth when free)
 //	Page Up/Down   a fifth (at least a stop)
 //	Home/End       the minimum or maximum
 //	a press, a drag  the value under the pointer: a window's (MouseEvent.Value,
 //	               to the release; Escape puts the old value back), or a
-//	               terminal's column
+//	               terminal's column, followed wherever the pointer goes
+//	               until the release (give Handle every pointer event)
 func (s *Slider) Handle(id string, ev flatte.Event) bool {
 	if s.Disabled {
 		return false
@@ -96,13 +101,17 @@ func (s *Slider) Handle(id string, ev flatte.Event) bool {
 		}
 		return true
 	case flatte.MouseEvent:
-		if e.Target != id {
-			return false
-		}
 		switch {
+		case s.held && e.Action == flatte.MouseMotion:
+			s.Value = s.node(id, false).ValueAt(e.X-s.rect.X, s.rect.W)
+		case s.held && (e.Action == flatte.MouseRelease || e.Action == flatte.MousePress):
+			s.held = false
+		case e.Target != id:
+			return false
 		case e.HasValue:
 			s.Value = e.Value
 		case e.Action == flatte.MousePress && e.Button == flatte.MouseLeft:
+			s.held, s.rect = true, e.TargetRect
 			s.Value = s.node(id, false).ValueAt(e.X-e.TargetRect.X, e.TargetRect.W)
 		default:
 			return false
