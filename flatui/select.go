@@ -22,14 +22,15 @@ import (
 type Select struct {
 	options    []string
 	selected   int
-	open       bool
 	list       List // over shown
 	searchable bool
 	query      TextField
 	shown      []int  // the options the query matches, in order
 	typed      string // type-to-select's prefix so far
-	pressed    bool   // a press Handle took: its release is Handle's too
+	pop        Popup  // whether the list is open, and its dismissal
 	wheel      float64
+	inline     bool // the arrows step the closed choice (SetInline)
+	disabled   bool
 }
 
 // SetOptions sets the choices, keeping the selection in range.
@@ -54,7 +55,7 @@ func (s Select) Shown() []int  { return s.shown }
 // Edit types key into the query while a searchable select is open, and
 // filters the options; it reports whether the key was the select's.
 func (s *Select) Edit(key flatte.KeyEvent) bool {
-	if !s.open || !s.searchable || !s.query.Edit(key) {
+	if !s.pop.open || !s.searchable || !s.query.Edit(key) {
 		return false
 	}
 	s.filter()
@@ -99,12 +100,12 @@ func (s Select) Value() string {
 // Select chooses option i (clamped) and closes the list.
 func (s *Select) Select(i int) {
 	s.selected = min(max(i, 0), max(len(s.options)-1, 0))
-	s.open, s.typed = false, ""
+	s.pop.open, s.typed = false, ""
 }
 
 // IsOpen reports whether the list is open; Highlighted is the option
 // highlighted in it (an index into Options; -1 when none is shown).
-func (s Select) IsOpen() bool { return s.open }
+func (s Select) IsOpen() bool { return s.pop.open }
 func (s Select) Highlighted() int {
 	if c := s.list.Cursor(); c >= 0 && c < len(s.shown) {
 		return s.shown[c]
@@ -115,16 +116,16 @@ func (s Select) Highlighted() int {
 // Open shows the list with the selected option highlighted; Close hides it
 // without choosing; Toggle does whichever applies.
 func (s *Select) Open() {
-	s.open = len(s.options) > 0
+	s.pop.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
 	s.typed = ""
 	s.filter()
 }
 
-func (s *Select) Close() { s.open, s.typed = false, "" }
+func (s *Select) Close() { s.pop.open, s.typed = false, "" }
 
 func (s *Select) Toggle() {
-	if s.open {
+	if s.pop.open {
 		s.Close()
 		return
 	}
@@ -138,7 +139,7 @@ func (s *Select) MoveDown() { s.list.MoveDown() }
 // Confirm chooses the highlighted option and closes the list; with no
 // option shown (a search matching none) the list stays open.
 func (s *Select) Confirm() {
-	if i := s.Highlighted(); s.open && i >= 0 {
+	if i := s.Highlighted(); s.pop.open && i >= 0 {
 		s.Select(i)
 	}
 }
@@ -187,7 +188,8 @@ func (s Select) Layout(id string, focused bool) layout.Node {
 // while open). The supplied button is copied.
 func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 	id := button.ID
-	if !s.open {
+	button.Disabled = button.Disabled || s.disabled
+	if !s.pop.open {
 		if button.Label == "" {
 			button.Label, button.Chevron = s.Value(), layout.IconChevronDown
 		}
@@ -233,4 +235,44 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		}
 	}
 	return layout.Row{Children: []layout.Node{button, menu.Layout()}}
+}
+
+// LayoutSegmented lays the select out as seg (a kit.Segmented: its ID,
+// Tooltip and Focused are the caller's), its options, choice, menu and
+// highlight the select's: side by side while they fit, else a pop-up
+// button. Option i's ID is "id:i" (kit.OptionID), which Handle takes; the
+// pop-up button's is id, the side-by-side track's "id:track".
+// Give the select SetInline(true), so the arrows step it.
+func (s Select) LayoutSegmented(seg kit.Segmented) layout.Node {
+	seg.Options, seg.Selected = s.options, s.selected
+	seg.Open, seg.Highlighted = s.pop.open, s.Highlighted()
+	node := seg.Layout()
+	// The side-by-side track takes "id:track", so a press on its rim
+	// (between segments) is no press on the pop-up button, which keeps id.
+	if fit, ok := node.(layout.Fit); ok {
+		if row, ok := fit.Preferred.(layout.Row); ok {
+			row.ID = seg.ID + ":track"
+			fit.Preferred = row
+			return fit
+		}
+	}
+	return node
+}
+
+// LayoutRadios lays the select out as a radio group ("id:group"), a step
+// apart: a row (column with vertical) of layout.Toggle radios whose IDs
+// are "id:i", which Handle takes; focused rings the chosen one. Give the
+// select SetInline(true), so the arrows step it.
+func (s Select) LayoutRadios(id string, focused, vertical bool) layout.Node {
+	kids := make([]layout.Node, len(s.options))
+	for i, o := range s.options {
+		kids[i] = layout.Toggle{NodeBase: layout.NodeBase{ID: kit.OptionID(id, i)}, Kind: layout.ToggleRadio, Label: o,
+			Checked: i == s.selected, Focused: focused && i == s.selected, Disabled: s.disabled}
+	}
+	base := layout.NodeBase{ID: id + ":group", Gap: 2, NoPadding: true, Access: layout.Access{Role: layout.AccessGroup}}
+	if vertical {
+		base.Gap = 0
+		return layout.Col{NodeBase: base, Children: kids}
+	}
+	return layout.Row{NodeBase: base, Children: kids}
 }

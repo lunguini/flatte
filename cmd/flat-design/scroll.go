@@ -52,7 +52,7 @@ func (s *State) laidOut(e flatte.LayoutEvent) {
 		s.notes.SetSize(max(r.W, 1), max(r.H, 1))
 	}
 	if s.pending != "" {
-		if _, ok := s.rects[s.pending]; ok {
+		if _, ok := s.rects[s.frame(s.pending)]; ok {
 			if s.pending == s.focus {
 				s.reveal(s.pending)
 			} else {
@@ -94,9 +94,23 @@ func (s *State) setScroll(at float64) {
 	s.scroll[s.page] = at
 }
 
+// frame is the ID of the node a control is drawn in: its own, or for a
+// select laid out inline its radio group's or segments' track ("id:group",
+// "id:track"), which flatui names apart from the control so that a press
+// between options is no press on a pop-up button.
+func (s *State) frame(id string) string {
+	for _, f := range []string{id, id + ":track", id + ":group"} {
+		if _, ok := s.rects[f]; ok {
+			return f
+		}
+	}
+	return id
+}
+
 // span is where node id starts and ends in the page, in lines (the same
 // at every offset).
 func (s *State) span(id string) (start, end float64, ok bool) {
+	id = s.frame(id)
 	if s.line > 0 {
 		if r, ok := s.points[id]; ok {
 			c := s.points[idContent]

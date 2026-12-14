@@ -7,17 +7,26 @@ import (
 	"github.com/lunguini/flatte"
 )
 
-// Handle applies ev to the select laid out with id (Layout or
-// LayoutWithButton) and reports whether it used it. It is the whole of a
-// pop-up button, as a native one behaves: give it its keys while it has
-// focus or is open, and every pointer event while it is open (IsOpen), before
-// the app's own handling; a used event is the select's alone. The app keeps
-// focus (Tab still moves it: an open list closes and Tab is the app's).
+// Handle applies ev to the select laid out with id (Layout,
+// LayoutWithButton, LayoutSegmented or LayoutRadios) and reports whether it
+// used it. It is the whole of the control, as a native one behaves: give it
+// its keys while it has focus or is open, and every pointer event while it
+// is open (IsOpen) or on it, before the app's own handling; a used event is
+// the select's alone. The app keeps focus (Tab still moves it: an open list
+// closes and Tab is the app's). A disabled select (SetDisabled) uses
+// nothing.
 //
-// Closed, with focus:
+// Closed, with focus, as a pop-up button:
 //
 //	Space, Enter, ↑/↓, ⌥↓   open the list, the chosen option highlighted
 //	a letter               chooses the next option starting with what was typed
+//
+// Closed, with focus, inline (SetInline: a segmented control, a radio
+// group, whose options are all in view):
+//
+//	←/↑, →/↓               the previous or next option
+//	Home/End               the first or last
+//	a letter               chooses by name, as above
 //
 // Open:
 //
@@ -32,15 +41,18 @@ import (
 //	                       (a searchable select types it into its query instead)
 //
 // The pointer: a press on the button opens or closes the list; a press on
-// an option chooses it, and so does releasing on one after pressing the
-// button and dragging to it; hovering an option highlights it; the wheel
-// over the list scrolls it. A press anywhere else closes the list and goes
-// no further (as a macOS menu takes the click that dismisses it), nor does
-// its release; the wheel elsewhere is taken too, so nothing scrolls under
-// an open list. A window losing focus (FocusEvent) closes it, and the
-// event stays the app's too; a resize leaves it open, anchored under its
-// button wherever that goes.
+// an option (a menu row, a segment, a radio) chooses it, and so does
+// releasing on one after pressing the button and dragging to it; hovering a
+// menu row highlights it; the wheel over the list scrolls it. While open, a
+// press anywhere else closes the list and goes no further (Popup's
+// dismissal), nor does its release; the wheel elsewhere is taken too. A
+// window losing focus (FocusEvent) closes it, and the event stays the
+// app's; a resize leaves it open, anchored under its button.
 func (s *Select) Handle(id string, ev flatte.Event) bool {
+	if s.disabled {
+		s.Close()
+		return false
+	}
 	switch e := ev.(type) {
 	case flatte.KeyEvent:
 		return s.handleKey(e)
@@ -54,6 +66,23 @@ func (s *Select) Handle(id string, ev flatte.Event) bool {
 	return false
 }
 
+// SetInline makes the closed select step its choice with the arrows (a
+// segmented control's, a radio group's) rather than open its list; Space
+// and Enter then leave the list closed.
+func (s *Select) SetInline(on bool) { s.inline = on }
+
+// SetDisabled turns the select off: Handle uses nothing, an open list
+// closes, and the layouts draw it disabled.
+func (s *Select) SetDisabled(on bool) {
+	s.disabled = on
+	if on {
+		s.Close()
+	}
+}
+
+// Disabled reports whether SetDisabled turned it off.
+func (s Select) Disabled() bool { return s.disabled }
+
 // selectPage is how far Page Up and Page Down move the highlight.
 const selectPage = 10
 
@@ -61,21 +90,8 @@ func (s *Select) handleKey(e flatte.KeyEvent) bool {
 	if _, ok := typedRune(e); !ok {
 		s.typed = "" // type-to-select starts again
 	}
-	if !s.open {
-		switch {
-		case e.Key == flatte.KeyEnter && e.Mod == 0, isSpace(e),
-			(e.Key == flatte.KeyUp || e.Key == flatte.KeyDown) && e.Mod&^flatte.ModAlt == 0:
-			s.Open()
-			return s.open
-		}
-		if r, ok := typedRune(e); ok {
-			if i := s.typeAheadFrom(r, s.selected); i >= 0 {
-				s.selected = i
-				s.filter()
-			}
-			return true
-		}
-		return false
+	if !s.pop.open {
+		return s.closedKey(e)
 	}
 	switch {
 	case e.Key == flatte.KeyEscape:
@@ -99,14 +115,58 @@ func (s *Select) handleKey(e flatte.KeyEvent) bool {
 	}
 	if r, ok := typedRune(e); ok {
 		if i := s.typeAheadFrom(r, s.Highlighted()); i >= 0 {
-			for k, o := range s.shown {
-				if o == i {
-					s.list.Select(k)
-				}
-			}
+			s.highlight(i)
 		}
 	}
 	return true // an open list has the keyboard
+}
+
+func (s *Select) closedKey(e flatte.KeyEvent) bool {
+	if r, ok := typedRune(e); ok && !isSpace(e) {
+		i := s.typeAheadFrom(r, s.selected)
+		if i >= 0 {
+			s.choose(i)
+		}
+		return i >= 0 // no option by that name: the key is the app's
+	}
+	if s.inline {
+		step := map[flatte.Key]int{flatte.KeyLeft: -1, flatte.KeyUp: -1, flatte.KeyRight: 1, flatte.KeyDown: 1}
+		switch {
+		case e.Mod != 0:
+			return false
+		case step[e.Key] != 0:
+			s.choose(s.selected + step[e.Key])
+		case e.Key == flatte.KeyHome:
+			s.choose(0)
+		case e.Key == flatte.KeyEnd:
+			s.choose(len(s.options) - 1)
+		default:
+			return false
+		}
+		return true
+	}
+	switch {
+	case e.Key == flatte.KeyEnter && e.Mod == 0, isSpace(e),
+		(e.Key == flatte.KeyUp || e.Key == flatte.KeyDown) && e.Mod&^flatte.ModAlt == 0:
+		s.Open()
+		return s.pop.open
+	}
+	return false
+}
+
+// choose selects option i (clamped) without opening or closing the list.
+func (s *Select) choose(i int) {
+	s.selected = min(max(i, 0), max(len(s.options)-1, 0))
+	s.filter()
+}
+
+// highlight moves the highlight to option i when it is shown.
+func (s *Select) highlight(i int) {
+	for k, o := range s.shown {
+		if o == i {
+			s.list.Select(k)
+		}
+	}
 }
 
 func isSpace(e flatte.KeyEvent) bool {
@@ -119,65 +179,55 @@ func (s *Select) typeAheadFrom(r rune, from int) int {
 }
 
 func (s *Select) handleMouse(id string, e flatte.MouseEvent) bool {
-	k, onOption := s.optionAt(id, e.Target)
-	ours := e.Target == id || strings.HasPrefix(e.Target, id+":")
-	switch e.Action {
-	case flatte.MousePress:
-		if isWheel(e) {
-			return s.scroll(ours, e)
-		}
-		switch {
-		case e.Target == id && e.Button == flatte.MouseLeft:
-			s.Toggle()
-		case onOption && e.Button == flatte.MouseLeft:
-			s.Select(s.shown[k])
-		case !s.open:
-			return false
-		case !ours:
-			s.Close() // the click that dismisses a menu goes no further
-		}
-		s.pressed = true
+	i, onOption := s.optionAt(id, e.Target)
+	left := e.Button == flatte.MouseLeft
+	switch {
+	case isWheel(e) && s.pop.open && over(id, e.Target):
+		s.list.Scroll(wheelRows(&s.wheel, e))
 		return true
-	case flatte.MouseRelease:
-		if !s.pressed {
-			return false
-		}
-		s.pressed = false
-		if onOption && s.open { // pressed on the button, released on an option
-			s.Select(s.shown[k])
-		}
+	case e.Action == flatte.MousePress && left && e.Target == id:
+		s.Toggle()
+		s.pop.pressed = true
 		return true
-	case flatte.MouseMotion:
-		if onOption && s.open {
-			s.list.Select(k)
-			return true
-		}
-		return s.pressed // a drag from a press of ours
+	case e.Action == flatte.MousePress && left && onOption:
+		s.Select(i)
+		s.pop.pressed = true
+		return true
+	case e.Action == flatte.MouseRelease && s.pop.pressed && onOption && s.pop.open:
+		s.Select(i) // pressed on the button, released on an option
+		s.pop.pressed = false
+		return true
+	case e.Action == flatte.MouseMotion && onOption && s.pop.open:
+		s.highlight(i)
+		return true
+	case e.Action == flatte.MouseMotion:
+		return s.pop.pressed // a drag from a press of ours
+	case e.Action == flatte.MousePress && s.pop.open && over(id, e.Target):
+		s.pop.pressed = true // the list's own edge: nothing under it
+		return true
 	}
-	if isWheel(e) {
-		return s.scroll(ours, e)
+	if s.pop.dismiss(id, e) {
+		s.typed = ""
+		return true
 	}
 	return false
 }
 
-// scroll takes a wheel event while the list is open: over the list it
-// scrolls it, elsewhere nothing scrolls.
-func (s *Select) scroll(ours bool, e flatte.MouseEvent) bool {
-	if !s.open {
-		return false
-	}
-	if ours {
-		s.list.Scroll(wheelRows(&s.wheel, e))
-	}
-	return true
-}
-
-// optionAt is the shown row target names in the select laid out with id.
+// optionAt is the option target names in the select laid out with id: a
+// menu row ("id:option:k", k counting the rows shown) or a segment or
+// radio ("id:i", i the option).
 func (s *Select) optionAt(id, target string) (int, bool) {
-	n, ok := strings.CutPrefix(target, optionPrefix(id))
+	if n, ok := strings.CutPrefix(target, optionPrefix(id)); ok {
+		k, err := strconv.Atoi(n)
+		if err != nil || k < 0 || k >= len(s.shown) {
+			return 0, false
+		}
+		return s.shown[k], true
+	}
+	n, ok := strings.CutPrefix(target, id+":")
 	if !ok {
 		return 0, false
 	}
-	k, err := strconv.Atoi(n)
-	return k, err == nil && k >= 0 && k < len(s.shown)
+	i, err := strconv.Atoi(n)
+	return i, err == nil && i >= 0 && i < len(s.options)
 }

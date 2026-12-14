@@ -80,8 +80,8 @@ func TestLiveTextFieldEditsNatively(t *testing.T) {
 	}
 	// Typing replaces it; the dial keys are text while the field has focus.
 	char(d, 'd')
-	if s := d.State(); s.query.Value != "dui kit" || s.density != 1 {
-		t.Fatalf("typing over the selection: %q, density %d", s.query.Value, s.density)
+	if s := d.State(); s.query.Value != "dui kit" || s.dial(dialDensity) != 1 {
+		t.Fatalf("typing over the selection: %q, density %d", s.query.Value, s.dial(dialDensity))
 	}
 	// Its context menu is the Edit menu, and works it.
 	if menu := ContextMenu(d.State(), idQuery); len(menu) == 0 {
@@ -134,10 +134,10 @@ func TestLiveDropdownBehavesNatively(t *testing.T) {
 	if s := d.State(); !s.dropdown.IsOpen() || s.focus != idSelect {
 		t.Fatalf("a click: open %v focus %q", s.dropdown.IsOpen(), s.focus)
 	}
-	format := d.State().format
-	press(t, d, "check:format")
-	if s := d.State(); s.dropdown.IsOpen() || s.format != format {
-		t.Fatalf("a click outside: open %v, checkbox toggled %v", s.dropdown.IsOpen(), s.format != format)
+	format := d.State().format.Checked
+	press(t, d, idFormat)
+	if s := d.State(); s.dropdown.IsOpen() || s.format.Checked != format {
+		t.Fatalf("a click outside: open %v, checkbox toggled %v", s.dropdown.IsOpen(), s.format.Checked != format)
 	}
 	char(d, 'd') // closed and focused: chooses by name
 	if v := d.State().dropdown.Value(); v != "Dark" {

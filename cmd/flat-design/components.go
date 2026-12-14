@@ -16,7 +16,7 @@ func componentsPage(s *State, w int) layout.Node {
 	kids := []layout.Node{page("Components",
 		"Every flatui/kit component and control, in each of its states, built from the theme's roles, sizes and radii. Hover and press are live; Tab moves focus.",
 		actionsSection(s, w), inputsSection(s, w), collectionsSection(s, w), structureSection(s, w), feedbackSection(s, w))}
-	if s.popover {
+	if s.popover.IsOpen() {
 		kids = append(kids, kit.Popover{ID: idPopover, Anchor: idOpen, Width: layout.Fixed(36), Rows: []kit.ListRow{
 			{Icon: layout.IconFile, Title: "main.go", Meta: "cmd/flat-design", Selected: true, Active: true},
 			{Icon: layout.IconFile, Title: "theme.go", Meta: "theme"},
@@ -27,7 +27,7 @@ func componentsPage(s *State, w int) layout.Node {
 }
 
 func actionsSection(s *State, w int) layout.Node {
-	f := func(id string) bool { return s.focus == id }
+	f := s.ring
 	button := func(id, label string, primary, quiet bool) layout.Button {
 		b := layout.Button{NodeBase: layout.NodeBase{ID: id}, Label: label, Default: primary, Plain: quiet, Focused: f(id)}
 		if quiet { // no bezel at rest: its label on the caption's edge
@@ -56,8 +56,8 @@ func actionsSection(s *State, w int) layout.Node {
 			state{caption: "Disabled quiet", node: disabled(button("", "Later", false, true))},
 		),
 		specimen("Toggle button", "A button that stays on: a search option, a view mode.", w,
-			state{caption: "Match case (live)", node: toggle(idCase, "Aa", "Match case", s.matchCase, f(idCase))},
-			state{caption: "Whole words (live)", node: toggle(idWords, "W", "Whole words", s.words, f(idWords))},
+			state{caption: "Match case (live)", node: toggle(idCase, "Aa", "Match case", s.matchCase.Checked, f(idCase))},
+			state{caption: "Whole words (live)", node: toggle(idWords, "W", "Whole words", s.words.Checked, f(idWords))},
 			state{caption: "Off", node: toggle("", ".*", "Regular expression", false, false)},
 			state{caption: "On", node: toggle("", ".*", "Regular expression", true, false)},
 			state{caption: "Focused", node: toggle("", ".*", "Regular expression", false, true)},
@@ -85,7 +85,7 @@ func actionsSection(s *State, w int) layout.Node {
 }
 
 func inputsSection(s *State, w int) layout.Node {
-	f := func(id string) bool { return s.focus == id }
+	f := s.ring
 	field := func(value string) layout.Input {
 		return layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(defaultCellW)}, Value: value}
 	}
@@ -117,11 +117,6 @@ func inputsSection(s *State, w int) layout.Node {
 			{caption: "Disabled on", node: toggle("", label, kind, true, true, false)},
 		}
 	}
-	radios := make([]layout.Node, 3)
-	for i, name := range []string{"Light", "Dark", "System"} {
-		id := idRadio + strconv.Itoa(i)
-		radios[i] = toggle(id, name, layout.ToggleRadio, s.radio == i, false, f(id))
-	}
 	slider := func(id string, set layout.Slider) layout.Node {
 		set.NodeBase = layout.NodeBase{ID: id, W: layout.Fixed(defaultCellW)}
 		return set
@@ -145,20 +140,20 @@ func inputsSection(s *State, w int) layout.Node {
 		),
 		specimen("Checkbox", "An option on or off, among others that stand alone.", w,
 			append([]state{
-				{caption: "Live", node: toggle("check:format", "Format on save", layout.ToggleCheckbox, s.format, false, f("check:format"))},
-				{caption: "Live", node: toggle("check:trim", "Trim whitespace", layout.ToggleCheckbox, s.trim, false, f("check:trim"))},
+				{caption: "Live", node: s.format.Layout(idFormat, layout.ToggleCheckbox, "Format on save", f(idFormat))},
+				{caption: "Live", node: s.trim.Layout(idTrim, layout.ToggleCheckbox, "Trim whitespace", f(idTrim))},
 			}, toggleStates(layout.ToggleCheckbox, "Option")...)...,
 		),
 		specimen("Radio", "One choice of a few, all in view; ← → move it.", w,
-			append([]state{{caption: "Live group", w: 38, node: layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: radios}}},
+			append([]state{{caption: "Live group", w: 38, node: s.radio.LayoutRadios(idRadio, f(idRadio), false)}},
 				toggleStates(layout.ToggleRadio, "Choice")...)...,
 		),
 		specimen("Switch", "A setting that applies at once.", w,
-			append([]state{{caption: "Live", node: toggle("switch:autosave", "Autosave", layout.ToggleSwitch, s.autosave, false, f("switch:autosave"))}},
+			append([]state{{caption: "Live", node: s.autosave.Layout(idAutosave, layout.ToggleSwitch, "Autosave", f(idAutosave))}},
 				toggleStates(layout.ToggleSwitch, "Setting")...)...,
 		),
 		specimen("Slider", "An amount in a range, free or in stops; ← → step it.", w,
-			state{caption: "Live: drag or ← →", node: slider(idVolume, layout.Slider{Value: s.volume, Focused: f(idVolume)})},
+			state{caption: "Live: drag or ← →", node: slider(idVolume, s.volume.Layout(idVolume, f(idVolume)))},
 			state{caption: "Minimum", node: slider("", layout.Slider{Value: 0})},
 			state{caption: "Middle", node: slider("", layout.Slider{Value: 0.5})},
 			state{caption: "Maximum", node: slider("", layout.Slider{Value: 1})},
@@ -168,7 +163,7 @@ func inputsSection(s *State, w int) layout.Node {
 			state{caption: "Disabled", node: slider("", layout.Slider{Value: 0.5, Steps: 5, Disabled: true})},
 		),
 		specimen("Segmented", "One of a few choices side by side; a menu when they do not fit (as the toolbar's).", w,
-			state{caption: "Live", w: 30, node: kit.Segmented{ID: idChoice, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.choice, Focused: f(idChoice)}.Layout()},
+			state{caption: "Live", w: 30, node: s.choice.LayoutSegmented(kit.Segmented{ID: idChoice, Focused: f(idChoice)})},
 			state{caption: "Focused", w: 22, node: kit.Segmented{Options: []string{"List", "Grid"}, Selected: 1, Focused: true}.Layout()},
 			state{caption: "Too narrow: a menu", w: 12, node: kit.Segmented{ID: "seg:narrow", Options: []string{"Compact", "Regular", "Comfortable"}, Selected: 1}.Layout()},
 		),
@@ -246,7 +241,7 @@ func collectionsSection(s *State, w int) layout.Node {
 }
 
 func structureSection(s *State, w int) layout.Node {
-	f := func(id string) bool { return s.focus == id }
+	f := s.ring
 	tabs := []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}, {ID: tabPrefix + "2", Label: "kit.go"}}
 	still := []kit.Tab{{Label: "main.go"}, {Label: "theme.go", Modified: true}}
 	closable := []kit.Tab{{Label: "main.go", Close: "close:0"}, {Label: "theme.go", Close: "close:1"}}
@@ -262,9 +257,9 @@ func structureSection(s *State, w int) layout.Node {
 	}
 	settings := kit.Section{Title: "Editor", Card: true, Children: []layout.Node{
 		kit.Setting{ID: "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.",
-			Control: layout.Toggle{NodeBase: layout.NodeBase{ID: idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(idWrap)}}.Layout(),
-		kit.Setting{ID: "set:indent", Name: "Indent with", Modified: s.indent != 1, NameTip: "Changed from 2 spaces",
-			Control: kit.Segmented{ID: idIndent, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.indent, Focused: f(idIndent)}.Layout()}.Layout(),
+			Control: s.wrap.Layout(idWrap, layout.ToggleSwitch, "", f(idWrap))}.Layout(),
+		kit.Setting{ID: "set:indent", Name: "Indent with", Modified: s.indent.Selected() != 1, NameTip: "Changed from 2 spaces",
+			Control: s.indent.LayoutSegmented(kit.Segmented{ID: idIndent, Focused: f(idIndent)})}.Layout(),
 		kit.Setting{ID: "set:font", Name: "Font", Control: fontField(s)}.Layout(),
 		kit.Setting{ID: "set:reset", Control: layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: "reset"}, Label: "Reset…"},

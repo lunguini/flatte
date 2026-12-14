@@ -197,7 +197,7 @@ func TestTabRevealsTheFocusedControl(t *testing.T) {
 		if s.focus != id || s.page != pageComponents {
 			t.Fatalf("Tab %d: focus %q on page %d, want %q", i+1, s.focus, s.page, id)
 		}
-		r, v := s.rects[id], s.rects[idView]
+		r, v := s.rects[s.frame(id)], s.rects[idView]
 		if r.Y < v.Y || r.Y+r.H > v.Y+v.H {
 			t.Errorf("focused %s at rows %d–%d, out of the view %d–%d", id, r.Y, r.Y+r.H, v.Y, v.Y+v.H)
 		}
@@ -280,7 +280,7 @@ func TestDialsRestyleLive(t *testing.T) {
 		t.Fatal("the dials do not start at the default theme")
 	}
 	press(t, d, idDensity)
-	if d.State().dialOpen != idDensity {
+	if !d.State().dials[dialDensity].IsOpen() {
 		t.Fatal("density popup did not open")
 	}
 	press(t, d, kit.OptionID(idDensity, 0))
@@ -288,8 +288,8 @@ func TestDialsRestyleLive(t *testing.T) {
 	char(d, 'a') // blue → royal
 	s := d.State()
 	want := theme.Default().With(theme.Seeds{Density: theme.Compact, Roundness: theme.Round, Accent: &accents[1].pair})
-	if s.density != 0 || s.shape != 2 || s.accent != 1 || s.theme.Size != want.Size || s.theme.Radius != want.Radius || s.theme.Dark.Accent != want.Dark.Accent {
-		t.Fatalf("dials %d/%d/%d, sizes %+v", s.density, s.shape, s.accent, s.theme.Size)
+	if s.dial(dialDensity) != 0 || s.dial(dialShape) != 2 || s.dial(dialAccent) != 1 || s.theme.Size != want.Size || s.theme.Radius != want.Radius || s.theme.Dark.Accent != want.Dark.Accent {
+		t.Fatalf("dials %d/%d/%d, sizes %+v", s.dial(dialDensity), s.dial(dialShape), s.dial(dialAccent), s.theme.Size)
 	}
 	c := s.theme.Dark.SelectionActive
 	if frame := d.Frame().Content; !strings.Contains(frame, fmt.Sprintf("48;2;%d;%d;%d", c.R, c.G, c.B)) {
@@ -298,7 +298,7 @@ func TestDialsRestyleLive(t *testing.T) {
 	for range accents {
 		char(d, 'a')
 	}
-	if d.State().accent != 1 {
+	if d.State().dial(dialAccent) != 1 {
 		t.Fatal("the accent dial does not cycle")
 	}
 }
@@ -307,14 +307,14 @@ func TestDialPopupKeyboard(t *testing.T) {
 	d := start(t, 120, 40)
 	press(t, d, idDensity)
 	key(d, flatte.KeyEscape)
-	if d.State().dialOpen != "" || d.State().density != 1 {
+	if d.State().dials[dialDensity].IsOpen() || d.State().dial(dialDensity) != 1 {
 		t.Fatal("Escape did not close the popup without changing density")
 	}
 	press(t, d, idDensity)
 	key(d, flatte.KeyDown)
 	key(d, flatte.KeyEnter)
-	if d.State().dialOpen != "" || d.State().density != 2 {
-		t.Fatalf("keyboard choice: open %q, density %d", d.State().dialOpen, d.State().density)
+	if d.State().dials[dialDensity].IsOpen() || d.State().dial(dialDensity) != 2 {
+		t.Fatalf("keyboard choice: open %v, density %d", d.State().dials[dialDensity].IsOpen(), d.State().dial(dialDensity))
 	}
 }
 
@@ -322,7 +322,7 @@ func TestDialPopupKeyboard(t *testing.T) {
 func TestShowcaseThemesPassCheck(t *testing.T) {
 	for i := range accents {
 		for j := range densities {
-			s := &State{accent: i, density: j, shape: 1}
+			s := newDials(0, j, 1, i)
 			s.restyle()
 			if p := s.theme.Check(); len(p) > 0 {
 				t.Errorf("%s/%s: %v", accents[i].name, densityNames[j], p)
@@ -333,7 +333,7 @@ func TestShowcaseThemesPassCheck(t *testing.T) {
 	// teal are cut for Flatte's surfaces; With reports, not corrects, an
 	// app accent, so they are checked on Flatte's own only.)
 	for i := range themeNames {
-		s := &State{builtin: i, shape: 1, density: 1}
+		s := newDials(i, 1, 1, 0)
 		s.restyle()
 		if p := s.theme.Check(); len(p) > 0 {
 			t.Errorf("%s: %v", themeNames[i], p)
@@ -352,8 +352,8 @@ func TestThemeDial(t *testing.T) {
 	press(t, d, kit.OptionID(idTheme, 2))
 	gruvbox, _ := theme.ByName("gruvbox")
 	s := d.State()
-	if s.builtin != 2 || s.theme.Dark.Content != gruvbox.Dark.Content || s.theme.Size != gruvbox.Size {
-		t.Fatalf("theme %d not applied", s.builtin)
+	if s.dial(dialTheme) != 2 || s.theme.Dark.Content != gruvbox.Dark.Content || s.theme.Size != gruvbox.Size {
+		t.Fatalf("theme %d not applied", s.dial(dialTheme))
 	}
 	c := s.theme.Dark.Chrome
 	if frame := d.Frame().Content; !strings.Contains(frame, fmt.Sprintf("48;2;%d;%d;%d", c.R, c.G, c.B)) {
@@ -366,7 +366,7 @@ func TestThemeDial(t *testing.T) {
 	for range themeNames {
 		char(d, 't')
 	}
-	if d.State().builtin != 2 {
+	if d.State().dial(dialTheme) != 2 {
 		t.Fatal("the theme dial does not cycle")
 	}
 }
@@ -393,14 +393,14 @@ func TestComponentsDemoClicks(t *testing.T) {
 		pressShown(t, d, id)
 	}
 	s := d.State()
-	if s.row != 2 || s.tab != 1 || s.choice != 2 || s.indent != 0 || s.wrap || !s.popover {
-		t.Fatalf("demo state row %d tab %d choice %d indent %d wrap %v popover %v", s.row, s.tab, s.choice, s.indent, s.wrap, s.popover)
+	if s.row != 2 || s.tab != 1 || s.choice.Selected() != 2 || s.indent.Selected() != 0 || s.wrap.Checked || !s.popover.IsOpen() {
+		t.Fatalf("demo state row %d tab %d choice %d indent %d wrap %v popover %v", s.row, s.tab, s.choice.Selected(), s.indent.Selected(), s.wrap.Checked, s.popover.IsOpen())
 	}
 	if !strings.Contains(flatest.CleanFrame(d.Frame().Content), "Return opens the file.") {
 		t.Error("popover not shown")
 	}
 	key(d, flatte.KeyEscape)
-	if d.State().popover {
+	if d.State().popover.IsOpen() {
 		t.Fatal("Escape kept the popover")
 	}
 }
@@ -416,7 +416,7 @@ func press(t *testing.T, d *flatest.Driver[State], id string) {
 	d.Send(flatte.MouseEvent{X: r.X + r.W/2, Y: r.Y + r.H/2, Button: flatte.MouseLeft, Action: flatte.MousePress})
 }
 
-// pressShown pages (PageUp/PageDown) until node id, on the page, is in
+// pressShown scrolls (the wheel) until node id, on the page, is in
 // view, and clicks it.
 func pressShown(t *testing.T, d *flatest.Driver[State], id string) {
 	t.Helper()
@@ -427,11 +427,16 @@ func pressShown(t *testing.T, d *flatest.Driver[State], id string) {
 			t.Fatalf("%s is not on the page", id)
 		}
 		v := s.rects[idView]
+		// The wheel, not Page Up/Down: the focused control may take those
+		// (a slider's).
+		wheel := func(b flatte.MouseButton) {
+			d.Send(flatte.MouseEvent{X: v.X + 1, Y: v.Y + 1, Button: b, Action: flatte.MousePress})
+		}
 		switch {
 		case r.Y < v.Y:
-			key(d, flatte.KeyPageUp)
+			wheel(flatte.MouseWheelUp)
 		case r.Y+r.H > v.Y+v.H:
-			key(d, flatte.KeyPageDown)
+			wheel(flatte.MouseWheelDown)
 		default:
 			press(t, d, id)
 			return
@@ -454,51 +459,51 @@ func TestControlsFocusAndKeys(t *testing.T) {
 		t.Fatalf("Shift-Tab wrapped to %q", f)
 	}
 	pressShown(t, d, idCase)
-	if s := d.State(); !s.matchCase || s.focus != idCase {
-		t.Errorf("clicking a toggle button: on %v, focus %q", s.matchCase, s.focus)
+	if s := d.State(); !s.matchCase.Checked || s.focus != idCase {
+		t.Errorf("clicking a toggle button: on %v, focus %q", s.matchCase.Checked, s.focus)
 	}
 	char(d, ' ')
-	if d.State().matchCase {
+	if d.State().matchCase.Checked {
 		t.Error("Space did not turn the focused toggle button off")
 	}
 	pressShown(t, d, idWords)
-	if s := d.State(); !s.words || s.focus != idWords {
-		t.Errorf("clicking a toggle button: on %v, focus %q", s.words, s.focus)
+	if s := d.State(); !s.words.Checked || s.focus != idWords {
+		t.Errorf("clicking a toggle button: on %v, focus %q", s.words.Checked, s.focus)
 	}
 	pressShown(t, d, idQuery)
 	for _, r := range "dra" { // the dial keys type while the field has focus
 		char(d, r)
 	}
 	key(d, flatte.KeyBackspace)
-	if s := d.State(); s.query.Value != "dr" || s.density != 1 || s.focus != idQuery {
-		t.Fatalf("typing: query %q density %d focus %q", s.query.Value, s.density, s.focus)
+	if s := d.State(); s.query.Value != "dr" || s.dial(dialDensity) != 1 || s.focus != idQuery {
+		t.Fatalf("typing: query %q density %d focus %q", s.query.Value, s.dial(dialDensity), s.focus)
 	}
 	key(d, flatte.KeyTab) // → the text area
 	key(d, flatte.KeyTab) // → the dropdown
 	key(d, flatte.KeyTab) // → check:format
 	char(d, ' ')
-	if d.State().format {
+	if d.State().format.Checked {
 		t.Error("Space did not clear the focused checkbox")
 	}
-	pressShown(t, d, idRadio+"0")
+	pressShown(t, d, kit.OptionID(idRadio, 0))
 	key(d, flatte.KeyRight)
-	if s := d.State(); s.radio != 1 || s.focus != idRadio+"1" {
-		t.Errorf("→ on a radio: %d, focus %q", s.radio, s.focus)
+	if s := d.State(); s.radio.Selected() != 1 || s.focus != idRadio {
+		t.Errorf("→ on a radio: %d, focus %q", s.radio.Selected(), s.focus)
 	}
 	pressShown(t, d, idVolume)
-	v := d.State().volume
+	v := d.State().volume.Value
 	key(d, flatte.KeyLeft)
-	if got := d.State().volume; got >= v {
+	if got := d.State().volume.Value; got >= v {
 		t.Errorf("← on the slider: %v from %v", got, v)
 	}
-	pressShown(t, d, "switch:autosave")
-	if d.State().autosave {
+	pressShown(t, d, idAutosave)
+	if d.State().autosave.Checked {
 		t.Error("clicking the switch did not turn it off")
 	}
-	pressShown(t, d, idIndent)
+	pressShown(t, d, kit.OptionID(idIndent, 1))
 	key(d, flatte.KeyRight)
-	if s := d.State(); s.indent != 2 {
-		t.Errorf("→ on the indent choice: %d", s.indent)
+	if s := d.State(); s.indent.Selected() != 2 {
+		t.Errorf("→ on the indent choice: %d", s.indent.Selected())
 	}
 	key(d, flatte.KeyEscape)
 	if f := d.State().focus; f != "" {
@@ -506,7 +511,7 @@ func TestControlsFocusAndKeys(t *testing.T) {
 	}
 	// Every focusable control is on the page.
 	for _, id := range controls {
-		if _, ok := d.State().rects[id]; !ok {
+		if _, ok := d.State().rects[d.State().frame(id)]; !ok {
 			t.Errorf("control %s not laid out", id)
 		}
 	}
@@ -518,11 +523,11 @@ func TestAppearanceDial(t *testing.T) {
 	if s.theme.Dark == s.theme.Light {
 		t.Fatal("System should keep two palettes")
 	}
-	click(s, kit.OptionID(idMode, 1))
+	choose(s, idMode, 1)
 	if s.theme.Dark != theme.Default().Light {
 		t.Error("Light did not pin the light palette")
 	}
-	click(s, kit.OptionID(idMode, 2))
+	choose(s, idMode, 2)
 	if s.theme.Light != theme.Default().Dark {
 		t.Error("Dark did not pin the dark palette")
 	}
@@ -534,8 +539,8 @@ func TestDropdownIsNotTheThemeDial(t *testing.T) {
 	d := start(t, 120, 30)
 	char(d, '5')
 	pressShown(t, d, idSelect)
-	if s := d.State(); !s.dropdown.IsOpen() || s.dialOpen != "" {
-		t.Fatalf("dropdown open %v, dial open %q", s.dropdown.IsOpen(), s.dialOpen)
+	if s := d.State(); !s.dropdown.IsOpen() || s.dials[dialTheme].IsOpen() {
+		t.Fatalf("dropdown open %v, theme dial open %v", s.dropdown.IsOpen(), s.dials[dialTheme].IsOpen())
 	}
 }
 
@@ -614,22 +619,22 @@ func TestVolumeFollowsTheWindowsDrag(t *testing.T) {
 		Handle(s, flatte.MouseEvent{Button: flatte.MouseLeft, Action: action, Target: idVolume, Value: v, HasValue: true, Cancel: cancel}, flatte.Effects[State]{})
 	}
 	at(flatte.MousePress, 0.2, false)
-	if s.volume != 0.2 {
-		t.Fatalf("a press at 0.2 set the volume to %v", s.volume)
+	if s.volume.Value != 0.2 {
+		t.Fatalf("a press at 0.2 set the volume to %v", s.volume.Value)
 	}
 	at(flatte.MouseMotion, 0.85, false)
-	if s.volume != 0.85 {
-		t.Fatalf("dragging to 0.85 set the volume to %v", s.volume)
+	if s.volume.Value != 0.85 {
+		t.Fatalf("dragging to 0.85 set the volume to %v", s.volume.Value)
 	}
 	at(flatte.MouseRelease, 0.9, false)
-	if s.volume != 0.9 {
-		t.Fatalf("releasing at 0.9 set the volume to %v", s.volume)
+	if s.volume.Value != 0.9 {
+		t.Fatalf("releasing at 0.9 set the volume to %v", s.volume.Value)
 	}
 	at(flatte.MousePress, 0.1, false)
 	at(flatte.MouseMotion, 0.4, false)
 	at(flatte.MouseRelease, 0.9, true) // Escape: the value before the press
-	if s.volume != 0.9 {
-		t.Fatalf("a cancelled drag left the volume at %v, want 0.9", s.volume)
+	if s.volume.Value != 0.9 {
+		t.Fatalf("a cancelled drag left the volume at %v, want 0.9", s.volume.Value)
 	}
 }
 
@@ -648,6 +653,15 @@ func TestSpecimenCaptionRhythm(t *testing.T) {
 		sample, caption := s.Rects["s"], s.Rects[captionID("t", 0, 0)]
 		if gap := caption.Y - (sample.Y + sample.H); gap != m.Step {
 			t.Errorf("%T: caption %v under its sample, want a step", node, gap)
+		}
+	}
+}
+
+// choose opens dial id and clicks its option i, as Handle sees the clicks.
+func choose(s *State, id string, i int) {
+	for _, target := range []string{id, kit.OptionID(id, i)} {
+		for _, a := range []flatte.MouseAction{flatte.MousePress, flatte.MouseRelease} {
+			Handle(s, flatte.MouseEvent{Button: flatte.MouseLeft, Action: a, Target: target}, flatte.Effects[State]{})
 		}
 	}
 }

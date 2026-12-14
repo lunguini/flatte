@@ -66,12 +66,15 @@ const (
 	idChoice   = "choice"
 	idIndent   = "indent"
 	idWrap     = "wrap"
-	idPopover  = "popover"
 	idOpen     = "open"
+	idPopover  = idOpen + ":menu" // flatui.Popup's: its nodes are the trigger's
 	idQuery    = "query"
 	idNotes    = "notes"
 	idFont     = "font"
-	idRadio    = "radio:"
+	idRadio    = "radio"
+	idFormat   = "check:format"
+	idTrim     = "check:trim"
+	idAutosave = "switch:autosave"
 	idVolume   = "volume"
 	idCase     = "toggle:case"
 	idWords    = "toggle:words"
@@ -83,8 +86,23 @@ const (
 var appearanceNames = []string{"System", "Light", "Dark"}
 
 // controls are the focusable demo controls, in Tab order (the page's).
-var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idNotes, idSelect, "check:format", "check:trim",
-	idRadio + "0", idRadio + "1", idRadio + "2", "switch:autosave", idVolume, idChoice, idWrap, idIndent, idFont}
+var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idNotes, idSelect, idFormat, idTrim,
+	idRadio, idAutosave, idVolume, idChoice, idWrap, idIndent, idFont}
+
+// The toolbar's dials, each a flatui.Select laid out as a pop-up button.
+const (
+	dialTheme = iota
+	dialDensity
+	dialShape
+	dialAccent
+	dialMode
+	dialCount
+)
+
+var (
+	dialIDs   = [dialCount]string{idTheme, idDensity, idShape, idAccent, idMode}
+	dialNames = [dialCount]string{"Theme", "Density", "Shape", "Accent", "Mode"}
+)
 
 // accents are the showcase's accent seeds (all pass theme.Check).
 var accents = []struct {
@@ -110,13 +128,12 @@ var (
 // State is the page shown and where each is scrolled, the dials, and the
 // component demos' state.
 type State struct {
-	page                   int
-	builtin                int // index into theme.Builtin()
-	density, shape, accent int // indexes into densities, shapes, accents
-	mode                   int // 0 follows the system, 1 light, 2 dark
-	theme                  theme.Theme
-	dialOpen               string
-	dialIndex              int
+	page int
+	// dials are the toolbar's: the theme (an index into theme.Builtin()),
+	// density, shape and accent (into densities, shapes, accents) and the
+	// appearance (0 follows the system, 1 light, 2 dark).
+	dials [dialCount]flatui.Select
+	theme theme.Theme
 
 	// scroll is each page's place: the lines scrolled past, whole in a
 	// terminal, any fraction in a window (see scroll.go).
@@ -127,27 +144,45 @@ type State struct {
 	points  map[string]layout.PointRect // a window's (nil in a terminal)
 	line    float64                     // a window's line height in points (0 in a terminal)
 
-	row, tab, choice, indent int
-	wrap, popover            bool
-	dropdown                 flatui.Select // the dropdown demo
+	row, tab int
+	choice   flatui.Select // the segmented controls (inline)
+	indent   flatui.Select
+	wrap     flatui.Toggle
+	popover  flatui.Popup
+	dropdown flatui.Select // the dropdown demo
 
-	// focus is the focused demo control's ID ("": none); the rest is the
-	// controls' state. The text inputs are flatui's, edited through Handle
-	// (see textInput).
-	focus        string
-	query, font  flatui.TextField
-	notes        flatui.Textarea
-	format, trim bool
-	matchCase    bool // the toggle buttons
-	words        bool
-	radio        int
-	autosave     bool
-	volume       float64
+	// focus is the focused demo control's ID ("": none), byKey whether the
+	// keyboard put it there (Tab): only then does a control show its ring,
+	// as on a Mac (a text input always does). The rest is the controls'
+	// state, each flatui's, worked through its Handle (see control).
+	focus            string
+	byKey            bool
+	query, font      flatui.TextField
+	notes            flatui.Textarea
+	format, trim     flatui.Toggle
+	matchCase, words flatui.Toggle // the toggle buttons
+	radio            flatui.Select // inline: a radio group
+	autosave         flatui.Toggle
+	volume           flatui.Slider
 }
+
+// dial is dial k's choice.
+func (s *State) dial(k int) int { return s.dials[k].Selected() }
 
 // NewState opens on the colors in the default theme.
 func NewState() *State {
-	s := &State{density: 1, shape: 1, choice: 1, indent: 1, wrap: true, format: true, radio: 2, autosave: true, volume: 0.6}
+	s := newDials(0, 1, 1, 0)
+	s.choice.SetOptions([]string{"Tabs", "2 spaces", "4 spaces"})
+	s.indent.SetOptions([]string{"Tabs", "2 spaces", "4 spaces"})
+	s.radio.SetOptions([]string{"Light", "Dark", "System"})
+	for _, sel := range []*flatui.Select{&s.choice, &s.indent, &s.radio} {
+		sel.SetInline(true)
+	}
+	s.choice.Select(1)
+	s.indent.Select(1)
+	s.radio.Select(2)
+	s.wrap.Checked, s.format.Checked, s.autosave.Checked = true, true, true
+	s.volume.Value = 0.6
 	s.dropdown.SetOptions(appearanceNames)
 	s.font.Value = "Menlo"
 	s.notes.SetValue("A commit message:\nthe first line a summary, then the why.")
@@ -156,16 +191,32 @@ func NewState() *State {
 	return s
 }
 
+// newDials is a state whose dials are set (the appearance follows the
+// system), its theme not yet derived (restyle).
+func newDials(builtin, density, shape, accent int) *State {
+	s := &State{}
+	names := make([]string, len(accents))
+	for i, a := range accents {
+		names[i] = a.name
+	}
+	options := [dialCount][]string{themeNames, densityNames, shapeNames, names, modeNames}
+	for k, at := range [dialCount]int{builtin, density, shape, accent, 0} {
+		s.dials[k].SetOptions(options[k])
+		s.dials[k].Select(at)
+	}
+	return s
+}
+
 // restyle derives the theme from the dials; View returns it, so every
 // host restyles live.
 func (s *State) restyle() {
-	seeds := theme.Seeds{Density: densities[s.density], Roundness: shapes[s.shape]}
-	if s.accent > 0 {
-		pair := accents[s.accent].pair
+	seeds := theme.Seeds{Density: densities[s.dial(dialDensity)], Roundness: shapes[s.dial(dialShape)]}
+	if a := s.dial(dialAccent); a > 0 {
+		pair := accents[a].pair
 		seeds.Accent = &pair
 	}
-	s.theme = theme.Builtin()[s.builtin].Theme.With(seeds)
-	switch s.mode { // one palette for both appearances pins the look
+	s.theme = theme.Builtin()[s.dial(dialTheme)].Theme.With(seeds)
+	switch s.dial(dialMode) { // one palette for both appearances pins the look
 	case 1:
 		s.theme.Dark = s.theme.Light
 	case 2:
@@ -176,12 +227,17 @@ func (s *State) restyle() {
 // Handle moves between pages (↑/↓, 1–6, a click), scrolls the page (the
 // wheel, the scroll bar, PageUp/PageDown, Home/End), turns the dials (t,
 // d, r, a, m, or their menus), works the demo controls and quits (q).
+// Each control is flatui's: an open menu or popover takes every event
+// first, then the control under the pointer or with focus gets its
+// events through its Handle, and what it uses goes no further.
 func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
 	case flatte.LayoutEvent:
 		s.laidOut(e)
 	case flatte.FocusEvent:
-		s.dropdown.Handle(idSelect, ev) // the window losing focus closes it
+		for _, id := range popups() { // the window losing focus closes them
+			s.control(id).Handle(id, ev)
+		}
 	case flatte.PasteEvent, flatte.ClipboardEvent:
 		if in := s.textInput(s.focus); in != nil {
 			in.Handle(s.focus, ev, fx)
@@ -191,9 +247,11 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			in.Handle(e.Target, ev, fx)
 		}
 	case flatte.KeyEvent:
-		if dialKey(s, e) || controlKey(s, e, fx) || s.scrollKey(e) {
+		if s.openHandle(ev) || controlKey(s, e, fx) || s.scrollKey(e) {
 			return
 		}
+		cycle := map[rune]int{'t': dialTheme, 'd': dialDensity, 'r': dialShape, 'a': dialAccent, 'm': dialMode}
+		k, isDial := cycle[e.Rune]
 		switch {
 		case e.Key == flatte.KeyUp:
 			s.page = (s.page + pageCount - 1) % pageCount
@@ -201,105 +259,113 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			s.page = (s.page + 1) % pageCount
 		case e.Key == flatte.KeyCharacter && e.Rune >= '1' && e.Rune < '1'+pageCount:
 			s.page = int(e.Rune - '1')
-		case e.Key == flatte.KeyCharacter && e.Rune == 'd':
-			s.density = (s.density + 1) % len(densities)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 't':
-			s.builtin = (s.builtin + 1) % len(themeNames)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'r':
-			s.shape = (s.shape + 1) % len(shapes)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'a':
-			s.accent = (s.accent + 1) % len(accents)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'm':
-			s.mode = (s.mode + 1) % len(modeNames)
+		case e.Key == flatte.KeyCharacter && isDial:
+			s.dials[k].Select((s.dial(k) + 1) % len(s.dials[k].Options()))
 			s.restyle()
 		case e.Key == flatte.KeyEscape:
-			s.dialOpen, s.popover, s.focus = "", false, ""
+			s.focus = ""
 		case e.Key == flatte.KeyCharacter && e.Rune == 'q', e.Key == flatte.KeyCtrlC:
 			fx.Quit()
 		}
 	case flatte.MouseEvent:
-		// The dropdown takes its own clicks, and while open every click
-		// (one outside closes it and goes no further) and the wheel.
-		if s.dropdown.Handle(idSelect, e) {
-			if e.Action == flatte.MousePress && (e.Target == idSelect || strings.HasPrefix(e.Target, idSelect+":")) {
-				s.focus = idSelect
-			}
+		if s.openHandle(ev) {
 			return
 		}
-		// A window follows a drag on the slider to its release (or Escape,
-		// which brings back the old value), whatever the pointer crosses.
-		if e.HasValue && e.Target == idVolume {
-			s.volume = e.Value
+		// A press focuses the control under it, the pointer's focus: no ring.
+		owner := s.owner(e.Target)
+		if e.Action == flatte.MousePress && e.Button == flatte.MouseLeft && slices.Contains(controls, owner) {
+			s.focus, s.byKey = owner, false
+		}
+		if c := s.control(owner); c != nil && c.Handle(owner, e) {
+			s.used(owner)
+			return
 		}
 		// A text input takes its clicks and drags; a press also focuses it
-		// (click, below).
-		if in := s.textInput(e.Target); in != nil && in.Handle(e.Target, e, fx) && e.Action != flatte.MousePress {
+		// (above).
+		if in := s.textInput(e.Target); in != nil && in.Handle(e.Target, e, fx) {
 			return
 		}
 		if s.scrollMouse(e) || e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
 			return
 		}
-		if e.Target == idVolume && !e.HasValue {
-			s.volume = layout.Slider{}.ValueAt(e.X-e.TargetRect.X, e.TargetRect.W)
-		}
 		click(s, e.Target)
 	}
 }
 
-func dialKey(s *State, e flatte.KeyEvent) bool {
-	count := dialCount(s.dialOpen)
-	if count == 0 {
-		return false
+// control is the flatui control laid out with id, nil for none (a button,
+// a text input).
+func (s *State) control(id string) interface {
+	Handle(id string, ev flatte.Event) bool
+} {
+	for k, d := range dialIDs {
+		if id == d {
+			return &s.dials[k]
+		}
 	}
-	switch e.Key {
-	case flatte.KeyEscape:
-		s.dialOpen = ""
-	case flatte.KeyUp:
-		s.dialIndex = (s.dialIndex + count - 1) % count
-	case flatte.KeyDown:
-		s.dialIndex = (s.dialIndex + 1) % count
-	case flatte.KeyEnter:
-		click(s, kit.OptionID(s.dialOpen, s.dialIndex))
-	default:
-		return false
+	switch id {
+	case idSelect:
+		return &s.dropdown
+	case idOpen:
+		return &s.popover
+	case idChoice:
+		return &s.choice
+	case idIndent:
+		return &s.indent
+	case idRadio:
+		return &s.radio
+	case idVolume:
+		return &s.volume
+	case idWrap:
+		return &s.wrap
+	case idFormat:
+		return &s.format
+	case idTrim:
+		return &s.trim
+	case idAutosave:
+		return &s.autosave
+	case idCase:
+		return &s.matchCase
+	case idWords:
+		return &s.words
 	}
-	return true
+	return nil
 }
 
-func dialCount(id string) int {
-	switch id {
-	case idTheme:
-		return len(themeNames)
-	case idDensity:
-		return len(densities)
-	case idShape:
-		return len(shapes)
-	case idAccent:
-		return len(accents)
-	case idMode:
-		return len(modeNames)
-	}
-	return 0
+// popups are the controls that open over the page.
+func popups() []string {
+	return append(dialIDs[:], idSelect, idOpen, idChoice, idIndent)
 }
 
-func dialSelected(s *State, id string) int {
-	switch id {
-	case idTheme:
-		return s.builtin
-	case idDensity:
-		return s.density
-	case idShape:
-		return s.shape
-	case idAccent:
-		return s.accent
-	case idMode:
-		return s.mode
+// owner is the control a node belongs to: the control's own ID, or one its
+// parts' IDs ("id:…") start with; "" for none.
+func (s *State) owner(target string) string {
+	for _, id := range append(popups(), controls...) {
+		if target == id || strings.HasPrefix(target, id+":") {
+			return id
+		}
 	}
-	return 0
+	return ""
+}
+
+// openHandle gives ev to the menu or popover open, if one is: while open
+// it has every key and pointer event, and reports whether it used it.
+func (s *State) openHandle(ev flatte.Event) bool {
+	for _, id := range popups() {
+		c := s.control(id)
+		if o, ok := c.(interface{ IsOpen() bool }); ok && o.IsOpen() {
+			used := c.Handle(id, ev)
+			s.used(id)
+			return used
+		}
+	}
+	return false
+}
+
+// used follows up a control's change: a dial restyles the showcase.
+func (s *State) used(id string) {
+	if slices.Contains(dialIDs[:], id) {
+		s.restyle()
+	}
 }
 
 // textInput is a live text field or area of the page: flatui's widgets,
@@ -332,13 +398,15 @@ func ContextMenu(s *State, target string) []flatte.MenuItem {
 }
 
 // controlKey moves focus through the demo controls (Tab, Shift-Tab; the
-// page scrolls to show the focused one), gives the focused text input its
-// keys, and works the focused control (Space, Enter, ←/→); it reports
-// whether it used the key.
+// page scrolls to show the focused one, which shows its ring), gives the
+// focused control its keys (its Handle: a text input's editing, a
+// select's, a toggle's Space, a slider's arrows) and presses a focused
+// button (Space, Enter); it reports whether it used the key.
 func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
-	// The dropdown is flatui's: its Handle is the whole of it (Tab closes
-	// it and moves on).
-	if s.focus == idSelect && s.dropdown.Handle(idSelect, e) {
+	// A focused control's Handle comes first (an open dropdown closes on
+	// Tab and leaves Tab to move on).
+	if c := s.control(s.focus); c != nil && s.focus != "" && c.Handle(s.focus, e) {
+		s.used(s.focus)
 		return true
 	}
 	if e.Key == flatte.KeyTab {
@@ -351,7 +419,7 @@ func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
 		default:
 			i = (i + 1) % len(controls)
 		}
-		s.focus = controls[i]
+		s.focus, s.byKey = controls[i], true
 		if s.page != pageComponents {
 			s.page, s.pending = pageComponents, s.focus
 		} else {
@@ -373,48 +441,16 @@ func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
 		if e.Key == flatte.KeyUp || e.Key == flatte.KeyDown {
 			return true // a field has no rows: ↑/↓ leave the page where it is
 		}
-	}
-	switch {
-	case e.Key == flatte.KeyEnter, e.Key == flatte.KeyCharacter && e.Rune == ' ':
-		click(s, s.focus)
-	case e.Key == flatte.KeyLeft || e.Key == flatte.KeyRight:
-		step := 1
-		if e.Key == flatte.KeyLeft {
-			step = -1
-		}
-		switch {
-		case s.focus == idVolume:
-			s.volume = min(max(s.volume+0.05*float64(step), 0), 1)
-		case s.focus == idChoice:
-			s.choice = min(max(s.choice+step, 0), 2)
-		case s.focus == idIndent:
-			s.indent = min(max(s.indent+step, 0), 2)
-		case strings.HasPrefix(s.focus, idRadio):
-			s.radio = min(max(s.radio+step, 0), 2)
-			s.focus = idRadio + strconv.Itoa(s.radio)
-		default:
-			return false
-		}
-	default:
 		return false
 	}
-	return true
+	if s.control(s.focus) == nil && (e.Key == flatte.KeyEnter || e.Key == flatte.KeyCharacter && e.Rune == ' ') {
+		click(s, s.focus) // a button
+		return true
+	}
+	return false
 }
 
 func click(s *State, target string) {
-	if s.dialOpen != "" && target != s.dialOpen && !strings.HasPrefix(target, s.dialOpen+":") {
-		s.dialOpen = ""
-	}
-	for _, id := range []string{idTheme, idDensity, idShape, idAccent, idMode} {
-		if target == id {
-			if s.dialOpen == id {
-				s.dialOpen = ""
-			} else {
-				s.dialOpen, s.dialIndex = id, dialSelected(s, id)
-			}
-			return
-		}
-	}
 	for i := range pageCount {
 		if target == pageID(i) {
 			s.page = i
@@ -425,54 +461,21 @@ func click(s *State, target string) {
 			s.showSection(sec.id)
 		}
 	}
-	dial := func(id string, n int, set *int) {
-		for i := range n {
-			if target == kit.OptionID(id, i) {
-				s.dialOpen = ""
-				s.dialIndex = i
-				*set = i
-				s.restyle()
-			}
-		}
-	}
-	dial(idTheme, len(themeNames), &s.builtin)
-	dial(idDensity, len(densities), &s.density)
-	dial(idShape, len(shapes), &s.shape)
-	dial(idAccent, len(accents), &s.accent)
-	dial(idMode, len(modeNames), &s.mode)
-	for i := range 3 {
-		switch target {
-		case kit.OptionID(idChoice, i):
-			s.choice, s.focus = i, idChoice
-		case kit.OptionID(idIndent, i):
-			s.indent, s.focus = i, idIndent
-		}
-	}
 	if slices.Contains(controls, target) {
-		s.focus = target
+		s.focus, s.byKey = target, false
 	}
 	switch {
 	case strings.HasPrefix(target, rowPrefix):
 		s.row, _ = strconv.Atoi(target[len(rowPrefix):])
 	case strings.HasPrefix(target, tabPrefix):
 		s.tab, _ = strconv.Atoi(target[len(tabPrefix):])
-	case target == idWrap:
-		s.wrap = !s.wrap
-	case target == "check:format":
-		s.format = !s.format
-	case target == "check:trim":
-		s.trim = !s.trim
-	case target == idCase:
-		s.matchCase = !s.matchCase
-	case target == idWords:
-		s.words = !s.words
-	case strings.HasPrefix(target, idRadio):
-		s.radio, _ = strconv.Atoi(target[len(idRadio):])
-	case target == "switch:autosave":
-		s.autosave = !s.autosave
-	case target == idOpen:
-		s.popover = !s.popover
 	}
+}
+
+// ring reports whether control id shows its focus ring: it has focus, and
+// the keyboard put it there or it takes text.
+func (s *State) ring(id string) bool {
+	return s.focus == id && (s.byKey || s.textInput(id) != nil)
 }
 
 func pageID(i int) string { return fmt.Sprintf("%s%d", pagePrefix, i) }
@@ -559,30 +562,22 @@ func sidebar(s *State) layout.Node {
 func toolbar(s *State) layout.Node {
 	// Each dial is held to its menu button's width (the chosen name and
 	// the button's ends), so it is always a menu, never a row of choices.
-	dial := func(name, id string, options []string, selected int) layout.Node {
-		return layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
-			layout.Label{Text: name, Style: layout.TextStyle{Role: layout.TextMeta}},
-			layout.Row{NodeBase: layout.NodeBase{W: layout.Fixed(len([]rune(options[selected])) + 6)}, Children: []layout.Node{
-				kit.Segmented{ID: id, Options: options, Selected: selected, Focused: s.focus == id, Tooltip: name, Open: s.dialOpen == id, Highlighted: s.dialIndex}.Layout(),
+	dials := make([]layout.Node, dialCount)
+	for k, id := range dialIDs {
+		d := s.dials[k]
+		dials[k] = layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+			layout.Label{Text: dialNames[k], Style: layout.TextStyle{Role: layout.TextMeta}},
+			layout.Row{NodeBase: layout.NodeBase{W: layout.Fixed(len([]rune(d.Value())) + 6)}, Children: []layout.Node{
+				d.LayoutSegmented(kit.Segmented{ID: id, Tooltip: dialNames[k]}),
 			}},
 		}}
-	}
-	names := make([]string, len(accents))
-	for i, a := range accents {
-		names[i] = a.name
 	}
 	return layout.Row{
 		NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.BarSize(), Gap: 3, PadLeft: 2, PadRight: 2, Box: layout.Box{Fill: layout.FillChrome}},
 		Align:    layout.AlignCenter,
 		Children: []layout.Node{
 			layout.Label{Text: "Flatte", Style: layout.TextStyle{Role: layout.TextStrong}},
-			layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Align: layout.AlignCenter, Children: []layout.Node{
-				dial("Theme", idTheme, themeNames, s.builtin),
-				dial("Density", idDensity, densityNames, s.density),
-				dial("Shape", idShape, shapeNames, s.shape),
-				dial("Accent", idAccent, names, s.accent),
-				dial("Mode", idMode, modeNames, s.mode),
-			}},
+			layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Align: layout.AlignCenter, Children: dials},
 		},
 	}
 }

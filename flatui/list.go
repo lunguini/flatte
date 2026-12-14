@@ -25,6 +25,14 @@ type List struct {
 	offset int
 	height int
 	wheel  float64 // a trackpad's part rows, for Handle
+	typed  string  // type-to-select's prefix, for Handle
+	bar    barDrag // the scroll bar held, for Handle
+	multi  bool
+	chosen map[int]bool // the selection set, with multi
+	anchor int          // where a ⇧ extension starts, with multi
+
+	// Label is item i's name, for type-to-select in Handle (nil: none).
+	Label func(i int) string
 
 	// RenderRow renders one row for Layout(); set by the app. It receives the
 	// item index and whether it is the selected row.
@@ -56,7 +64,7 @@ func (l List) Rows(id string, row func(index int, selected bool) layout.Node) la
 	end := min(l.offset+l.height, l.count)
 	col.Children = make([]layout.Node, 0, end-l.offset)
 	for i := l.offset; i < end; i++ {
-		selected := i == l.cursor
+		selected := l.IsSelected(i)
 		col.Children = append(col.Children, layout.Row{
 			NodeBase: layout.NodeBase{ID: id + ":" + strconv.Itoa(i), Box: layout.Box{Selected: selected, Interactive: true, Round: true}},
 			Children: []layout.Node{row(i, selected)},
@@ -71,6 +79,11 @@ func (l *List) SetCount(n int) {
 	shown := l.cursorShown()
 	l.count = max(n, 0)
 	l.clamp(shown)
+	for i := range l.chosen {
+		if i >= l.count {
+			delete(l.chosen, i)
+		}
+	}
 }
 
 // Adopt sizes the visible page from a LayoutEvent for the uniform-height
@@ -169,11 +182,73 @@ func (l *List) SetHeight(h int) {
 }
 
 // MoveUp / MoveDown move the selection by one, keeping it visible.
-func (l *List) MoveUp()   { l.cursor--; l.clamp(true) }
-func (l *List) MoveDown() { l.cursor++; l.clamp(true) }
+// A multiple list's set becomes that one item.
+func (l *List) MoveUp()   { l.Select(l.cursor - 1) }
+func (l *List) MoveDown() { l.Select(l.cursor + 1) }
 
-// Select moves the selection to index i (clamped), keeping it visible.
-func (l *List) Select(i int) { l.cursor = i; l.clamp(true) }
+// Select moves the selection to index i (clamped), keeping it visible; a
+// multiple list's set becomes that one item, the anchor of a ⇧ extension.
+func (l *List) Select(i int) {
+	l.cursor = i
+	l.clamp(true)
+	l.anchor = l.cursor
+	if l.multi {
+		clear(l.chosen)
+		l.chosen[l.cursor] = true
+	}
+}
+
+// SetMultiple turns the selection set on or off (see Handle): on, it
+// starts as the selected item.
+func (l *List) SetMultiple(on bool) {
+	l.multi, l.chosen = on, nil
+	if on {
+		l.chosen = map[int]bool{}
+		l.Select(l.cursor)
+	}
+}
+
+// IsSelected reports whether item i is selected: in the set of a multiple
+// list, else the cursor's.
+func (l List) IsSelected(i int) bool {
+	if l.multi {
+		return l.chosen[i]
+	}
+	return i == l.cursor
+}
+
+// Selection is the selected items, in order: the set of a multiple list,
+// else the cursor's (none when empty).
+func (l List) Selection() []int {
+	var out []int
+	for i := range l.count {
+		if l.IsSelected(i) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// SelectAll selects every item of a multiple list.
+func (l *List) SelectAll() {
+	if l.multi && l.count > 0 {
+		l.selectRange(0, l.count-1)
+	}
+}
+
+// selectRange makes the set the items from a to b, either way round.
+func (l *List) selectRange(a, b int) {
+	clear(l.chosen)
+	for i := min(a, b); i <= max(a, b); i++ {
+		l.chosen[i] = true
+	}
+}
+
+// Bar is the list's scroll bar, ID id+":bar", for Handle to drag: lay it
+// out beside the rows laid out with id.
+func (l List) Bar(id string) layout.ScrollBar {
+	return layout.ScrollBar{NodeBase: layout.NodeBase{ID: id + barSuffix}, Offset: l.offset, Visible: l.height, Total: l.count}
+}
 
 // Scroll moves the visible window by rows (negative: up), clamped, leaving
 // the selection where it is — for a mouse wheel.
@@ -204,7 +279,7 @@ func (l List) View(render func(index int, selected bool) string) string {
 	end := min(l.offset+l.height, l.count)
 	rows := make([]string, 0, end-l.offset)
 	for i := l.offset; i < end; i++ {
-		rows = append(rows, render(i, i == l.cursor))
+		rows = append(rows, render(i, l.IsSelected(i)))
 	}
 	return strings.Join(rows, "\n")
 }

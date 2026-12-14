@@ -35,7 +35,8 @@ type gallery struct {
 func renderPage(t *testing.T, p, d int, look flatte.Appearance) gallery {
 	t.Helper()
 	s := NewState()
-	s.page, s.density = p, d
+	s.page = p
+	s.dials[dialDensity].Select(d)
 	s.restyle()
 	app := flatte.App[State]{State: s, Handle: Handle, View: View}
 	opts := window.Options{Width: 140, Height: 40, Appearance: look}

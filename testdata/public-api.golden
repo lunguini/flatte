@@ -618,6 +618,7 @@ flatui package flatui
   func Title(text string) string
   func TitleWithStyle(text string, style lipgloss.Style) string
   method *FocusRing.Next()
+  method *FocusRing.Point(i int)
   method *FocusRing.Prev()
   method *FocusRing.Select(i int)
   method *FocusRing.SetCount(n int)
@@ -628,13 +629,20 @@ flatui package flatui
   method *List.Scroll(rows int)
   method *List.ScrollTo(offset int)
   method *List.Select(i int)
+  method *List.SelectAll()
   method *List.SetCount(n int)
   method *List.SetHeight(h int)
+  method *List.SetMultiple(on bool)
+  method *Paginator.Handle(ev flatte.Event) bool
   method *Paginator.NextPage()
   method *Paginator.PrevPage()
   method *Paginator.SelectPage(page int)
   method *Paginator.SetPageSize(n int)
   method *Paginator.SetTotal(n int)
+  method *Popup.Close()
+  method *Popup.Handle(id string, ev flatte.Event) bool
+  method *Popup.Open()
+  method *Popup.Toggle()
   method *Progress.SetPercent(percent float64)
   method *Progress.SetWidth(width int)
   method *Select.Click(target string, id string) bool
@@ -646,9 +654,12 @@ flatui package flatui
   method *Select.MoveUp()
   method *Select.Open()
   method *Select.Select(i int)
+  method *Select.SetDisabled(on bool)
+  method *Select.SetInline(on bool)
   method *Select.SetOptions(options[]string)
   method *Select.SetSearchable(on bool)
   method *Select.Toggle()
+  method *Slider.Handle(id string, ev flatte.Event) bool
   method *Spinner.Tick()
   method *Stopwatch.Reset()
   method *Stopwatch.Start()
@@ -657,6 +668,7 @@ flatui package flatui
   method *Stopwatch.Toggle()
   method *TabBar.Active() int
   method *TabBar.ActiveID() string
+  method *TabBar.Handle(ev flatte.Event) bool
   method *TabBar.HitTest(rects map[string] layout.Rect, x int, y int)(int, bool)
   method *TabBar.Layout() layout.Node
   method *TabBar.Next()
@@ -672,6 +684,7 @@ flatui package flatui
   method *Table.Select(i int)
   method *Table.SetColumns(cols[]Column)
   method *Table.SetHeight(h int)
+  method *Table.SetMultiple(on bool)
   method *Table.SetRows(rows[][]string)
   method *TextField.Backspace()
   method *TextField.CanRedo() bool
@@ -742,6 +755,7 @@ flatui package flatui
   method *Textarea.SetValue(s string)
   method *Timer.Reset()
   method *Timer.Tick(delta time.Duration)
+  method *Toggle.Handle(id string, ev flatte.Event) bool
   method *Tree.Handle(id string, ev flatte.Event) bool
   method *Tree.MoveDown()
   method *Tree.MoveUp()
@@ -773,14 +787,18 @@ flatui package flatui
   method FocusRing.Count() int
   method FocusRing.Focused(i int) bool
   method FocusRing.Index() int
+  method FocusRing.Ring(i int) bool
   method KeyGroups.ViewWithOptions(opts KeyMapOptions) string
   method KeyMap.View() string
+  method List.Bar(id string) layout.ScrollBar
   method List.Count() int
   method List.Cursor() int
   method List.Height() int
+  method List.IsSelected(i int) bool
   method List.Layout() layout.Node
   method List.Offset() int
   method List.Rows(id string, row func(index int, selected bool) layout.Node) layout.Col
+  method List.Selection()[]int
   method List.View(render func(index int, selected bool) string) string
   method Paginator.Page() int
   method Paginator.PageSize() int
@@ -788,24 +806,30 @@ flatui package flatui
   method Paginator.Range()(first int, last int)
   method Paginator.Total() int
   method Paginator.View() string
+  method Popup.IsOpen() bool
   method Progress.Layout() layout.Node
   method Progress.Percent() float64
   method Progress.View() string
   method Progress.ViewWithStyle(style ProgressStyle) string
   method Progress.Width() int
+  method Select.Disabled() bool
   method Select.Highlighted() int
   method Select.IsOpen() bool
   method Select.Layout(id string, focused bool) layout.Node
+  method Select.LayoutRadios(id string, focused bool, vertical bool) layout.Node
+  method Select.LayoutSegmented(seg kit.Segmented) layout.Node
   method Select.LayoutWithButton(button layout.Button) layout.Node
   method Select.Options()[]string
   method Select.Query() string
   method Select.Selected() int
   method Select.Shown()[]int
   method Select.Value() string
+  method Slider.Layout(id string, focused bool) layout.Slider
   method Spinner.Frame() int
   method Spinner.View() string
   method Stopwatch.Elapsed() time.Duration
   method Stopwatch.Running() bool
+  method Table.Bar(id string) layout.ScrollBar
   method Table.Cells(cells[]string, style layout.TextStyle) layout.Row
   method Table.Cursor() int
   method Table.Header() string
@@ -813,6 +837,7 @@ flatui package flatui
   method Table.HeaderWithStyle(style TableStyle) string
   method Table.Rows(id string, row func(cells[]string, selected bool) layout.Node) layout.Col
   method Table.SelectedRow()[]string
+  method Table.Selection()[]int
   method Table.View(renderRow func(text string, selected bool) string) string
   method Table.ViewWithStyle(style TableStyle) string
   method TextField.CursorColumn() int
@@ -835,6 +860,7 @@ flatui package flatui
   method Timer.Elapsed() time.Duration
   method Timer.Percent() float64
   method Timer.Remaining() time.Duration
+  method Toggle.Layout(id string, kind layout.ToggleKind, label string, focused bool) layout.Toggle
   method Tree.CursorID() string
   method Tree.Offset() int
   method Tree.Pinned()[]TreeRow
@@ -843,6 +869,7 @@ flatui package flatui
   method Tree.VisibleRows()[]TreeRow
   method Viewport.AtBottom() bool
   method Viewport.AtTop() bool
+  method Viewport.Bar(id string) layout.ScrollBar
   method Viewport.Layout() layout.Node
   method Viewport.Offset() int
   method Viewport.ScrollPercent() float64
@@ -870,7 +897,8 @@ flatui package flatui
   type FocusRing struct
   field FocusRing.<unexported> int [order=0]
   field FocusRing.<unexported> int [order=1]
-  struct FocusRing fields=2 comparable=true
+  field FocusRing.<unexported> bool [order=2]
+  struct FocusRing fields=3 comparable=true
   type KeyBinding struct
   field KeyBinding.Keys []string [order=0]
   field KeyBinding.Help string [order=1]
@@ -893,13 +921,23 @@ flatui package flatui
   field List.<unexported> int [order=2]
   field List.<unexported> int [order=3]
   field List.<unexported> float64 [order=4]
-  field List.RenderRow func(index int, selected bool) string [order=5]
-  struct List fields=6 comparable=false
+  field List.<unexported> string [order=5]
+  field List.<unexported> barDrag [order=6]
+  field List.<unexported> bool [order=7]
+  field List.<unexported> map[int] bool [order=8]
+  field List.<unexported> int [order=9]
+  field List.Label func(i int) string [order=10]
+  field List.RenderRow func(index int, selected bool) string [order=11]
+  struct List fields=12 comparable=false
   type Paginator struct
   field Paginator.<unexported> int [order=0]
   field Paginator.<unexported> int [order=1]
   field Paginator.<unexported> int [order=2]
   struct Paginator fields=3 comparable=true
+  type Popup struct
+  field Popup.<unexported> bool [order=0]
+  field Popup.<unexported> bool [order=1]
+  struct Popup fields=2 comparable=true
   type Progress struct
   field Progress.<unexported> int [order=0]
   field Progress.<unexported> float64 [order=1]
@@ -913,15 +951,21 @@ flatui package flatui
   type Select struct
   field Select.<unexported> []string [order=0]
   field Select.<unexported> int [order=1]
-  field Select.<unexported> bool [order=2]
-  field Select.<unexported> List [order=3]
-  field Select.<unexported> bool [order=4]
-  field Select.<unexported> TextField [order=5]
-  field Select.<unexported> []int [order=6]
-  field Select.<unexported> string [order=7]
-  field Select.<unexported> bool [order=8]
-  field Select.<unexported> float64 [order=9]
-  struct Select fields=10 comparable=false
+  field Select.<unexported> List [order=2]
+  field Select.<unexported> bool [order=3]
+  field Select.<unexported> TextField [order=4]
+  field Select.<unexported> []int [order=5]
+  field Select.<unexported> string [order=6]
+  field Select.<unexported> Popup [order=7]
+  field Select.<unexported> float64 [order=8]
+  field Select.<unexported> bool [order=9]
+  field Select.<unexported> bool [order=10]
+  struct Select fields=11 comparable=false
+  type Slider struct
+  field Slider.Value float64 [order=0]
+  field Slider.Steps int [order=1]
+  field Slider.Disabled bool [order=2]
+  struct Slider fields=3 comparable=true
   type Spinner struct
   field Spinner.<unexported> []string [order=0]
   field Spinner.<unexported> int [order=1]
@@ -1010,6 +1054,10 @@ flatui package flatui
   field Timer.<unexported> time.Duration [order=0]
   field Timer.<unexported> time.Duration [order=1]
   struct Timer fields=2 comparable=true
+  type Toggle struct
+  field Toggle.Checked bool [order=0]
+  field Toggle.Disabled bool [order=1]
+  struct Toggle fields=2 comparable=true
   type Tree struct
   field Tree.<unexported> []TreeNode [order=0]
   field Tree.<unexported> map[string] bool [order=1]
@@ -1043,7 +1091,8 @@ flatui package flatui
   field Viewport.<unexported> int [order=7]
   field Viewport.<unexported> bool [order=8]
   field Viewport.<unexported> float64 [order=9]
-  struct Viewport fields=10 comparable=false
+  field Viewport.<unexported> barDrag [order=10]
+  struct Viewport fields=11 comparable=false
   type ZoneMap struct
   field ZoneMap.<unexported> []string [order=0]
   field ZoneMap.<unexported> map[string] Rect [order=1]

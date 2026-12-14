@@ -33,6 +33,7 @@ type Viewport struct {
 	// changes.
 	pinned bool
 	wheel  float64 // a trackpad's part lines, for Handle
+	bar    barDrag // the scroll bar held, for Handle
 }
 
 // contentSuffix names the content node of an adopted viewport's Layout:
