@@ -56,8 +56,8 @@ func TestGallerySnapshots(t *testing.T) {
 		{"components", components},
 		{"components-scrolled", func(s *State) { components(s); s.scroll[pageComponents] = 64.5 }},
 		{"components-states", func(s *State) { components(s); states(s) }},
-		{"components-neon", func(s *State) { components(s); pick("neon")(s); states(s) }}, // the Neon theme: its glow and fades show with focus
-		{"components-cyberpunk", func(s *State) { components(s); pick("cyberpunk")(s); states(s) }},
+		{"components-neon", func(s *State) { components(s); pick("neon")(s); states(s) }},                   // the Neon theme: its glow and fades show with focus
+		{"components-cyberpunk", func(s *State) { components(s); pick("cyberpunk")(s); s.focus = idQuery }}, // focus, no overlays over the specimens
 		{"shell-cyberpunk", func(s *State) { s.page = pageShell; pick("cyberpunk")(s) }},
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},

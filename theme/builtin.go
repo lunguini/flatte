@@ -135,11 +135,10 @@ func neon() Theme {
 func cyberpunk() Theme {
 	t := Scheme{Light: SchemeColors{ //nolint:dupl // a color table, not repeated logic
 		Canvas: Hex("#d9dee5"), Chrome: Hex("#e4e8ee"), Content: Hex("#f5f7fa"), Field: Hex("#e8ecf1"), Raised: Hex("#ffffff"),
-		Text: Hex("#0a0e14"), TextSecondary: Hex("#2a323e"), TextMuted: Hex("#465160"), Accent: Hex("#5c4c00"),
-		Info: Hex("#005f73"), Success: Hex("#0a6b33"), Warning: Hex("#9a0078"), Danger: Hex("#b8001c"),
+		Text: Hex("#0a0e14"), TextSecondary: Hex("#2a323e"), TextMuted: Hex("#465160"), Accent: Hex("#005566"), Success: Hex("#0a6b33"), Warning: Hex("#9a0078"), Danger: Hex("#b8001c"),
 		Keyword: Hex("#5c4c00"), Type: Hex("#004d5e"), Function: Hex("#004f8f"), String: Hex("#1a5200"), Number: Hex("#8a3300"), Constant: Hex("#8f006f"),
 		Comment: Hex("#4c5666"), Operator: Hex("#2a323e"), Tag: Hex("#a3001a"), Attribute: Hex("#6a2c9a"),
-		Glow: Hex("#5c4c0033"), AccentEnd: Hex("#8a3a00"),
+		Glow: Hex("#f2e60d80"), AccentEnd: Hex("#1f3fa8"),
 	}, Dark: SchemeColors{
 		Canvas: Hex("#06080b"), Chrome: Hex("#0a0d12"), Content: Hex("#0e1218"), Field: Hex("#181e27"), Raised: Hex("#141921"),
 		Text: Hex("#e6ecf2"), TextSecondary: Hex("#b6c0cc"), TextMuted: Hex("#8a96a6"), Accent: Hex("#f2e60d"),
@@ -148,6 +147,10 @@ func cyberpunk() Theme {
 		Comment: Hex("#95a1b1"), Operator: Hex("#b6c0cc"), Tag: Hex("#ff8088"), Attribute: Hex("#c79bff"),
 		Glow: Hex("#f2e60d55"), AccentEnd: Hex("#ff9a1f"),
 	}}.Theme()
+	// Dark yellow is olive, so the dark selection takes the second voice:
+	// a deep electric cyan, the yellow kept for buttons and focus.
+	t.Dark.SelectionActive = selectionTint(&t.Dark, t.Dark.Info, SelectionContrast, selectionChroma)
+	t.Dark.SelectionInactive = selectionTint(&t.Dark, t.Dark.Info, SelectionInactiveContrast, selectionInactiveChroma)
 	t.Radius = Radii{Sm: 2, Md: 3, Lg: 5} // sharper than the default's; the Shape seed still overrides
 	t.Light.TextDisabled, t.Dark.TextDisabled = Mix(t.Light.Text, t.Light.Content, 0.5), Mix(t.Dark.Text, t.Dark.Content, 0.55)
 	t.Dark.ANSI = [16]color.NRGBA{

@@ -332,7 +332,7 @@ func readsAtHighContrast(t *testing.T, th Theme) {
 	}
 }
 
-// Selection is one role, the accent's tint, in every built-in theme and
+// Selection is one role, the accent's tint (or Info's, a theme's choice), in every built-in theme and
 // appearance and with a seeded accent, and is seen: the focused selection
 // stands off every surface a selected row sits on (the content, the
 // chrome, a popover, a tinted card) by SelectionContrast with Text still
@@ -382,9 +382,11 @@ func checkSelection(t *testing.T, name string, p Palette) {
 		if r := Contrast(p.Text, c); r < 4.5 {
 			t.Errorf("%s: Text on %s is %.2f:1", name, what, r)
 		}
-		// One hue: the accent's.
-		if d := hueOff(c, p.Accent); d > hueSlack {
-			t.Errorf("%s: %s %v is not the accent's tint (%.2f rad off its hue)", name, what, c, d)
+		// One hue: the accent's, or the second voice's (Info) where a
+		// theme puts its selection there (Cyberpunk's dark yellow would be
+		// olive).
+		if d := min(hueOff(c, p.Accent), hueOff(c, p.Info)); d > hueSlack {
+			t.Errorf("%s: %s %v is not the accent's or Info's tint (%.2f rad off its hue)", name, what, c, d)
 		}
 	}
 	toContent := func(c color.NRGBA) float64 { return okDist(c, p.Content) }
