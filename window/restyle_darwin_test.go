@@ -33,8 +33,8 @@ func TestSnapshotDrawsFrameTheme(t *testing.T) {
 			t.Fatal(err)
 		}
 		b := img.Bounds()
-		if got := img.At(b.Dx()/4, b.Dy()/2); !near(got, tc.pal.Accent, 2) {
-			t.Errorf("%s: accent %v, want %v", tc.name, got, tc.pal.Accent)
+		if got := img.At(b.Dx()/4, b.Dy()/2); !near(got, tc.pal.AccentFill, 2) {
+			t.Errorf("%s: accent fill %v, want %v", tc.name, got, tc.pal.AccentFill)
 		}
 		if got := img.At(3*b.Dx()/4, b.Dy()/2); !near(got, tc.pal.Content, 2) {
 			t.Errorf("%s: content %v, want %v", tc.name, got, tc.pal.Content)

@@ -1,6 +1,9 @@
 package theme
 
-import "image/color"
+import (
+	"image/color"
+	"math"
+)
 
 // Pair is one value per appearance.
 type Pair struct{ Light, Dark color.NRGBA }
@@ -27,7 +30,7 @@ const (
 // the theme's own (Regular, Subtle, its accent).
 type Seeds struct {
 	// Accent sets Accent and Focus per appearance, and derives
-	// AccentHover, SelectionActive, SelectionInactive, TextSelection, Info
+	// AccentFill, AccentHover, OnAccent, SelectionActive, SelectionInactive, TextSelection, Info
 	// and Syntax.Func
 	// from it.
 	Accent    *Pair
@@ -185,23 +188,116 @@ func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 		p.Syntax.Func = ensure(ensure(p.Syntax.Func, p.Content, codeContrast), p.CurrentLine, codeContrast)
 	}
 	if dark {
-		p.AccentHover = shift(a, 0.06)
 		p.TextSelection = Mix(p.Content, a, 0.42)
 		p.InfoTint = Mix(p.Content, a, 0.16)
-		p.OnAccent = Hex("#0b1220")
 	} else {
-		p.AccentHover = shift(a, -0.06)
 		p.TextSelection = Mix(p.Content, a, 0.3)
 		p.InfoTint = Mix(p.Content, a, 0.1)
-		p.OnAccent = Hex("#ffffff")
 	}
 	p.SelectionActive = selectionTint(&p, a, SelectionContrast, selectionChroma)
 	p.SelectionInactive = selectionTint(&p, a, SelectionInactiveContrast, selectionInactiveChroma)
-	if Contrast(p.OnAccent, a) < 4.5 { // a light accent in light mode, or a dark one in dark
-		p.OnAccent = Hex("#ffffff")
-		if Contrast(p.OnAccent, a) < Contrast(Hex("#0b1220"), a) {
-			p.OnAccent = Hex("#0b1220")
+	fillAccent(&p, dark)
+	return p
+}
+
+// Labels on the accent's fill: white, or near-black when white would
+// need the fill to go muddy.
+var (
+	onFillLight = Hex("#ffffff")
+	onFillDark  = Hex("#0b1220")
+)
+
+const (
+	// accentHoverStep is how far a fill's hover moves in lightness:
+	// darker in light, lighter in dark.
+	accentHoverStep = 0.06
+	// fillMaxDrop is the most a fill darkens below the accent for a
+	// white label (OKLab L).
+	fillMaxDrop = 0.30
+	// fillMinChroma is the least OKLab chroma an accent needs to deepen:
+	// a greyer one (graphite, a muted sage) only turns muddy darker, and
+	// keeps a dark label. A deepened fill keeps at least this much, so it
+	// stands off a neutral track by its hue (Check).
+	fillMinChroma = 0.08
+	// fillWarmFrom and fillWarmTo bound the warm hues (OKLCH degrees,
+	// orange to yellow) that turn brown or olive darker, and keep a dark
+	// label.
+	fillWarmFrom, fillWarmTo = 40.0, 125.0
+	// fillChroma is how much more saturated the deeper fill gets, so it
+	// reads as the accent, vivid, not as a dimmed one.
+	fillChroma = 1.15
+)
+
+// fillAccent derives p's accent fill from p.Accent: the fill, its hover
+// and the label on both. The fill is the accent when white reads on it
+// (and on its hover and washes); else the accent's hue a step deeper and
+// more saturated, as little as white needs, within fillMaxDrop, for an
+// accent that is neither grey nor warm; else the accent with whichever
+// label reads better (a near-black one on a light accent), stepped away
+// from the label as far as its hover and pressed washes need. A theme's fade (AccentEnd) is
+// moved to read under the label too.
+func fillAccent(p *Palette, dark bool) {
+	a := p.Accent
+	step := -accentHoverStep
+	if dark {
+		step = accentHoverStep
+	}
+	reads := func(fg, fill color.NRGBA) float64 {
+		return worst(fg, fill, shift(fill, step), Over(p.Hover, fill), Over(p.Pressed, fill), Over(p.Inset, fill))
+	}
+	o := toOKLab(a)
+	chroma := math.Hypot(o.a, o.b)
+	hue := math.Atan2(o.b, o.a) * 180 / math.Pi
+	if hue < 0 {
+		hue += 360
+	}
+	drop := fillMaxDrop
+	if chroma < fillMinChroma || hue >= fillWarmFrom && hue <= fillWarmTo {
+		drop = 0 // white only if it already reads on the accent
+	}
+	chroma *= fillChroma
+	for d := 0.0; d <= drop+1e-9; d += 0.01 {
+		fill := a
+		if d > 0 {
+			fill = vivid(o, o.L-d, chroma)
+		}
+		if reads(onFillLight, fill) >= 4.5 {
+			p.AccentFill, p.AccentHover, p.OnAccent = fill, shift(fill, step), onFillLight
+			if p.AccentEnd.A != 0 {
+				p.AccentEnd = ensure(p.AccentEnd, p.OnAccent, 4.5) // and along the fade
+			}
+			return
 		}
 	}
-	return p
+	p.AccentFill, p.OnAccent = a, onFillLight
+	away := -0.01 // from the label: darker under white, lighter under near-black
+	if reads(onFillDark, a) > reads(onFillLight, a) {
+		p.OnAccent, away = onFillDark, 0.01
+	}
+	for d := 0.0; d <= fillMaxDrop+1e-9 && reads(p.OnAccent, p.AccentFill) < 4.5; d += 0.01 {
+		p.AccentFill = shift(a, d*away/0.01) // a step so its pressed inset reads too
+	}
+	p.AccentHover = ensure(shift(p.AccentFill, step), p.OnAccent, 4.5) // the label reads on the hover too
+	if p.AccentEnd.A != 0 {
+		p.AccentEnd = ensure(p.AccentEnd, p.OnAccent, 4.5)
+	}
+}
+
+// vivid is o's hue at lightness l and chroma c, or as near c as sRGB
+// holds there.
+func vivid(o oklab, l, c float64) color.NRGBA {
+	h := math.Atan2(o.b, o.a)
+	lo, hi := 0.0, c
+	for range 20 {
+		mid := (lo + hi) / 2
+		if (oklab{l, mid * math.Cos(h), mid * math.Sin(h)}).inGamut() {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	if (oklab{l, c * math.Cos(h), c * math.Sin(h)}).inGamut() {
+		lo = c
+	}
+	return oklab{l, lo * math.Cos(h), lo * math.Sin(h)}.nrgba()
 }

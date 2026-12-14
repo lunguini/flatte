@@ -444,3 +444,65 @@ func TestInsetsKeepTheirProportions(t *testing.T) {
 		}
 	}
 }
+
+// The accent's fill carries a white label wherever white reads on its
+// hue a step deeper (a light accent in dark), and a dark one where the
+// fill would go muddy (a grey or warm accent): on the fill at rest,
+// hovered and pressed, in every built-in theme, accent and appearance.
+// Light keeps its accent as the fill.
+func TestAccentFillLabelReads(t *testing.T) {
+	accents := map[string]*Pair{
+		"own":      nil,
+		"royal":    {Hex("#1f5fd1"), Hex("#6ea2ff")},
+		"teal":     {Hex("#0e7468"), Hex("#4fd1c0")},
+		"violet":   {Hex("#6d3fd8"), Hex("#b69bff")},
+		"graphite": {Hex("#3d4450"), Hex("#c3c9d3")},
+	}
+	// The dark label stays on the dark fills of a grey or warm accent.
+	darkLabel := map[string]bool{"cyberpunk/own": true, "gruvbox/own": true}
+	for _, b := range Builtin() {
+		for an, a := range accents {
+			th := b.Theme
+			if a != nil {
+				th = th.With(Seeds{Accent: a})
+			}
+			for _, ap := range []struct {
+				name string
+				p    Palette
+				dark bool
+			}{{"light", th.Light, false}, {"dark", th.Dark, true}} {
+				p, name := ap.p, b.Name+"/"+an+"/"+ap.name
+				fill := p.Fill()
+				for bg, c := range map[string]color.NRGBA{"fill": fill, "hover": p.AccentHover, "hover wash": Over(p.Hover, fill), "pressed wash": Over(p.Pressed, fill), "inset": Over(p.Inset, fill)} {
+					if r := Contrast(p.OnAccent, c); r < 4.5 {
+						t.Errorf("%s: OnAccent on the %s is %.2f:1", name, bg, r)
+					}
+				}
+				if !ap.dark {
+					if fill != p.Accent {
+						t.Errorf("%s: fill %v, want the accent %v", name, fill, p.Accent)
+					}
+					continue
+				}
+				wantDark := darkLabel[b.Name+"/"+an] || an == "graphite"
+				if white := p.OnAccent == onFillLight; white == wantDark {
+					t.Errorf("%s: label %v on fill %v (accent %v): want dark %v", name, p.OnAccent, fill, p.Accent, wantDark)
+				}
+				fo, ao := toOKLab(fill), toOKLab(p.Accent)
+				dh := math.Abs(math.Atan2(fo.b, fo.a) - math.Atan2(ao.b, ao.a))
+				hue := min(dh, 2*math.Pi-dh) <= 0.12
+				if wantDark { // the accent, or a step lighter for its pressed inset
+					if fo.L < ao.L || fo.L-ao.L > 0.1 || !hue {
+						t.Errorf("%s: a dark label's fill %v, want the accent %v or a step lighter", name, fill, p.Accent)
+					}
+					continue
+				}
+				// Deeper, the same hue, and as vivid as sRGB holds there.
+				vivid := min(chroma(p.Accent), chroma(vivid(ao, fo.L, 1)))
+				if fo.L >= ao.L || ao.L-fo.L > fillMaxDrop+0.01 || !hue || chroma(fill) < vivid-0.005 {
+					t.Errorf("%s: fill %v (L %.2f C %.3f) from accent %v (L %.2f C %.3f): want deeper, same hue, as vivid", name, fill, fo.L, chroma(fill), p.Accent, ao.L, chroma(p.Accent))
+				}
+			}
+		}
+	}
+}

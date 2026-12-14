@@ -14,7 +14,7 @@ func TestThemeFillColor(t *testing.T) {
 			layout.FillField:     th.Field,
 			layout.FillSeparator: th.palette().Divider, // the design's divider, not the control border
 			layout.FillChrome:    th.palette().Chrome,
-			layout.FillAccent:    th.palette().Accent,
+			layout.FillAccent:    th.palette().AccentFill,
 		}
 		for f, want := range cases {
 			if got := th.fillColor(f); got != want {

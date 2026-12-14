@@ -87,7 +87,7 @@ func (p *painter) button(op layout.ControlOp, hot, down float64) {
 	text := p.roleColor(op.Style)
 	path := func(f func()) { p.roundedPath(bez, rad, f) }
 	if op.Default {
-		fill := mix(lk.accent, lk.accentHot, hot)
+		fill := mix(lk.fill, lk.fillHot, hot)
 		text = lk.onAccent
 		if op.Style.Bg != nil { // the app's own accent for this button
 			fill = p.shadeBy(rgbaOf(op.Style.Bg), hot, 0)
@@ -193,7 +193,7 @@ func (p *painter) toggle(op layout.ControlOp, hot, down bool) {
 		lk := p.th.lk
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
-			track, thumb = lk.accent, lk.onAccent
+			track, thumb = lk.fill, lk.onAccent
 		}
 		if lk.filled { // a white thumb either way, as macOS's
 			thumb = lk.knob
@@ -261,7 +261,7 @@ func (p *painter) indicatorBox(r CGRect, rad float64, op layout.ControlOp, hot, 
 	lk := p.th.lk
 	fill := lk.field
 	if op.Checked {
-		fill = lk.accent
+		fill = lk.fill
 	}
 	p.fill(p.dim(lk.wash(b2f(hot), b2f(down)).over(fill), op.Disabled))
 	path := func(f func()) {

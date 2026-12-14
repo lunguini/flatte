@@ -21,7 +21,7 @@ func (l look) fades() bool { return l.accentEnd.A > 0 }
 // endFor is the gradient's end for an accent fill whose start, the
 // accent, became start (hovered, pressed, dimmed): the end moved as far.
 func (l look) endFor(start rgba) rgba {
-	e, a := l.accentEnd, l.accent
+	e, a := l.accentEnd, l.fill
 	c := func(v float64) float64 { return min(max(v, 0), 1) }
 	return rgba{c(e.R + start.R - a.R), c(e.G + start.G - a.G), c(e.B + start.B - a.B), start.A}
 }

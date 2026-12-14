@@ -167,20 +167,7 @@ func conform(p *Palette, dark bool) {
 	ensureAll(&p.TextMuted, 4.5, p.Chrome, p.Content)
 	ensureAll(&p.Accent, 4.5, p.Chrome, p.Content, p.Raised)
 	p.Focus = p.Accent
-	p.AccentHover = shift(p.Accent, -0.06)
-	if dark {
-		p.AccentHover = shift(p.Accent, 0.06)
-	}
-	// On the accent and its hover alike: white or near-black, whichever
-	// reads better on the worse of the two.
-	p.OnAccent = Hex("#ffffff")
-	if worst(Hex("#0b1220"), p.Accent, p.AccentHover) > worst(p.OnAccent, p.Accent, p.AccentHover) {
-		p.OnAccent = Hex("#0b1220")
-	}
-	p.AccentHover = ensure(p.AccentHover, p.OnAccent, 4.5) // the label reads on the hover too
-	if p.AccentEnd.A != 0 {
-		p.AccentEnd = ensure(p.AccentEnd, p.OnAccent, 4.5) // and along the fade
-	}
+	fillAccent(p, dark) // the fill, its hover and the label on both
 	for _, s := range []struct{ fg, tint *color.NRGBA }{{&p.Info, &p.InfoTint}, {&p.Success, &p.SuccessTint}, {&p.Warning, &p.WarningTint}, {&p.Danger, &p.DangerTint}} {
 		ensureAll(s.fg, 4.5, p.Chrome, p.Content, *s.tint)
 	}

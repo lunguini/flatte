@@ -735,7 +735,7 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 	}
 	text := p.roleColor(op.Style)
 	if op.Default {
-		fill := mix(lk.accent, lk.accentHot, hot)
+		fill := mix(lk.fill, lk.fillHot, hot)
 		text = lk.onAccent
 		if op.Style.Bg != nil {
 			fill = mix(rgbaOf(op.Style.Bg), rgba{1, 1, 1, 1}, 0.1*hot)
@@ -847,7 +847,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		ind, rad = layout.PointRect{X: r.X, Y: cy - h/2, W: w, H: h}, h/2
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
-			track, thumb = lk.accent, lk.onAccent
+			track, thumb = lk.fill, lk.onAccent
 		}
 		inset := 3.0
 		if lk.filled {
@@ -870,7 +870,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, check/2
 		fill := lk.field
 		if op.Checked {
-			fill = lk.accent
+			fill = lk.fill
 		}
 		box(fill, true)
 		if op.Checked {
@@ -880,7 +880,7 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, lk.check
 		fill := lk.field
 		if op.Checked {
-			fill = lk.accent
+			fill = lk.fill
 		}
 		box(fill, true)
 		if op.Checked {

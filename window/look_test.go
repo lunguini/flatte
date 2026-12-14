@@ -26,7 +26,7 @@ func TestLookFollowsDesign(t *testing.T) {
 		p := d.Palette(dark)
 		l := fromDesign(&d, dark).look()
 		if l.focus != rgbaOf(p.Focus) || l.hover != rgbaOf(p.Hover) || l.pressed != rgbaOf(p.Pressed) ||
-			l.accent != rgbaOf(p.Accent) || l.accentHot != rgbaOf(p.AccentHover) || l.onAccent != rgbaOf(p.OnAccent) ||
+			l.accent != rgbaOf(p.Accent) || l.fill != rgbaOf(p.Fill()) || l.fillHot != rgbaOf(p.AccentHover) || l.onAccent != rgbaOf(p.OnAccent) ||
 			l.field != rgbaOf(p.Field) || l.border != rgbaOf(p.ControlBorder) {
 			t.Errorf("dark=%v: look %+v not the palette's", dark, l)
 		}

@@ -3,7 +3,12 @@ package theme
 import (
 	"fmt"
 	"image/color"
+	"math"
 )
+
+// segmentHuedContrast is the least a hued accent fill under a light label
+// stands off its lifted track (Check).
+const segmentHuedContrast = 1.5
 
 // Problem is a color pair below its contrast floor.
 type Problem struct {
@@ -45,11 +50,22 @@ func (t Theme) Check() []Problem {
 		check("TextSecondary", p.TextSecondary, 4.5, merge(surfaces, map[string]c{"Diff.Fold": p.Diff.Fold, "SelectionActive": p.SelectionActive}))
 		check("TextMuted", p.TextMuted, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content})
 		check("Accent", p.Accent, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, "Raised": p.Raised})
-		check("OnAccent", p.OnAccent, 4.5, map[string]c{"Accent": p.Accent, "AccentHover": p.AccentHover})
-		// A chosen segment is the accent inside a lifted track: it stands
-		// off the track at the 3:1 a control's state needs.
+		fill := p.Fill()
+		// The label on the fill at rest, hovered (a primary button's own
+		// step, a toggle's wash) and pressed (the outlined recipe's wash,
+		// the filled one's inset).
+		check("OnAccent", p.OnAccent, 4.5, map[string]c{"AccentFill": fill, "AccentHover": p.AccentHover, "Hover over AccentFill": Over(p.Hover, fill), "Pressed over AccentFill": Over(p.Pressed, fill), "Inset over AccentFill": Over(p.Inset, fill)})
+		// A chosen segment is the accent fill inside a lifted track: it stands
+		// off the track at the 3:1 a control's state needs. A deep fill
+		// under a white label cannot (white's 4.5:1 caps its lightness near
+		// a dark track's 3:1), so a hued one stands off by its hue, its
+		// label and at least segmentHuedContrast.
+		segment := 3.0
+		if fo := toOKLab(fill); math.Hypot(fo.a, fo.b) >= fillMinChroma && Contrast(p.OnAccent, fill) >= 4.5 && luminance(p.OnAccent) > luminance(fill) {
+			segment = segmentHuedContrast
+		}
 		for name, bg := range map[string]c{"Content": p.Content, "Raised": p.Raised, "Chrome": p.Chrome} {
-			check("Accent", p.Accent, 3, map[string]c{"Lift over " + name: Over(p.Lift, bg)})
+			check("AccentFill", fill, segment, map[string]c{"Lift over " + name: Over(p.Lift, bg)})
 		}
 		if p.AccentEnd.A != 0 { // a gradient's label reads all the way along it
 			check("OnAccent", p.OnAccent, 4.5, map[string]c{"AccentEnd": p.AccentEnd})

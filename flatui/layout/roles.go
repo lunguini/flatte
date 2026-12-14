@@ -40,8 +40,8 @@ const (
 	FillContent
 	// FillRaised is popovers and menus.
 	FillRaised
-	// FillAccent is a primary button or an accent badge (text on it:
-	// ColorOnAccent).
+	// FillAccent is a primary button or an accent badge, in the palette's
+	// AccentFill (text on it: ColorOnAccent).
 	FillAccent
 	// FillSelection is the selected row in the focused pane.
 	FillSelection
@@ -127,7 +127,7 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 	case FillContent:
 		return p.Content, true
 	case FillAccent:
-		return p.Accent, true
+		return p.Fill(), true
 	case FillSelection:
 		return p.SelectionActive, true
 	case FillSelectionInactive:

@@ -39,8 +39,9 @@ func TestSnapshotControls(t *testing.T) {
 	at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
 	mid := func(id string, fx float64) color.Color { r := s.Rects[id]; return at(r.X+r.W*fx, r.Y+r.H/2) }
 	accent := toColor(darkTheme.caret)
-	if c := mid("save", 0.1); !near(c, accent, 12) {
-		t.Errorf("default button fill %v, want the accent", c)
+	fill := toColor(darkTheme.lk.fill) // the accent behind a label: deeper than the caret's in dark
+	if c := mid("save", 0.1); !near(c, fill, 12) {
+		t.Errorf("default button fill %v, want the accent fill", c)
 	}
 	if c := mid("off", 0.1); near(c, accent, 30) {
 		t.Errorf("disabled default button %v, want it dimmed", c)
@@ -49,19 +50,19 @@ func TestSnapshotControls(t *testing.T) {
 	checkSize, _ := layout.ToggleIndicator(m.Sizes, layout.ToggleCheckbox)
 	switchW, _ := layout.ToggleIndicator(m.Sizes, layout.ToggleSwitch)
 	// A toggle has no side inset: its indicator starts at its left edge.
-	if c := at(box.X+checkSize-3, box.Y+box.H/2); !near(c, accent, 12) {
-		t.Errorf("checked checkbox %v, want the accent", c)
+	if c := at(box.X+checkSize-3, box.Y+box.H/2); !near(c, fill, 12) {
+		t.Errorf("checked checkbox %v, want the accent fill", c)
 	}
 	on, off := s.Rects["on"], s.Rects["offsw"]
-	if c := at(on.X+3, on.Y+on.H/2); !near(c, accent, 30) {
-		t.Errorf("switch on %v, want the accent track", c)
+	if c := at(on.X+3, on.Y+on.H/2); !near(c, fill, 30) {
+		t.Errorf("switch on %v, want the accent fill track", c)
 	}
 	if c := at(off.X+switchW-3, off.Y+off.H/2); !near(c, toColor(darkTheme.lk.switchTrack().over(darkTheme.bg)), 12) {
 		t.Errorf("switch off %v, want the tinted track", c)
 	}
 	vol := s.Rects["vol"]
 	if c := at(vol.X+sliderKnobD, vol.Y+vol.H/2); !near(c, accent, 30) {
-		t.Errorf("slider before the knob %v, want the fill", c)
+		t.Errorf("slider before the knob %v, want the accent (no label on it)", c)
 	}
 	if c := at(vol.X+vol.W-sliderKnobD, vol.Y+vol.H/2); !near(c, toColor(darkTheme.lk.sliderTrackWash().over(darkTheme.bg)), 12) {
 		t.Errorf("slider after the knob %v, want the track wash", c)
@@ -240,7 +241,7 @@ func TestFlatSideRoundsTheOtherCorners(t *testing.T) {
 	img := renderImage(scene, darkTheme, m, 100, 40, 2, nil, presentation{})
 	at := func(x, y float64) color.Color { return img.At(int(x*2), int(y*2)) }
 	r := scene.Rects["tab"]
-	bg, accent := toColor(darkTheme.bg), toColor(darkTheme.lk.accent)
+	bg, accent := toColor(darkTheme.bg), toColor(darkTheme.lk.fill) // FillAccent is the accent's fill
 	if c := at(r.X+0.5, r.Y+0.5); !near(c, bg, 8) {
 		t.Errorf("top-left corner %v, want rounded off (background)", c)
 	}

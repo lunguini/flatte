@@ -69,6 +69,7 @@ func TestGallerySnapshots(t *testing.T) {
 		{"components-neon", func(s *State) { components(s); pick("neon")(s); states(s) }},                   // the Neon theme: its glow and fades show with focus
 		{"components-cyberpunk", func(s *State) { components(s); pick("cyberpunk")(s); s.focus = idQuery }}, // focus, no overlays over the specimens
 		{"shell-cyberpunk", func(s *State) { s.page = pageShell; pick("cyberpunk")(s) }},
+		{"components-violet", func(s *State) { components(s); s.accent = 3; s.restyle(); s.scroll[pageComponents] = 64.5 }}, // another accent dial choice, at the Inputs: its deeper fill under white labels and marks
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
 		{"inputs-editing", editing}, // the live inputs, with selections

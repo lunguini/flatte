@@ -73,10 +73,10 @@ type Palette struct {
 	TextSecondary color.NRGBA // paths, descriptions, metadata, inactive tabs
 	TextMuted     color.NRGBA // gutters, captions, placeholders: on Chrome and Content only
 	TextDisabled  color.NRGBA // disabled controls (no contrast floor)
-	OnAccent      color.NRGBA // text and icons on an Accent fill
+	OnAccent      color.NRGBA // text and icons on an AccentFill (and AccentHover)
 
-	Accent      color.NRGBA // the action color: primary buttons, active-tab edge, links
-	AccentHover color.NRGBA // a primary button under the pointer
+	Accent      color.NRGBA // the action color as text and edges: links, headings, the active-tab edge
+	AccentHover color.NRGBA // AccentFill under the pointer
 	Focus       color.NRGBA // the keyboard focus ring
 	Hover       color.NRGBA // translucent wash under the pointer
 	Pressed     color.NRGBA // translucent wash while pressed, or toggled on
@@ -136,9 +136,23 @@ type Palette struct {
 	Glow color.NRGBA
 	// AccentEnd is where the accent's fills fade to, left to right: a
 	// primary button, an accent edge (the current tab's), an accent box.
-	// Zero keeps them the solid Accent; a terminal always does. OnAccent
-	// reads on it too (Check).
+	// Zero keeps them the solid AccentFill; a terminal always does.
+	// OnAccent reads on it too (Check).
 	AccentEnd color.NRGBA
+	// AccentFill is the accent behind a label or a mark: a primary
+	// button, a chosen segment, a toggle that is on, a slider's fill, an
+	// accent badge. It is the accent's hue, deeper and more saturated
+	// where that lets a white OnAccent read (a light accent in dark), else
+	// Accent itself. Zero (a palette built field by field) is Accent.
+	AccentFill color.NRGBA
+}
+
+// Fill is p's AccentFill, or Accent for a palette without one.
+func (p *Palette) Fill() color.NRGBA {
+	if p.AccentFill.A == 0 {
+		return p.Accent
+	}
+	return p.AccentFill
 }
 
 // DiffColors are a diff's line and word backgrounds.

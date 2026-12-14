@@ -43,8 +43,8 @@ func TestAccentFillsFade(t *testing.T) {
 			}
 			continue
 		}
-		if !near(left, toColor(th.lk.accent), 24) || !near(right, toColor(th.lk.accentEnd), 24) {
-			t.Errorf("%s: button %v..%v, want the accent %v fading to %v", name, left, right, th.lk.accent, th.lk.accentEnd)
+		if !near(left, toColor(th.lk.fill), 24) || !near(right, toColor(th.lk.accentEnd), 24) {
+			t.Errorf("%s: button %v..%v, want the accent fill %v fading to %v", name, left, right, th.lk.fill, th.lk.accentEnd)
 		}
 		if near(tabLeft, tabRight, 12) {
 			t.Errorf("%s: the accent edge does not fade: %v..%v", name, tabLeft, tabRight)

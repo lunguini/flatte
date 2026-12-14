@@ -664,11 +664,21 @@ Built-in color schemes ship beside the default: `theme.Builtin()` lists
 them in a chooser's order (`Named{Name, Summary, Theme}`, Flatte's own
 first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`, `neon`) and
 `theme.ByName("gruvbox")` finds one (case-blind; `""` is Flatte's own).
+`Palette.Accent` is the accent as text and edges (links, headings, the
+current tab's edge, a caret, a slider's or meter's fill);
+`Palette.AccentFill` is it behind a label or mark (`FillAccent`: a primary
+button, a chosen segment, a checked toggle), with `AccentHover` its hover
+and `OnAccent` the label. The fill is derived from the accent: where white
+cannot read on a light accent (a dark palette's), the same hue a step
+deeper and more saturated carries a white label; a grey or warm (orange to
+yellow) accent, which would turn muddy, keeps a near-black one.
+`Palette.Fill()` is the fill, or `Accent` for a palette built field by
+field without one.
 A palette may also carry two window effects, zero (off) in every theme
 but `neon`: `Palette.Glow`, a translucent color a window lights the focus
 ring, a focused field and a bar caret with (a soft shadow around the edge,
 never over text), and `Palette.AccentEnd`, where a primary button and an
-accent `Box.Edge` fade to from `Accent` along their length (CoreGraphics
+accent `Box.Edge` fade to from `AccentFill` (the edge from `Accent`) along their length (CoreGraphics
 and canvas gradients; a terminal draws the solid accent). `Check` reads
 `OnAccent` on `AccentEnd`; seeding an accent with `With` turns the glow
 into it and the fills solid. A scheme sets them with `SchemeColors.Glow`

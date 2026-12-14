@@ -25,15 +25,18 @@ type look struct {
 	radius, check float64
 	// focus is the focus ring, focusWidth its stroke, and control the
 	// outline width of fields and secondary buttons.
-	focus             rgba
-	focusWidth        float64
-	control           float64
-	hover, pressed    rgba // washes, over whatever is below
-	accent, accentHot rgba // a primary button and a checked toggle
-	onAccent          rgba // text and marks on accent
-	field, border     rgba // a field's or toggle's fill and outline
-	knob              rgba // an unchecked switch's thumb
-	disabled          rgba // a disabled control's text and marks
+	focus          rgba
+	focusWidth     float64
+	control        float64
+	hover, pressed rgba // washes, over whatever is below
+	// accent is the accent as an edge (a Box.Edge, a hovered toggle's
+	// outline); fill is it behind a label or mark (a primary button, a
+	// checked toggle, a slider's fill), fillHot fill under the pointer.
+	accent, fill, fillHot rgba
+	onAccent              rgba // text and marks on fill
+	field, border         rgba // a field's or toggle's fill and outline
+	knob                  rgba // an unchecked switch's thumb
+	disabled              rgba // a disabled control's text and marks
 	// filled draws fields, secondary buttons and switch tracks on
 	// tint (a wash over whatever is below) with no outline.
 	filled bool
@@ -75,7 +78,7 @@ func (t Theme) look() look {
 	l := look{
 		focus: rgbaOf(p.Focus), focusWidth: positive(d.Stroke.Focus, 2), control: positive(d.Stroke.Control, 1),
 		hover: rgbaOf(p.Hover), pressed: rgbaOf(p.Pressed),
-		accent: rgbaOf(p.Accent), accentHot: rgbaOf(p.AccentHover), onAccent: rgbaOf(p.OnAccent),
+		accent: rgbaOf(p.Accent), fill: rgbaOf(p.Fill()), fillHot: rgbaOf(p.AccentHover), onAccent: rgbaOf(p.OnAccent),
 		field: rgbaOf(p.Field), border: rgbaOf(p.ControlBorder),
 		knob: rgbaOf(p.TextSecondary), disabled: rgbaOf(p.TextDisabled),
 		filled: d.Controls == ds.ControlsFilled, tint: rgbaOf(p.Tint),
@@ -97,8 +100,8 @@ func (t Theme) look() look {
 	l.glow, l.accentEnd = rgbaOf(p.Glow), rgbaOf(p.AccentEnd)
 	if !same(t.Accent, p.Accent) { // the app's own accent: solid, and its own glow
 		a := rgbaOf(t.Accent)
-		l.accent, l.focus, l.onAccent = a, a, onColor(a)
-		l.accentHot = mix(a, l.onAccent, 0.12)
+		l.accent, l.fill, l.focus, l.onAccent = a, a, a, onColor(a)
+		l.fillHot = mix(a, l.onAccent, 0.12)
 		l.accentEnd = rgba{}
 		if l.glow.A > 0 {
 			l.glow = rgba{a.R, a.G, a.B, l.glow.A}

@@ -25,6 +25,7 @@
                                                                                                                        ░
                               ACCENT AND SELECTION                         ACCENT AND SELECTION                        ░
                                    Accent            #245adb    5.8:1           Accent            #58a6ff    6.4:1     ░
+                                   AccentFill        #245adb    5.8:1           AccentFill        #0064bb    2.7:1     ░
                                    Focus             #245adb    5.8:1           Focus             #58a6ff    6.4:1     ░
                                    SelectionActive   #99beff    1.9:1           SelectionActive   #2b507a    2.0:1     ░
                                    SelectionInactive #b2d4ff    1.5:1           SelectionInactive #224368    1.6:1     ░
@@ -37,4 +38,3 @@
                                    Info              #245adb    5.8:1           Info              #58a6ff    6.4:1     ░
                                    Success           #17732f    5.9:1           Success           #4cc06a    7.0:1     ░
                                    Warning           #975e00    5.3:1           Warning           #e3a83b    7.7:1     ░
-                                   Danger            #c4302b    5.4:1           Danger            #ff7b72    6.5:1     ░
