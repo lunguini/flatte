@@ -30,6 +30,16 @@ func pick(name string) func(s *State) {
 	}
 }
 
+// editing has text selected in the live field (focused) and text area.
+func editing(s *State) {
+	s.page, s.pending = pageComponents, "sec:inputs"
+	s.focus = idQuery
+	s.query.InsertText("flatui kit")
+	s.query.MoveWordLeftSelecting()
+	s.notes.MoveTo(2)
+	s.notes.MoveDownSelecting()
+}
+
 // collectionsScroll is where the Components page shows its Collections
 // section's tree, table and card rows (a window at Regular density).
 const collectionsScroll = 168
@@ -61,26 +71,32 @@ func TestGallerySnapshots(t *testing.T) {
 		{"shell-cyberpunk", func(s *State) { s.page = pageShell; pick("cyberpunk")(s) }},
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
+		{"inputs-editing", editing}, // the live inputs, with selections
 		{"spacing-rules", func(s *State) { s.page = pageShape; s.scroll[pageShape] = spacingRulesScroll }},
 	} {
-		for _, look := range []struct {
-			name string
-			mode flatte.Appearance
-		}{{"dark", flatte.AppearanceDark}, {"light", flatte.AppearanceLight}} {
-			s := NewState()
-			tc.set(s)
-			img, err := window.Snapshot(flatte.App[State]{State: s, Handle: Handle, View: View}, window.Options{Width: 140, Height: 48, Appearance: look.mode}, 2)
-			if err != nil {
-				t.Fatal(err)
-			}
-			f, err := os.Create(filepath.Join(dir, tc.name+"-"+look.name+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, img); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+		t.Run(tc.name, func(t *testing.T) { snapshot(t, dir, tc.name, tc.set) })
+	}
+}
+
+// snapshot writes the gallery as set leaves it, dark and light.
+func snapshot(t *testing.T, dir, name string, set func(*State)) {
+	for _, look := range []struct {
+		name string
+		mode flatte.Appearance
+	}{{"dark", flatte.AppearanceDark}, {"light", flatte.AppearanceLight}} {
+		s := NewState()
+		set(s)
+		img, err := window.Snapshot(flatte.App[State]{State: s, Handle: Handle, View: View}, window.Options{Width: 140, Height: 48, Appearance: look.mode}, 2)
+		if err != nil {
+			t.Fatal(err)
 		}
+		f, err := os.Create(filepath.Join(dir, name+"-"+look.name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, img); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
 	}
 }

@@ -79,3 +79,49 @@ func TestCaretAtClampsAndMisses(t *testing.T) {
 		t.Error("CaretAt over an unID'd node reports a caret")
 	}
 }
+
+// A drag that leaves an Input reaches into the text scrolled out of view on
+// that side, so the widget following it scrolls.
+func TestCaretInReachesPastTheEdges(t *testing.T) {
+	area := Input{NodeBase: NodeBase{ID: "in", W: Fixed(4), H: Fixed(2)}, Value: "aa\nbb\ncc\ndd", Multiline: true, Caret: 3, Focused: true, OffsetY: 1}
+	c := Compose(Col{NodeBase: NodeBase{PadTop: 2}, Children: []Node{area}}, 10, 8)
+	for _, tc := range []struct{ x, y, want int }{
+		{1, 2, 4},  // in view: "bb"
+		{1, 1, 1},  // a row above: "aa", out of view
+		{1, 0, 1},  // two above: still the first row
+		{1, 4, 10}, // below: "dd", the row after the window
+		{1, 9, 10}, // far below: still the last row
+		{-3, 3, 6}, // left of the window: the row's start
+		{20, 3, 8}, // right of it: the row's end
+	} {
+		got, r, ok := c.CaretIn("in", tc.x, tc.y)
+		if !ok || got != tc.want || r.Y != 2 {
+			t.Errorf("CaretIn(%d, %d) = %d %v %v, want %d", tc.x, tc.y, got, r, ok, tc.want)
+		}
+	}
+	field := Input{NodeBase: NodeBase{ID: "f", W: Fixed(4)}, Value: "abcdefgh", Caret: 6, Focused: true}
+	c = Compose(Col{Children: []Node{field}}, 10, 1)
+	// The caret at 6 scrolls the field 3 columns: "defg" shows.
+	if got, _, _ := c.CaretIn("f", 5, 0); got != 8 {
+		t.Errorf("past the field's right edge: %d, want 8", got)
+	}
+	if got, _, _ := c.CaretIn("f", -1, 0); got != 2 {
+		t.Errorf("past the field's left edge: %d, want 2", got)
+	}
+	if _, _, ok := c.CaretIn("nope", 0, 0); ok {
+		t.Error("CaretIn found an Input that is not there")
+	}
+}
+
+// A one-line field draws its selection, as a text area does.
+func TestInputDrawsItsSelection(t *testing.T) {
+	in := Input{NodeBase: NodeBase{W: Fixed(8)}, Value: "flatui/kit", SelStart: 7, SelEnd: 10, Caret: 10, Focused: true}
+	out := in.Render(Rect{W: 8, H: 1})
+	if !strings.Contains(out, "\x1b[7m") {
+		t.Fatalf("no reverse-video selection in %q", out)
+	}
+	in.SelStart, in.SelEnd = 0, 0
+	if out := in.Render(Rect{W: 8, H: 1}); strings.Contains(out, "\x1b[7m") {
+		t.Fatalf("selection drawn with none: %q", out)
+	}
+}

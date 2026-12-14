@@ -105,6 +105,8 @@ func (in Input) Render(r Rect) string {
 		text = in.renderArea(inner)
 	} else if in.Value == "" {
 		text = TextStyle{Role: TextSubtle}.Render(ansi.Truncate(in.Placeholder, inner.W, ""))
+	} else if lo, hi := in.selection(); lo < hi {
+		text = textedit.HorizontalWindowLineWithSelection(in.Value, in.scroll(inner.W), inner.W, lo, hi, true, in.renderRun())
 	} else {
 		start := in.scroll(inner.W)
 		text = in.Style.Render(ansi.Cut(in.Value, start, start+inner.W))
@@ -149,20 +151,23 @@ func (in Input) caret(r Rect) (x, y int, ok bool) {
 // caretAt is the byte offset into Value of the caret position at cell
 // (x, y) for the Input solved at r: the boundary before the grapheme under
 // the cell, or the end of the row past its text. Points outside the field
-// clamp to its nearest row and column.
+// (a drag past its edge) reach into the text scrolled out of view there —
+// the row above or below the window, the column before or after it — and
+// clamp to the text's ends, so a widget moving its caret there scrolls.
 func (in Input) caretAt(r Rect, x, y int) int {
 	inner := in.textBox(r)
-	lx, ly := max(x-inner.X, 0), min(max(y-inner.Y, 0), max(inner.H-1, 0))
+	lx, ly := x-inner.X, y-inner.Y
 	if !in.Multiline {
-		return textedit.ByteOffsetForColumn(in.Value, in.scroll(inner.W)+lx)
+		return textedit.ByteOffsetForColumn(in.Value, max(in.scroll(inner.W)+lx, 0))
 	}
 	a, s := in.area(inner)
 	var row, col int
 	if a.Wrap {
-		row, col = textedit.PositionForVisualCell(a.Lines, s.WrapOffset+ly, lx, a.Width)
+		rows := textedit.TotalWrappedRows(a.Lines, a.Width)
+		row, col = textedit.PositionForVisualCell(a.Lines, min(max(s.WrapOffset+ly, 0), max(rows-1, 0)), max(lx, 0), a.Width)
 	} else {
-		row = min(s.Offset+ly, len(a.Lines)-1)
-		col = textedit.ByteOffsetForColumn(a.Lines[row], s.XOffset+lx)
+		row = min(max(s.Offset+ly, 0), len(a.Lines)-1)
+		col = textedit.ByteOffsetForColumn(a.Lines[row], max(s.XOffset+lx, 0))
 	}
 	at := col
 	for _, line := range a.Lines[:row] {
@@ -200,6 +205,30 @@ func lineOf(lines []string, at int) (row, col int) {
 	return row, col
 }
 
+// selection is the selected bytes of Value, ordered and clamped into it.
+func (in Input) selection() (lo, hi int) {
+	lo, hi = min(in.SelStart, in.SelEnd), max(in.SelStart, in.SelEnd)
+	return min(max(lo, 0), len(in.Value)), min(max(hi, 0), len(in.Value))
+}
+
+// renderRun draws a run of the value: in SelectionStyle (reverse video
+// when zero) where it is selected, else in Style.
+func (in Input) renderRun() func(text string, selected bool) string {
+	sel := in.SelectionStyle.lipgloss()
+	if in.SelectionStyle.zero() {
+		sel = sel.Reverse(true)
+	}
+	return func(text string, selected bool) string {
+		switch {
+		case selected:
+			return sel.Render(text)
+		case in.Style.zero():
+			return text
+		}
+		return in.Style.Render(text)
+	}
+}
+
 func (in Input) renderArea(inner Rect) string {
 	a, s := in.area(inner)
 	selStart, selEnd := min(in.SelStart, in.SelEnd), max(in.SelStart, in.SelEnd)
@@ -211,17 +240,5 @@ func (in Input) renderArea(inner Rect) string {
 		from, to := max(selStart-starts[row], 0), min(selEnd-starts[row], len(a.Lines[row]))
 		return from, to, selStart < selEnd && from < to
 	}
-	sel := in.SelectionStyle.lipgloss()
-	if in.SelectionStyle.zero() {
-		sel = sel.Reverse(true)
-	}
-	return a.Render(s, selection, func(text string, selected bool) string {
-		switch {
-		case selected:
-			return sel.Render(text)
-		case in.Style.zero():
-			return text
-		}
-		return in.Style.Render(text)
-	})
+	return a.Render(s, selection, in.renderRun())
 }

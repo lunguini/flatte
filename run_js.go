@@ -9,6 +9,7 @@ import (
 	"math"
 	"strings"
 	"syscall/js"
+	"time"
 
 	"github.com/charmbracelet/colorprofile"
 )
@@ -150,6 +151,7 @@ type browserHost struct {
 	hwheelDelta                          float64
 	wheelX, wheelY                       float64
 	wheelMod                             Mod
+	clicks                               clickCounter
 	frameID                              js.Value
 	frameFn                              js.Func
 	frameCancel                          string
@@ -343,7 +345,9 @@ func (h *browserHost) bindMouse() {
 				return
 			}
 			x, y := h.cell(ev)
-			h.emit(MouseEvent{X: x, Y: y, Button: browserMouseButton(ev), Action: action, Mod: browserMod(ev)})
+			m := MouseEvent{X: x, Y: y, Button: browserMouseButton(ev), Action: action, Mod: browserMod(ev)}
+			h.clicks.count(&m, time.Now()) // a pointerdown's detail is no click count
+			h.emit(m)
 		}
 	}
 	h.listen(h.surface, "pointerdown", pointer(MousePress))

@@ -15,7 +15,9 @@ import (
 	"github.com/lunguini/flatte/theme"
 )
 
-func app() flatte.App[State] { return flatte.App[State]{State: NewState(), Handle: Handle, View: View} }
+func app() flatte.App[State] {
+	return flatte.App[State]{State: NewState(), Handle: Handle, View: View, ContextMenu: ContextMenu}
+}
 
 // start runs the gallery in a themed terminal of w×h cells.
 func start(t *testing.T, w, h int) *flatest.Driver[State] {
@@ -468,9 +470,10 @@ func TestControlsFocusAndKeys(t *testing.T) {
 		char(d, r)
 	}
 	key(d, flatte.KeyBackspace)
-	if s := d.State(); s.query != "dr" || s.density != 1 || s.focus != idQuery {
-		t.Fatalf("typing: query %q density %d focus %q", s.query, s.density, s.focus)
+	if s := d.State(); s.query.Value != "dr" || s.density != 1 || s.focus != idQuery {
+		t.Fatalf("typing: query %q density %d focus %q", s.query.Value, s.density, s.focus)
 	}
+	key(d, flatte.KeyTab) // → the text area
 	key(d, flatte.KeyTab) // → the dropdown
 	key(d, flatte.KeyTab) // → check:format
 	char(d, ' ')

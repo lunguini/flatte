@@ -45,8 +45,10 @@ type Textarea struct {
 	anchorRow       int
 	anchorCol       int
 
-	mouseClicks int // of the press being dragged; 0: none
-	history     editHistory
+	mouseClicks        int // of the press being dragged; 0: none
+	mouseFrom, mouseTo int // the word or line a double or triple click took
+	history            editHistory
+	killed             string // what ⌃K, ⌃U, or ⌃W last deleted, for ⌃Y
 }
 
 // SetValue replaces the content (split on newlines) and resets the cursor.

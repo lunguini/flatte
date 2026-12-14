@@ -86,6 +86,18 @@ func (c Composition) CaretAt(x, y int) (offset int, ok bool) {
 	return pi.in.caretAt(pi.r, x, y), true
 }
 
+// CaretIn is CaretAt for the ID'd Input id wherever (x, y) is, over it
+// or not, with the Input's own solved rect: for a drag that began on it
+// and left it, the caret reaches into the text scrolled out of view on
+// that side. ok is false when id is no painted Input.
+func (c Composition) CaretIn(id string, x, y int) (offset int, rect Rect, ok bool) {
+	pi, ok := c.inputs[id]
+	if id == "" || !ok {
+		return 0, Rect{}, false
+	}
+	return pi.in.caretAt(pi.r, x, y), pi.r, true
+}
+
 // caretPos is a hardware-cursor cell.
 type caretPos struct{ x, y int }
 

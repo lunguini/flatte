@@ -1,6 +1,7 @@
 package flatui
 
 import (
+	"runtime"
 	"strings"
 	"unicode/utf8"
 
@@ -28,7 +29,8 @@ type Clipboard interface {
 }
 
 // EditCommand is the editing command key asks for, "" for none: ⌘ (or Ctrl)
-// with X, C, V, Z, ⇧Z, or Y, and ⌘A.
+// with X, C, V, Z, or ⇧Z, Ctrl+Y (redo, except on a Mac, where ⌃Y yanks),
+// and ⌘A.
 func EditCommand(key flatte.KeyEvent) string {
 	if key.Key == flatte.KeyCtrlC && key.Mod&^flatte.ModCtrl == 0 {
 		return EditCopy
@@ -48,7 +50,7 @@ func EditCommand(key flatte.KeyEvent) string {
 		return ""
 	case r == 'z':
 		return EditUndo
-	case r == 'y' && mod == flatte.ModCtrl:
+	case r == 'y' && mod == flatte.ModCtrl && !macKeys: // a Mac's ⌃Y yanks
 		return EditRedo
 	case r == 'x':
 		return EditCut
@@ -60,6 +62,44 @@ func EditCommand(key flatte.KeyEvent) string {
 		return EditSelectAll
 	}
 	return ""
+}
+
+// macKeys is whether the ⌃ keys are the Mac text system's (⌃F, ⌃B, ⌃N,
+// ⌃P, ⌃D, ⌃H, ⌃T, ⌃O, ⌃Y): a Mac's commands use ⌘, so ⌃ is the text's.
+// Elsewhere Ctrl+F, Ctrl+N and the like are the app's commands (find, new).
+var macKeys = runtime.GOOS == "darwin"
+
+// macControlKeys are the ⌃ keys that are a plain key in another name.
+var macControlKeys = map[rune]flatte.Key{
+	'f': flatte.KeyRight, 'b': flatte.KeyLeft, 'n': flatte.KeyDown, 'p': flatte.KeyUp,
+	'd': flatte.KeyDelete, 'h': flatte.KeyBackspace,
+}
+
+// removedText is what a deletion took out of before to leave after.
+func removedText(before, after string) string {
+	p := 0
+	for p < len(after) && before[p] == after[p] {
+		p++
+	}
+	s := 0
+	for s < len(after)-p && before[len(before)-1-s] == after[len(after)-1-s] {
+		s++
+	}
+	return before[p : len(before)-s]
+}
+
+// transposed is line with the graphemes either side of byte at swapped
+// (the last two when at is the end), and the cursor after them; ok is
+// false when there are not two.
+func transposed(line string, at int) (string, int, bool) {
+	if at >= len(line) {
+		at = prevGraphemeBoundary(line, len(line))
+	}
+	if at <= 0 {
+		return line, at, false
+	}
+	a, b := prevGraphemeBoundary(line, at), nextGraphemeBoundary(line, at)
+	return line[:a] + line[at:b] + line[a:at] + line[b:], b, true
 }
 
 // editMenu is an input's context menu.
@@ -209,15 +249,15 @@ func do(in input, cmd string, clip Clipboard) bool {
 // Only text-changing keys in Edit need undo snapshots.
 func keyEditsText(e flatte.KeyEvent) bool {
 	switch e.Key {
-	case flatte.KeyBackspace, flatte.KeyDelete:
+	case flatte.KeyBackspace, flatte.KeyDelete, flatte.KeyEnter:
 		return true
 	case flatte.KeyCharacter:
 		switch e.Mod {
 		case 0, flatte.ModShift:
 			return true
 		case flatte.ModCtrl:
-			switch e.Rune {
-			case 'u', 'U', 'k', 'K', 'w', 'W':
+			switch e.Rune | 0x20 { // either case
+			case 'u', 'k', 'w', 'd', 'h', 't', 'o', 'y':
 				return true
 			}
 		case flatte.ModAlt:
@@ -265,12 +305,39 @@ func paste(in input, text string) {
 }
 
 // Handle applies ev to the field laid out with id, and reports whether it
-// used it: everything a one-line field does — Edit's keys, the clipboard
-// and undo chords (EditCommand), pastes, the pointer (HandleMouse), and a
-// choice from its context menu (EditMenu). What it changes can be undone.
-// The app gives it keys and pastes while the field has focus, after its own
-// keys (Enter, Esc, Tab); clip is the app's Effects. In a terminal app
+// used it. It is the whole of a one-line text input: give it the field's
+// keys while it has focus (after the app's own: Enter, Esc, Tab, and ↑/↓
+// when they move a list), pastes and clipboard answers, the pointer events
+// that target id, and choices from its context menu (EditMenu). clip is
+// the app's Effects. What it changes can be undone. In a terminal app
 // where Ctrl+C quits, take that first.
+//
+// The keys are the platforms' standard text bindings (⌘ is Super: the
+// Command key on a Mac, the Windows key elsewhere; ⌥ is Alt):
+//
+//	←/→                  a grapheme; a selection collapses to that edge
+//	⌥←/⌥→, Ctrl+←/→      a word
+//	⌘←/⌘→, Home/End      the start or end (Ctrl+Home/End too)
+//	⇧↑/⇧↓, ⌘↑/↓, ⌥↑/↓    the start or end, as a Mac field; plain ↑/↓ are the app's
+//	Shift with any move  selects
+//	⌫/⌦                  a grapheme or the selection
+//	⌥⌫/⌥⌦, Ctrl+⌫/⌦      a word
+//	⌘⌫/⌘⌦                to the start or end
+//	⌘A                   selects everything
+//	⌘X/C/V, Ctrl+X/C/V   cut, copy, paste (EditCommand)
+//	⌘Z, ⇧⌘Z              undo, redo (Ctrl+Z, Ctrl+⇧Z, and Ctrl+Y off a Mac)
+//	Ctrl+A/E             the start or end (a terminal's line keys)
+//	Ctrl+U/K/W           delete to the start, to the end, a word back
+//	Alt+B/F/D            a word back, forward, delete forward (a terminal's ⌥←/→)
+//	⌃F/B/D/H/T/Y (Mac)   →, ←, ⌦, ⌫, transpose, yank what ⌃K/U/W deleted
+//
+// ⌃N and ⌃P stay the app's, as ↑/↓ do. Off a Mac, the other Ctrl letters
+// stay the app's commands (Ctrl+F is find). The pointer: a click places
+// the caret, Shift+click extends the selection, a drag selects, a double
+// click selects a word (a drag then extends by words), a triple click
+// selects everything; a drag that leaves the field keeps selecting (the
+// host keeps it targeted) and the field scrolls to follow. To give a key
+// another meaning, take it before calling Handle.
 func (f *TextField) Handle(id string, ev flatte.Event, clip Clipboard) bool {
 	f.discardStaleHistory()
 	return handle(f, id, ev, clip)
@@ -320,7 +387,37 @@ func (f *TextField) restore(s editState) {
 }
 
 // Handle applies ev to the textarea laid out with id, as TextField.Handle
-// does. Enter, Tab, and ↑/↓ stay the app's, as with Edit.
+// does: the whole of a multi-line text input, given its keys while it has
+// focus, pastes and clipboard answers, pointer events, and menu choices.
+// The keys are TextField's, by line where a field goes to its start or
+// end, plus the rows:
+//
+//	↑/↓                  a row, keeping the goal column (the host's row
+//	                     when the event HasCaret); a selection collapses first
+//	⌘↑/⌘↓, Ctrl+Home/End the text's start or end
+//	⌥↑/⌥↓, Ctrl+↑/↓      the paragraph's start or end, then the one before or after
+//	Page Up/Down         a screenful of rows (the height SetSize gave)
+//	⌘←/⌘→, Home/End      the line's start or end
+//	Shift with any move  selects
+//	↩, ⇧↩, ⌥↩            a line break; ⌘↩ and Ctrl+Enter stay the app's
+//	Ctrl+A/E             the line's start or end
+//	Ctrl+K               to the line's end, or the line break at its end
+//	⌃F/B/N/P (Mac)       →, ←, ↓, ↑
+//	⌃D/H/T/O/Y (Mac)     ⌦, ⌫, transpose, a line break after the cursor, yank
+//
+// Tab stays the app's (focus moves on), Esc too. An app that wants ↑/↓
+// for itself — a history, a completion list — takes them before calling
+// Handle:
+//
+//	if key.Key == flatte.KeyUp && s.ta.Row() == 0 {
+//		s.history.Back()
+//		return
+//	}
+//	s.ta.Handle("message", key, fx)
+//
+// The pointer is HandleMouse's. Size the textarea from its node's rect
+// (SetSize, from the LayoutEvent) so rows, soft-wrap, and Page Up/Down
+// follow what is shown.
 func (t *Textarea) Handle(id string, ev flatte.Event, clip Clipboard) bool {
 	return handle(t, id, ev, clip)
 }
@@ -337,37 +434,48 @@ func (t *Textarea) CanRedo() bool { return t.history.redo != nil }
 
 // HandleMouse applies pointer editing for the textarea laid out with id: a
 // press places the cursor (Shift selects to it), a drag selects, a double
-// click selects a word, a triple click a line. It reports whether the event
-// belonged to this textarea; focus is the app's.
+// click selects a word and a triple click a line, and dragging after
+// either extends the selection by words or lines. A release, or a motion
+// with no button down, ends a drag wherever it lands. It reports whether
+// the event belonged to this textarea; focus is the app's.
 func (t *Textarea) HandleMouse(id string, e flatte.MouseEvent) bool {
+	if t.mouseClicks > 0 && dragEnds(e) {
+		t.mouseClicks = 0
+		return e.Target == id
+	}
 	if e.Target != id || e.Button != flatte.MouseLeft || !e.HasCaret {
 		return false
 	}
 	switch e.Action {
 	case flatte.MousePress:
-		t.mouseClicks = max(e.Clicks, 1)
+		t.mouseClicks = min(max(e.Clicks, 1), 3)
 		switch {
-		case e.Clicks >= 2:
-			t.MoveTo(e.Caret)
-			line := t.lines[t.row]
-			a, b := 0, len(line)
-			if e.Clicks == 2 {
-				a, b = fieldWordRange(line, t.col)
-			}
-			start := t.offsetOf(TextPosition{Row: t.row})
-			t.MoveTo(start + a)
-			t.MoveToSelecting(start + b)
+		case t.mouseClicks > 1:
+			t.mouseFrom, t.mouseTo = t.unitAt(e.Caret, t.mouseClicks)
+			t.MoveTo(t.mouseFrom)
+			t.MoveToSelecting(t.mouseTo)
 		case e.Mod.Contains(flatte.ModShift):
 			t.MoveToSelecting(e.Caret)
 		default:
 			t.MoveTo(e.Caret)
 		}
 	case flatte.MouseMotion:
-		if t.mouseClicks == 0 {
+		switch t.mouseClicks {
+		case 0:
 			return false
-		}
-		if t.mouseClicks == 1 {
+		case 1:
 			t.MoveToSelecting(e.Caret)
+		default:
+			// The first word (line) stays selected; the selection grows a
+			// whole word (line) at a time towards the pointer.
+			a, b := t.unitAt(e.Caret, t.mouseClicks)
+			if a < t.mouseFrom {
+				t.MoveTo(t.mouseTo)
+				t.MoveToSelecting(a)
+			} else {
+				t.MoveTo(t.mouseFrom)
+				t.MoveToSelecting(max(b, t.mouseTo))
+			}
 		}
 	case flatte.MouseRelease:
 		t.mouseClicks = 0
@@ -375,6 +483,25 @@ func (t *Textarea) HandleMouse(id string, e flatte.MouseEvent) bool {
 		return false
 	}
 	return true
+}
+
+// unitAt is the word (clicks 2) or line (3) at byte offset, as offsets.
+func (t *Textarea) unitAt(offset, clicks int) (from, to int) {
+	t.moveTo(offset)
+	line := t.lines[t.row]
+	a, b := 0, len(line)
+	if clicks == 2 {
+		a, b = fieldWordRange(line, t.col)
+	}
+	start := t.offsetOf(TextPosition{Row: t.row})
+	return start + a, start + b
+}
+
+// dragEnds reports that e ends a pointer drag: the button's release (a
+// terminal may report it outside the input, with no button), or motion
+// with no button down (the release was lost).
+func dragEnds(e flatte.MouseEvent) bool {
+	return e.Action == flatte.MouseRelease || e.Action == flatte.MouseMotion && e.Button == flatte.MouseNone
 }
 
 func (t *Textarea) removeSelection()    { t.ensure(); t.deleteSelection(); t.keepVisible() }

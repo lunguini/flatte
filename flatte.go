@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/charmbracelet/colorprofile"
 	uv "github.com/charmbracelet/ultraviolet"
@@ -575,6 +576,7 @@ func readInput(ctx context.Context, in io.Reader) (<-chan inputResult, <-chan st
 		// its Cancel method correctly reports that no read remains pending.
 		defer close(results)
 		defer close(done)
+		var clicks clickCounter // a terminal reports no click count
 		for {
 			select {
 			case raw := <-rawEvents:
@@ -582,6 +584,7 @@ func readInput(ctx context.Context, in io.Reader) (<-chan inputResult, <-chan st
 				if !ok {
 					continue
 				}
+				event = clicks.countClicks(event, time.Now())
 				select {
 				case results <- inputResult{event: event}:
 				case <-ctx.Done():

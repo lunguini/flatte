@@ -538,6 +538,7 @@ flatest package flatest
   method *Driver[S].Advance(by time.Duration) flatte.Frame
   method *Driver[S].Answer(r flatte.DialogResult) flatte.Frame
   method *Driver[S].Beeps() int
+  method *Driver[S].Clipboard() string
   method *Driver[S].Close()
   method *Driver[S].Dialog()(dialog flatte.Dialog, ok bool)
   method *Driver[S].Frame() flatte.Frame
@@ -545,6 +546,7 @@ flatest package flatest
   method *Driver[S].Quit() bool
   method *Driver[S].Resize(width int, height int) flatte.Frame
   method *Driver[S].Send(ev flatte.Event) flatte.Frame
+  method *Driver[S].SetClipboard(text string)
   method *Driver[S].Settle() flatte.Frame
   method *Driver[S].State() *S
   method *Driver[S].WindowFrame(id string)(frame flatte.Frame, ok bool)
@@ -566,8 +568,9 @@ flatest package flatest
   field Driver.<unexported> []pendingDialog [order=10]
   field Driver.<unexported> []flatte.Notification [order=11]
   field Driver.<unexported> int [order=12]
-  field Driver.<unexported> bool [order=13]
-  struct Driver fields=14 comparable=false
+  field Driver.<unexported> string [order=13]
+  field Driver.<unexported> bool [order=14]
+  struct Driver fields=15 comparable=false
   type Options struct
   field Options.Width int [order=0]
   field Options.Height int [order=1]
@@ -964,7 +967,8 @@ flatui package flatui
   field TextField.<unexported> int [order=6]
   field TextField.<unexported> int [order=7]
   field TextField.<unexported> editHistory [order=8]
-  struct TextField fields=9 comparable=true
+  field TextField.<unexported> string [order=9]
+  struct TextField fields=10 comparable=true
   type TextPosition struct
   field TextPosition.Row int [order=0]
   field TextPosition.Col int [order=1]
@@ -988,8 +992,11 @@ flatui package flatui
   field Textarea.<unexported> int [order=11]
   field Textarea.<unexported> int [order=12]
   field Textarea.<unexported> int [order=13]
-  field Textarea.<unexported> editHistory [order=14]
-  struct Textarea fields=15 comparable=false
+  field Textarea.<unexported> int [order=14]
+  field Textarea.<unexported> int [order=15]
+  field Textarea.<unexported> editHistory [order=16]
+  field Textarea.<unexported> string [order=17]
+  struct Textarea fields=18 comparable=false
   type Timer struct
   field Timer.<unexported> time.Duration [order=0]
   field Timer.<unexported> time.Duration [order=1]
@@ -1500,6 +1507,7 @@ flatui/layout package layout
   method Col.Render(rect Rect) string
   method Col.Size()(Size, Size)
   method Composition.CaretAt(x int, y int)(offset int, ok bool)
+  method Composition.CaretIn(id string, x int, y int)(offset int, rect Rect, ok bool)
   method Composition.Cursor()(x int, y int, ok bool)
   method Composition.HitTest(x int, y int)(string, Rect)
   method Fit.Render(r Rect) string

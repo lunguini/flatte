@@ -36,6 +36,7 @@ type Driver[S any] struct {
 	// notifications are the ones the app posted, oldest first.
 	notifications []flatte.Notification
 	beeps         int
+	clipboard     string
 	themedCells   bool // Close removes the cell theme it installed
 }
 
@@ -94,7 +95,12 @@ func StartWith[S any](app flatte.App[S], opts Options) *Driver[S] {
 		Notify: func(notification flatte.Notification) {
 			d.notifications = append(d.notifications, notification)
 		},
-		Beep: func() { d.beeps++ },
+		Beep:         func() { d.beeps++ },
+		SetClipboard: func(text string) { d.clipboard = text },
+		// The answer comes later, as a host's does: on Settle.
+		ReadClipboard: func() {
+			d.pending = append(d.pending, func() { d.step(flatte.ClipboardEvent{Text: d.clipboard}) })
+		},
 	})
 	initial := flatte.ResizeEvent{Width: opts.Width, Height: opts.Height}
 	d.stepResult(d.stepSession(flatte.StepInput{Start: &initial, UpdatesPending: true}))
@@ -227,6 +233,14 @@ func Frames[S any](d *Driver[S], steps ...func(*Driver[S])) []flatte.Frame {
 
 // Beeps is how many times the app called Beep. The driver plays none.
 func (d *Driver[S]) Beeps() int { return d.beeps }
+
+// Clipboard is the driver's clipboard: what the app last put there with
+// SetClipboard (or the test with SetClipboard). ReadClipboard answers
+// with it, as a ClipboardEvent delivered on Settle.
+func (d *Driver[S]) Clipboard() string { return d.clipboard }
+
+// SetClipboard puts text on the driver's clipboard, as another app would.
+func (d *Driver[S]) SetClipboard(text string) { d.clipboard = text }
 
 // Notifications are the notifications the app posted with Notify, oldest
 // first. The driver shows none; tests read them here.

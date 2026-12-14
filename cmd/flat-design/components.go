@@ -101,6 +101,10 @@ func inputsSection(s *State, w int) layout.Node {
 	area := func(value, placeholder string) layout.Node {
 		return layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(36), H: layout.Fixed(3)}, Multiline: true, Wrap: true, Value: value, Placeholder: placeholder}
 	}
+	query := s.query.Layout(idQuery, f(idQuery))
+	query.W, query.Placeholder = layout.Fixed(26), "Go to file…"
+	notes := s.notes.Layout(idNotes, f(idNotes))
+	notes.W, notes.H = layout.Fixed(36), layout.Fixed(3)
 	toggle := func(id, label string, kind layout.ToggleKind, on, disabled, focused bool) layout.Node {
 		return layout.Toggle{NodeBase: layout.NodeBase{ID: id}, Kind: kind, Label: label, Checked: on, Disabled: disabled, Focused: focused}
 	}
@@ -123,9 +127,8 @@ func inputsSection(s *State, w int) layout.Node {
 		return set
 	}
 	return section("sec:inputs", "Inputs", "Controls that take a value: text, a choice, on or off, an amount.",
-		specimen("Text field", "One line of text. Its value, caret and selection are the app's (flatui.TextField).", w,
-			state{caption: "Live: click and type", w: 26, node: layout.Input{NodeBase: layout.NodeBase{ID: idQuery, W: layout.Fixed(26)},
-				Value: s.query, Caret: len([]rune(s.query)), Placeholder: "Go to file…", Focused: f(idQuery)}},
+		specimen("Text field", "One line of text (flatui.TextField): its Handle types, selects, moves by word and line, cuts, copies, pastes and undoes, with the platform's keys.", w,
+			state{caption: "Live: click and type", w: 26, node: query},
 			state{caption: "Placeholder", node: empty},
 			state{caption: "Filled", node: field("main.go")},
 			state{caption: "Selection", node: sel},
@@ -134,7 +137,7 @@ func inputsSection(s *State, w int) layout.Node {
 			state{caption: "Error (app's message)", w: 22, node: field("main go"), below: invalid},
 		),
 		specimen("Text area", "Several lines, soft-wrapped (flatui.Textarea).", w,
-			state{caption: "Filled", w: 36, node: area("A commit message:\nthe first line a summary, then the why.", "")},
+			state{caption: "Live: click and type", w: 36, node: notes},
 			state{caption: "Placeholder", w: 36, node: area("", "Describe the change…")},
 		),
 		specimen("Select", "A choice among names, in a menu (flatui.Select).", w,
@@ -262,7 +265,7 @@ func structureSection(s *State, w int) layout.Node {
 			Control: layout.Toggle{NodeBase: layout.NodeBase{ID: idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(idWrap)}}.Layout(),
 		kit.Setting{ID: "set:indent", Name: "Indent with", Modified: s.indent != 1, NameTip: "Changed from 2 spaces",
 			Control: kit.Segmented{ID: idIndent, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.indent, Focused: f(idIndent)}.Layout()}.Layout(),
-		kit.Setting{ID: "set:font", Name: "Font", Control: layout.Input{NodeBase: layout.NodeBase{ID: idFont, W: layout.Fixed(20)}, Value: "Menlo", Focused: f(idFont)}}.Layout(),
+		kit.Setting{ID: "set:font", Name: "Font", Control: fontField(s)}.Layout(),
 		kit.Setting{ID: "set:reset", Control: layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: "reset"}, Label: "Reset…"},
 			layout.Button{NodeBase: layout.NodeBase{ID: "defaults"}, Label: "Defaults", Plain: true},
@@ -301,6 +304,13 @@ func structureSection(s *State, w int) layout.Node {
 			state{caption: "Rule", w: 30, node: layout.Rule{NodeBase: layout.NodeBase{W: layout.Fixed(30)}}},
 		),
 	)
+}
+
+// fontField is the settings form's live Font field.
+func fontField(s *State) layout.Node {
+	in := s.font.Layout(idFont, s.focus == idFont)
+	in.W = layout.Fixed(20)
+	return in
 }
 
 func feedbackSection(s *State, w int) layout.Node {

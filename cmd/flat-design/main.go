@@ -69,6 +69,7 @@ const (
 	idPopover  = "popover"
 	idOpen     = "open"
 	idQuery    = "query"
+	idNotes    = "notes"
 	idFont     = "font"
 	idRadio    = "radio:"
 	idVolume   = "volume"
@@ -82,7 +83,7 @@ const (
 var appearanceNames = []string{"System", "Light", "Dark"}
 
 // controls are the focusable demo controls, in Tab order (the page's).
-var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idSelect, "check:format", "check:trim",
+var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idNotes, idSelect, "check:format", "check:trim",
 	idRadio + "0", idRadio + "1", idRadio + "2", "switch:autosave", idVolume, idChoice, idWrap, idIndent, idFont}
 
 // accents are the showcase's accent seeds (all pass theme.Check).
@@ -131,9 +132,11 @@ type State struct {
 	dropdown                 flatui.Select // the dropdown demo
 
 	// focus is the focused demo control's ID ("": none); the rest is the
-	// controls' state.
+	// controls' state. The text inputs are flatui's, edited through Handle
+	// (see textInput).
 	focus        string
-	query        string
+	query, font  flatui.TextField
+	notes        flatui.Textarea
 	format, trim bool
 	matchCase    bool // the toggle buttons
 	words        bool
@@ -146,6 +149,9 @@ type State struct {
 func NewState() *State {
 	s := &State{density: 1, shape: 1, choice: 1, indent: 1, wrap: true, format: true, radio: 2, autosave: true, volume: 0.6}
 	s.dropdown.SetOptions(appearanceNames)
+	s.font.Value = "Menlo"
+	s.notes.SetValue("A commit message:\nthe first line a summary, then the why.")
+	s.notes.SetSoftWrap(true)
 	s.restyle()
 	return s
 }
@@ -174,8 +180,16 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
 	case flatte.LayoutEvent:
 		s.laidOut(e)
+	case flatte.PasteEvent, flatte.ClipboardEvent:
+		if in := s.textInput(s.focus); in != nil {
+			in.Handle(s.focus, ev, fx)
+		}
+	case flatte.MenuEvent: // a text input's context menu
+		if in := s.textInput(e.Target); in != nil {
+			in.Handle(e.Target, ev, fx)
+		}
 	case flatte.KeyEvent:
-		if dialKey(s, e) || controlKey(s, e) || s.scrollKey(e) {
+		if dialKey(s, e) || controlKey(s, e, fx) || s.scrollKey(e) {
 			return
 		}
 		switch {
@@ -210,6 +224,11 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 		// which brings back the old value), whatever the pointer crosses.
 		if e.HasValue && e.Target == idVolume {
 			s.volume = e.Value
+		}
+		// A text input takes its clicks and drags; a press also focuses it
+		// (click, below).
+		if in := s.textInput(e.Target); in != nil && in.Handle(e.Target, e, fx) && e.Action != flatte.MousePress {
+			return
 		}
 		if s.scrollMouse(e) || e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
 			return
@@ -273,11 +292,40 @@ func dialSelected(s *State, id string) int {
 	return 0
 }
 
+// textInput is a live text field or area of the page: flatui's widgets,
+// whose Handle is the whole of their editing.
+type textInput interface {
+	Handle(id string, ev flatte.Event, clip flatui.Clipboard) bool
+	EditMenu() []flatte.MenuItem
+	SelectedText() string
+}
+
+// textInput is the text input laid out with id, nil for none.
+func (s *State) textInput(id string) textInput {
+	switch id {
+	case idQuery:
+		return &s.query
+	case idFont:
+		return &s.font
+	case idNotes:
+		return &s.notes
+	}
+	return nil
+}
+
+// ContextMenu is a text input's Edit menu (Handle takes the choice).
+func ContextMenu(s *State, target string) []flatte.MenuItem {
+	if in := s.textInput(target); in != nil {
+		return in.EditMenu()
+	}
+	return nil
+}
+
 // controlKey moves focus through the demo controls (Tab, Shift-Tab; the
-// page scrolls to show the focused one), types into the focused field, and
-// works the focused control (Space, Enter, ←/→); it reports whether it used
-// the key.
-func controlKey(s *State, e flatte.KeyEvent) bool {
+// page scrolls to show the focused one), gives the focused text input its
+// keys, and works the focused control (Space, Enter, ←/→); it reports
+// whether it used the key.
+func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
 	if e.Key == flatte.KeyTab {
 		i := slices.Index(controls, s.focus)
 		switch {
@@ -299,13 +347,19 @@ func controlKey(s *State, e flatte.KeyEvent) bool {
 	if s.focus == "" {
 		return false
 	}
-	switch {
-	case s.focus == idQuery && e.Key == flatte.KeyCharacter && e.Mod&(flatte.ModCtrl|flatte.ModAlt) == 0:
-		s.query += string(e.Rune)
-	case s.focus == idQuery && e.Key == flatte.KeyBackspace:
-		if r := []rune(s.query); len(r) > 0 {
-			s.query = string(r[:len(r)-1])
+	if in := s.textInput(s.focus); in != nil {
+		// Ctrl+C quits unless there is a selection to copy.
+		if e.Key == flatte.KeyCtrlC && in.SelectedText() == "" {
+			return false
 		}
+		if in.Handle(s.focus, e, fx) {
+			return true
+		}
+		if e.Key == flatte.KeyUp || e.Key == flatte.KeyDown {
+			return true // a field has no rows: ↑/↓ leave the page where it is
+		}
+	}
+	switch {
 	case s.focus == idSelect && s.dropdown.IsOpen() && e.Key == flatte.KeyEscape:
 		s.dropdown.Close()
 	case s.focus == idSelect && s.dropdown.IsOpen() && (e.Key == flatte.KeyUp || e.Key == flatte.KeyDown):
@@ -544,7 +598,7 @@ func main() {
 		flag.BoolVar(&gui, "gui", false, "run in a native window instead of the terminal")
 	}
 	flag.Parse()
-	app := flatte.App[State]{State: NewState(), Handle: Handle, View: View}
+	app := flatte.App[State]{State: NewState(), Handle: Handle, View: View, ContextMenu: ContextMenu}
 	opts := []flatte.Option{flatte.WithTheme(theme.Default()), flatte.WithMouse(flatte.MouseModeCellMotion), flatte.WithoutDefaultQuit(), flatte.WithPreciseScrolling()}
 	if gui {
 		opts = append(opts, window.Options{Title: "Flatte design system", Width: 120, Height: 40})

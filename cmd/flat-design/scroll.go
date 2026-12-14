@@ -48,6 +48,9 @@ func (s *State) laidOut(e flatte.LayoutEvent) {
 		return
 	}
 	s.rects, s.points, s.line = e.Rects, e.PointRects, e.Line
+	if r, ok := s.rects[idNotes]; ok { // rows, wrap and paging follow what shows
+		s.notes.SetSize(max(r.W, 1), max(r.H, 1))
+	}
 	if s.pending != "" {
 		if _, ok := s.rects[s.pending]; ok {
 			if s.pending == s.focus {

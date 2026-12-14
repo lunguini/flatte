@@ -28,6 +28,7 @@ type TextField struct {
 	mouseMode            int
 	mouseStart, mouseEnd int
 	history              editHistory
+	killed               string // what ⌃K, ⌃U, or ⌃W last deleted, for ⌃Y
 }
 
 func (f *TextField) Insert(r rune) {
@@ -193,13 +194,8 @@ func (f *TextField) DeleteToEnd() {
 }
 
 // Edit applies key as a native one-line text field does, and reports
-// whether it was an editing key. It handles typing (replacing the
-// selection), ←/→ (Shift selects, ⌥ or Ctrl by word, ⌘ to the start or
-// end), Home/End (a window's ⌘←/⌘→), ⌫ and ⌦ (⌥ or Ctrl a word, ⌘ to the
-// start or end), ⌘A, and the terminal's Ctrl+A/E/U/K/W and Alt+B/F/D.
-// Everything else is
-// the app's — Enter, Esc, Tab, ↑/↓, and copy, cut, paste, and undo, which
-// Handle adds.
+// whether it was an editing key. Handle adds the clipboard, undo, and the
+// pointer; the table of what each key does is on Handle.
 func (f *TextField) Edit(key flatte.KeyEvent) bool {
 	shift := key.Mod.Contains(flatte.ModShift)
 	super := key.Mod.Contains(flatte.ModSuper)
@@ -212,20 +208,7 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 		case super && (key.Rune == 'a' || key.Rune == 'A') && key.Mod&^(flatte.ModSuper|flatte.ModShift) == 0:
 			f.SelectAll()
 		case key.Mod == flatte.ModCtrl:
-			switch key.Rune {
-			case 'a':
-				f.MoveStart()
-			case 'e':
-				f.MoveEnd()
-			case 'u':
-				f.DeleteToStart()
-			case 'k':
-				f.DeleteToEnd()
-			case 'w':
-				f.DeleteWordLeft()
-			default:
-				return false
-			}
+			return f.control(unicode.ToLower(key.Rune))
 		case key.Mod == flatte.ModAlt:
 			// Readline's word keys; macOS terminals send Option+Left and
 			// Option+Right as Alt+B and Alt+F by default.
@@ -241,6 +224,23 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 			}
 		default:
 			return false
+		}
+	case flatte.KeyUp, flatte.KeyDown:
+		// A Mac field's ⇧↑, ⌘↑ and ⌥↑ go to its start (↓: its end); plain
+		// ↑/↓ and Ctrl stay the app's (a list under a search field).
+		if !shift && !super && !key.Mod.Contains(flatte.ModAlt) {
+			return false
+		}
+		up := key.Key == flatte.KeyUp
+		switch {
+		case shift && up:
+			f.MoveStartSelecting()
+		case shift:
+			f.MoveEndSelecting()
+		case up:
+			f.MoveStart()
+		default:
+			f.MoveEnd()
 		}
 	case flatte.KeyLeft, flatte.KeyRight:
 		left := key.Key == flatte.KeyLeft
@@ -311,6 +311,55 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 		return false
 	}
 	return true
+}
+
+// control applies Ctrl with r: the terminal's line keys everywhere, and on
+// a Mac the text system's ⌃ keys (⌃N and ⌃P, a field's ↓ and ↑, stay the
+// app's, as the arrows do).
+func (f *TextField) control(r rune) bool {
+	switch r {
+	case 'a':
+		f.MoveStart()
+	case 'e':
+		f.MoveEnd()
+	case 'u':
+		f.kill(f.DeleteToStart)
+	case 'k':
+		f.kill(f.DeleteToEnd)
+	case 'w':
+		f.kill(f.DeleteWordLeft)
+	default:
+		if !macKeys {
+			return false
+		}
+		switch r {
+		case 'f', 'b', 'd', 'h':
+			return f.Edit(flatte.KeyEvent{Key: macControlKeys[r]})
+		case 't':
+			f.clampCursor()
+			f.ClearSelection()
+			if value, at, ok := transposed(f.Value, f.Cursor); ok {
+				f.setValue(value)
+				f.Cursor = at
+			}
+		case 'y':
+			if f.killed != "" {
+				f.InsertText(f.killed)
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// kill runs del and keeps what it deleted for ⌃Y.
+func (f *TextField) kill(del func()) {
+	before := f.Value
+	del()
+	if gone := removedText(before, f.Value); gone != "" {
+		f.killed = gone
+	}
 }
 
 func (f *TextField) SetCursor(cursor int) {
@@ -554,10 +603,16 @@ func nextWordBoundary(s string, pos int) int {
 }
 
 // HandleMouse applies pointer editing for the input laid out with id. It
-// handles normal/Shift placement and drag, double-click word selection,
-// triple-click SelectAll, and the native clear affordance. It reports
-// whether the event belonged to this field. Apps still own focus policy.
+// handles normal/Shift placement and drag, double-click word selection
+// (a drag extends it by words), triple-click SelectAll, and the native
+// clear affordance. A release, or a motion with no button down, ends a
+// drag wherever it lands. It reports whether the event belonged to this
+// field. Apps still own focus policy.
 func (f *TextField) HandleMouse(id string, e flatte.MouseEvent) bool {
+	if f.mouseSelecting && dragEnds(e) {
+		f.mouseSelecting = false
+		return e.Target == id
+	}
 	if e.Target != id || e.Button != flatte.MouseLeft {
 		return false
 	}
