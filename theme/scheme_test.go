@@ -6,7 +6,8 @@ import (
 )
 
 // Every built-in scheme passes the contrast checks on both appearances,
-// with Flatte's type scale, sizes and radii, and a full accent family,
+// with Flatte's type scale, sizes and radii (Cyberpunk's corners its own,
+// sharper), and a full accent family,
 // statuses with tints, diff fills, syntax and ANSI.
 func TestBuiltinSchemesPassCheck(t *testing.T) {
 	b := Builtin()
@@ -18,7 +19,7 @@ func TestBuiltinSchemesPassCheck(t *testing.T) {
 		if problems := th.Check(); len(problems) != 0 {
 			t.Errorf("%s: %v", n.Name, problems)
 		}
-		if th.Type != Default().Type || th.Space != Default().Space || th.Size != Default().Size || th.Radius != Default().Radius {
+		if th.Type != Default().Type || th.Space != Default().Space || th.Size != Default().Size || th.Radius != Default().Radius && n.Name != "cyberpunk" {
 			t.Errorf("%s: a scheme keeps Flatte's type, space, sizes and radii", n.Name)
 		}
 		for _, p := range []Palette{th.Light, th.Dark} {

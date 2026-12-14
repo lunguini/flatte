@@ -231,37 +231,20 @@ func TestDefaultReadsAtHighContrast(t *testing.T) {
 	}
 }
 
-// Neon reads as the default does, for hours: the same floors in both
-// appearances; its terminal colors read on its content surface; it glows
-// at the focus and fades its accent, with the label readable all along.
+// Neon and Cyberpunk read as the default does, for hours: the same floors
+// in both appearances; their terminal colors read on their content
+// surface; they glow at the focus and fade their accent, with the label
+// readable all along.
 func TestNeonReadsAtHighContrast(t *testing.T) {
-	n, ok := ByName("neon")
-	if !ok {
-		t.Fatal("no neon theme")
+	for _, name := range []string{"neon", "cyberpunk"} {
+		glowingReadsAtHighContrast(t, name)
 	}
-	readsAtHighContrast(t, n)
-	if problems := n.Check(); len(problems) != 0 {
-		t.Errorf("neon: %v", problems)
+	// Cyberpunk's acid-yellow accent carries a dark label, and its corners
+	// are sharper than the default's.
+	if c, _ := ByName("cyberpunk"); Contrast(c.Dark.OnAccent, Hex("#000000")) > Contrast(c.Dark.OnAccent, Hex("#ffffff")) || c.Radius.Md >= Default().Radius.Md {
+		t.Errorf("cyberpunk: label %v on accent %v, radii %v", c.Dark.OnAccent, c.Dark.Accent, c.Radius)
 	}
-	for name, p := range map[string]Palette{"light": n.Light, "dark": n.Dark} {
-		for i, c := range p.ANSI[1:] {
-			if i+1 == 8 && name == "dark" { // bright black: a dim grey, but still read
-				if r := Contrast(c, p.Content); r < 3 {
-					t.Errorf("%s ANSI %d: %.2f:1, want 3", name, i+1, r)
-				}
-				continue
-			}
-			if r := Contrast(c, p.Content); r < 4.5 {
-				t.Errorf("%s ANSI %d: %.2f:1, want 4.5", name, i+1, r)
-			}
-		}
-		if p.Glow.A == 0 || p.Glow.A == 0xff || p.AccentEnd.A != 0xff {
-			t.Errorf("%s: glow %v, accent end %v", name, p.Glow, p.AccentEnd)
-		}
-		if r := Contrast(p.OnAccent, p.AccentEnd); r < 4.5 {
-			t.Errorf("%s: OnAccent on AccentEnd %.2f:1", name, r)
-		}
-	}
+	n, _ := ByName("neon")
 	// An accent of the app's own: the glow in it, the fills solid.
 	teal := Pair{Light: Hex("#0e7468"), Dark: Hex("#4fd1c0")}
 	if s := n.With(Seeds{Accent: &teal}).Dark; s.AccentEnd.A != 0 || s.Glow.A != n.Dark.Glow.A || s.Glow.G != teal.Dark.G {
@@ -283,6 +266,38 @@ func TestCheckReadsOnAccentEnd(t *testing.T) {
 	}
 	if !found {
 		t.Error("an unreadable accent end passes")
+	}
+}
+
+// glowingReadsAtHighContrast checks a glowing built-in theme by name.
+func glowingReadsAtHighContrast(t *testing.T, theme string) {
+	t.Helper()
+	n, ok := ByName(theme)
+	if !ok {
+		t.Fatalf("no %s theme", theme)
+	}
+	readsAtHighContrast(t, n)
+	if problems := n.Check(); len(problems) != 0 {
+		t.Errorf("%s: %v", theme, problems)
+	}
+	for name, p := range map[string]Palette{"light": n.Light, "dark": n.Dark} {
+		for i, c := range p.ANSI[1:] {
+			if i+1 == 8 && name == "dark" { // bright black: a dim grey, but still read
+				if r := Contrast(c, p.Content); r < 3 {
+					t.Errorf(theme+" %s ANSI %d: %.2f:1, want 3", name, i+1, r)
+				}
+				continue
+			}
+			if r := Contrast(c, p.Content); r < 4.5 {
+				t.Errorf(theme+" %s ANSI %d: %.2f:1, want 4.5", name, i+1, r)
+			}
+		}
+		if p.Glow.A == 0 || p.Glow.A == 0xff || p.AccentEnd.A != 0xff {
+			t.Errorf(theme+" %s: glow %v, accent end %v", name, p.Glow, p.AccentEnd)
+		}
+		if r := Contrast(p.OnAccent, p.AccentEnd); r < 4.5 {
+			t.Errorf(theme+" %s: OnAccent on AccentEnd %.2f:1", name, r)
+		}
 	}
 }
 

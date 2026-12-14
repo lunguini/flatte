@@ -18,14 +18,16 @@ func states(s *State) {
 	s.dropdown.Open()
 }
 
-// neon picks the Neon theme on the theme dial.
-func neon(s *State) {
-	for i, n := range theme.Builtin() {
-		if n.Name == "neon" {
-			s.builtin = i
+// pick picks the built-in theme name on the theme dial.
+func pick(name string) func(s *State) {
+	return func(s *State) {
+		for i, n := range theme.Builtin() {
+			if n.Name == name {
+				s.builtin = i
+			}
 		}
+		s.restyle()
 	}
-	s.restyle()
 }
 
 // collectionsScroll is where the Components page shows its Collections
@@ -38,7 +40,8 @@ const spacingRulesScroll = 48
 
 // TestGallerySnapshots writes the gallery in a window, dark and light, to
 // compare the kit's look by eye: the Components page at its top and
-// scrolled down, with its overlays and focus showing, in the Neon theme,
+// scrolled down, with its overlays and focus showing, in the Neon and
+// Cyberpunk themes (and Cyberpunk's app shell),
 // at its Collections, the Colors page, and the spacing rules. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
 func TestGallerySnapshots(t *testing.T) {
 	dir := os.Getenv("FLAT_GALLERY_SNAPSHOTS")
@@ -53,7 +56,9 @@ func TestGallerySnapshots(t *testing.T) {
 		{"components", components},
 		{"components-scrolled", func(s *State) { components(s); s.scroll[pageComponents] = 64.5 }},
 		{"components-states", func(s *State) { components(s); states(s) }},
-		{"components-neon", func(s *State) { components(s); neon(s); states(s) }}, // the Neon theme: its glow and fades show with focus
+		{"components-neon", func(s *State) { components(s); pick("neon")(s); states(s) }}, // the Neon theme: its glow and fades show with focus
+		{"components-cyberpunk", func(s *State) { components(s); pick("cyberpunk")(s); states(s) }},
+		{"shell-cyberpunk", func(s *State) { s.page = pageShell; pick("cyberpunk")(s) }},
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
 		{"spacing-rules", func(s *State) { s.page = pageShape; s.scroll[pageShape] = spacingRulesScroll }},

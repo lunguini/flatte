@@ -67,6 +67,7 @@ var builtin = []Named{
 		Comment: Hex("#7a7e85"), Operator: Hex("#bcbec4"), Tag: Hex("#d5b778"), Attribute: Hex("#bababa"),
 	}}.Theme()},
 	{"neon", "Cyberpunk night: hot pink and cyan on deep purple, a soft glow at the focus", neon()},
+	{"cyberpunk", "Dark and cold: acid yellow and electric cyan on near-black steel, sharp corners", cyberpunk()},
 }
 
 // Builtin are the themes Flatte ships, Flatte's own first.
@@ -118,6 +119,44 @@ func neon() Theme {
 	t.Light.ANSI = [16]color.NRGBA{
 		Hex("#1a0f2e"), Hex("#c0153f"), Hex("#0a7a4c"), Hex("#8a5a00"), Hex("#2f4fd0"), Hex("#a8106f"), Hex("#006b78"), Hex("#5a4b7c"),
 		Hex("#4a3d68"), Hex("#d01e4c"), Hex("#077a50"), Hex("#9a6500"), Hex("#3d5ee0"), Hex("#b8197c"), Hex("#007a88"), Hex("#2a1f40"),
+	}
+	return t
+}
+
+// cyberpunk is a darker, colder cyberpunk than Neon: a near-black
+// blue-grey ground whose surfaces are steps of the same steel, acid
+// yellow as the accent (its label dark), electric cyan as the second
+// voice (info, types and functions), hot magenta for warnings, hot red
+// for danger and acid green for success; code in the same neon set at
+// the default theme's reading contrast, a yellow glow at the focus and
+// the caret, the accent fading yellow to orange, sharper corners, and
+// terminal colors tuned to the ground. Its day twin is the same hues
+// inked deep on a pale cool grey.
+func cyberpunk() Theme {
+	t := Scheme{Light: SchemeColors{ //nolint:dupl // a color table, not repeated logic
+		Canvas: Hex("#d9dee5"), Chrome: Hex("#e4e8ee"), Content: Hex("#f5f7fa"), Field: Hex("#e8ecf1"), Raised: Hex("#ffffff"),
+		Text: Hex("#0a0e14"), TextSecondary: Hex("#2a323e"), TextMuted: Hex("#465160"), Accent: Hex("#5c4c00"),
+		Info: Hex("#005f73"), Success: Hex("#0a6b33"), Warning: Hex("#9a0078"), Danger: Hex("#b8001c"),
+		Keyword: Hex("#5c4c00"), Type: Hex("#004d5e"), Function: Hex("#004f8f"), String: Hex("#1a5200"), Number: Hex("#8a3300"), Constant: Hex("#8f006f"),
+		Comment: Hex("#4c5666"), Operator: Hex("#2a323e"), Tag: Hex("#a3001a"), Attribute: Hex("#6a2c9a"),
+		Glow: Hex("#5c4c0033"), AccentEnd: Hex("#8a3a00"),
+	}, Dark: SchemeColors{
+		Canvas: Hex("#06080b"), Chrome: Hex("#0a0d12"), Content: Hex("#0e1218"), Field: Hex("#181e27"), Raised: Hex("#141921"),
+		Text: Hex("#e6ecf2"), TextSecondary: Hex("#b6c0cc"), TextMuted: Hex("#8a96a6"), Accent: Hex("#f2e60d"),
+		Info: Hex("#22e4ff"), Success: Hex("#4dff8a"), Warning: Hex("#ff4fd8"), Danger: Hex("#ff4250"),
+		Keyword: Hex("#f2e60d"), Type: Hex("#3ce6ff"), Function: Hex("#7ad4ff"), String: Hex("#a6ff5c"), Number: Hex("#ffa340"), Constant: Hex("#ff6fdf"),
+		Comment: Hex("#95a1b1"), Operator: Hex("#b6c0cc"), Tag: Hex("#ff8088"), Attribute: Hex("#c79bff"),
+		Glow: Hex("#f2e60d55"), AccentEnd: Hex("#ff9a1f"),
+	}}.Theme()
+	t.Radius = Radii{Sm: 2, Md: 3, Lg: 5} // sharper than the default's; the Shape seed still overrides
+	t.Light.TextDisabled, t.Dark.TextDisabled = Mix(t.Light.Text, t.Light.Content, 0.5), Mix(t.Dark.Text, t.Dark.Content, 0.55)
+	t.Dark.ANSI = [16]color.NRGBA{
+		Hex("#2a323e"), Hex("#ff4250"), Hex("#4dff8a"), Hex("#f2e60d"), Hex("#4d9bff"), Hex("#ff4fd8"), Hex("#22e4ff"), Hex("#c9d2dc"),
+		Hex("#6e7a8b"), Hex("#ff7a84"), Hex("#8affb3"), Hex("#fff36b"), Hex("#85bcff"), Hex("#ff8ae5"), Hex("#7af0ff"), Hex("#ffffff"),
+	}
+	t.Light.ANSI = [16]color.NRGBA{
+		Hex("#0a0e14"), Hex("#b8001c"), Hex("#0a6b33"), Hex("#6b5800"), Hex("#1f4fc4"), Hex("#9a0078"), Hex("#005f73"), Hex("#465160"),
+		Hex("#3a4452"), Hex("#c80a26"), Hex("#08703a"), Hex("#7a6500"), Hex("#2d5ed6"), Hex("#a80a86"), Hex("#006a80"), Hex("#1a212c"),
 	}
 	return t
 }
