@@ -180,6 +180,8 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
 	case flatte.LayoutEvent:
 		s.laidOut(e)
+	case flatte.FocusEvent:
+		s.dropdown.Handle(idSelect, ev) // the window losing focus closes it
 	case flatte.PasteEvent, flatte.ClipboardEvent:
 		if in := s.textInput(s.focus); in != nil {
 			in.Handle(s.focus, ev, fx)
@@ -220,6 +222,14 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			fx.Quit()
 		}
 	case flatte.MouseEvent:
+		// The dropdown takes its own clicks, and while open every click
+		// (one outside closes it and goes no further) and the wheel.
+		if s.dropdown.Handle(idSelect, e) {
+			if e.Action == flatte.MousePress && (e.Target == idSelect || strings.HasPrefix(e.Target, idSelect+":")) {
+				s.focus = idSelect
+			}
+			return
+		}
 		// A window follows a drag on the slider to its release (or Escape,
 		// which brings back the old value), whatever the pointer crosses.
 		if e.HasValue && e.Target == idVolume {
@@ -326,6 +336,11 @@ func ContextMenu(s *State, target string) []flatte.MenuItem {
 // keys, and works the focused control (Space, Enter, ←/→); it reports
 // whether it used the key.
 func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
+	// The dropdown is flatui's: its Handle is the whole of it (Tab closes
+	// it and moves on).
+	if s.focus == idSelect && s.dropdown.Handle(idSelect, e) {
+		return true
+	}
 	if e.Key == flatte.KeyTab {
 		i := slices.Index(controls, s.focus)
 		switch {
@@ -360,14 +375,6 @@ func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
 		}
 	}
 	switch {
-	case s.focus == idSelect && s.dropdown.IsOpen() && e.Key == flatte.KeyEscape:
-		s.dropdown.Close()
-	case s.focus == idSelect && s.dropdown.IsOpen() && (e.Key == flatte.KeyUp || e.Key == flatte.KeyDown):
-		if e.Key == flatte.KeyUp {
-			s.dropdown.MoveUp()
-		} else {
-			s.dropdown.MoveDown()
-		}
 	case e.Key == flatte.KeyEnter, e.Key == flatte.KeyCharacter && e.Rune == ' ':
 		click(s, s.focus)
 	case e.Key == flatte.KeyLeft || e.Key == flatte.KeyRight:
@@ -443,9 +450,6 @@ func click(s *State, target string) {
 	}
 	if slices.Contains(controls, target) {
 		s.focus = target
-	}
-	if s.dropdown.Click(target, idSelect) {
-		return
 	}
 	switch {
 	case strings.HasPrefix(target, rowPrefix):

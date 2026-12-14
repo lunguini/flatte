@@ -6,9 +6,10 @@ import (
 	"github.com/lunguini/flatte/theme"
 )
 
-// A menu button's chevron ends where its label's inset begins on the
-// right (the control inset, at every density), a step after its label,
-// which centers in the room before it; the terminal spells the mark after
+// A menu button's chevron has a slot of its own: its ink ends where its
+// label's inset begins on the right (the control inset, at every density)
+// and starts that inset after its label, which starts at its inset however
+// wide the button; the terminal spells the mark after
 // the label and a screen reader hears the label alone.
 func TestButtonChevronSitsAtTheControlInset(t *testing.T) {
 	for _, d := range []theme.Density{theme.Compact, theme.Regular, theme.Comfortable} {
@@ -32,13 +33,13 @@ func TestButtonChevronSitsAtTheControlInset(t *testing.T) {
 			if right := r.X + r.W - (c.X + c.W); right != th.Size.ControlInset {
 				t.Errorf("density %v width %v: chevron %v from the edge, want %v", d, w, right, th.Size.ControlInset)
 			}
-			if gap := c.X - (op.Content.X + op.Content.W); gap != m.Step {
-				t.Errorf("density %v width %v: label room ends %v before the chevron, want a step %v", d, w, gap, m.Step)
+			if gap := c.X - (op.Content.X + op.Content.W); w.Kind == SizeAuto && gap != th.Size.ControlInset {
+				t.Errorf("density %v width %v: label room ends %v before the chevron, want the inset %v", d, w, gap, th.Size.ControlInset)
 			}
 			if left := op.Content.X - r.X; left != th.Size.ControlInset {
 				t.Errorf("density %v: label inset %v", d, left)
 			}
-			if tw, _ := m.MeasureText("System", TextStyle{}, 0); w.Kind == SizeAuto && op.Content.W != tw {
+			if tw, _ := m.MeasureText("System", TextStyle{}, 0); op.Content.W != tw {
 				t.Errorf("density %v: label room %v, label %v", d, op.Content.W, tw)
 			}
 		}

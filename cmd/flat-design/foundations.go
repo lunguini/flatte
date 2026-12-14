@@ -191,10 +191,11 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 	action := kit.Action{Icon: layout.IconSearch, Tooltip: "Search", Bleed: true}.Layout()
 	return section("sec:spacing-rules", "Spacing rules",
 		"Every component keeps to these, on the 4pt grid, at every density; the numbers are this density's.",
-		specimen("Boxed controls", fmt.Sprintf("A button's, a field's or a select's text stands control-inset (%s) in from its sides, centred in its height: %s above and below.",
+		specimen("Boxed controls", fmt.Sprintf("A button's, a field's or a select's text stands control-inset (%s) in from its sides, centred in its height: %s above and below. A select's chevron has a slot of its own: control-inset from the label and from the edge, centred between them.",
 			pt(sz.ControlInset), pt(room)), w,
 			state{caption: "Button: " + pt(sz.ControlInset) + " sides", node: layout.Button{Label: "Commit", Default: true}},
 			state{caption: "Field: " + pt(sz.ControlInset) + " sides", node: field},
+			state{caption: "Select: chevron " + pt(sz.ControlInset) + " either side", node: layout.Button{Label: "System", Chevron: layout.IconChevronDown}},
 			state{caption: "Chip: a step, " + pt(step), node: kit.Chip{Text: "Open", Icon: layout.IconFile}.Layout()},
 		),
 		specimen("Text area", fmt.Sprintf("Its first line takes a single line's room (%s) from the top, as a field's does; its sides keep control-inset.", pt(room)), w,

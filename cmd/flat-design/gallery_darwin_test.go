@@ -52,7 +52,7 @@ const spacingRulesScroll = 48
 // compare the kit's look by eye: the Components page at its top and
 // scrolled down, with its overlays and focus showing, in the Neon and
 // Cyberpunk themes (and Cyberpunk's app shell),
-// at its Collections, the Colors page, and the spacing rules. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
+// at its Collections, the Colors page, the open dropdown, and the spacing rules. FLAT_GALLERY_SNAPSHOTS=<dir> (it skips otherwise).
 func TestGallerySnapshots(t *testing.T) {
 	dir := os.Getenv("FLAT_GALLERY_SNAPSHOTS")
 	if dir == "" {
@@ -72,6 +72,10 @@ func TestGallerySnapshots(t *testing.T) {
 		{"collections", func(s *State) { components(s); s.scroll[pageComponents] = collectionsScroll }},
 		{"colors", func(*State) {}},
 		{"inputs-editing", editing}, // the live inputs, with selections
+		{"select-open", func(s *State) { // the live dropdown open, the dials' closed chevrons over it
+			s.page, s.pending, s.focus = pageComponents, "sec:inputs", idSelect
+			s.dropdown.Open()
+		}},
 		{"spacing-rules", func(s *State) { s.page = pageShape; s.scroll[pageShape] = spacingRulesScroll }},
 	} {
 		t.Run(tc.name, func(t *testing.T) { snapshot(t, dir, tc.name, tc.set) })

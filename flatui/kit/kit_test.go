@@ -1285,8 +1285,9 @@ func TestBackgroundTabsAreWashed(t *testing.T) {
 	}
 }
 
-// A composed menu control's chevron ends it as a menu button's does: its
-// box the chevron's ink less the stroke past it, then the control inset.
+// A composed menu control's chevron ends it as a menu button's does, in a
+// slot of its own: as much room before its box as after it, its ink as
+// far from the right edge as the leading icon's from the left.
 func TestMenuChevronMirrorsTheLeadingIcon(t *testing.T) {
 	for _, d := range []theme.Density{theme.Compact, theme.Regular, theme.Comfortable} {
 		m := points
@@ -1313,11 +1314,11 @@ func TestMenuChevronMirrorsTheLeadingIcon(t *testing.T) {
 		if left, right := lead.X-b.X, b.X+b.W-(chev.X+chev.W); right != left+menuChevronEnd {
 			t.Errorf("density %v: icon box %v in from the left, chevron's %v from the right; want %v more", d, left, right, menuChevronEnd)
 		}
-		if gap := chev.X - (label.X + label.W); gap != m.Step {
-			t.Errorf("density %v: chevron %v after the label, want a step %v", d, gap, m.Step)
+		if gap, right := chev.X-(label.X+label.W), b.X+b.W-(chev.X+chev.W); gap != right {
+			t.Errorf("density %v: chevron %v after the label, %v from the edge", d, gap, right)
 		}
 	}
-	if got := MenuChevron(true, layout.ColorSecondary).(layout.Row).Children[0].(layout.Icon); got.Name != layout.IconChevronUp || got.Text != "▴" {
+	if got := MenuChevron(true, layout.ColorSecondary).(layout.Row).Children[1].(layout.Icon); got.Name != layout.IconChevronUp || got.Text != "▴" {
 		t.Errorf("up chevron %+v", got)
 	}
 }

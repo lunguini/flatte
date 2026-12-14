@@ -17,7 +17,8 @@ type Column struct {
 }
 
 // Table is a columnar, row-selectable, vertically-scrolling grid. The app owns
-// it (like the other flatui widgets): no goroutines, no key policy. Row
+// it (like the other flatui widgets): no goroutines; Handle gives it a
+// native table's keys and pointer (List's). Row
 // selection and keep-visible scrolling are delegated to an embedded List;
 // Table adds column alignment. Header and body are rendered separately so the
 // app controls placement and styling; row appearance (selection marker/style)

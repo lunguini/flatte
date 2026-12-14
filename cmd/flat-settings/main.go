@@ -111,22 +111,9 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 }
 
 func handleKey(s *State, key flatte.KeyEvent, fx flatte.Effects[State]) {
-	// An open dropdown takes the keys until it closes.
-	if s.language.IsOpen() {
-		switch key.Key {
-		case flatte.KeyUp:
-			s.language.MoveUp()
-		case flatte.KeyDown:
-			s.language.MoveDown()
-		case flatte.KeyEnter:
-			s.language.Confirm()
-		case flatte.KeyEscape, flatte.KeyTab:
-			s.language.Close()
-		case flatte.KeyCharacter:
-			if key.Rune == ' ' {
-				s.language.Confirm()
-			}
-		}
+	// The dropdown is flatui's: its Handle is the whole of it, focused or
+	// open (Tab closes it and moves focus on).
+	if (s.language.IsOpen() || s.focus.Focused(fieldLanguage)) && s.language.Handle(fieldIDs[fieldLanguage], key) {
 		return
 	}
 	switch key.Key {
@@ -215,9 +202,16 @@ func activate(s *State) {
 // handleMouse: a click focuses the control it hits and acts on it; a
 // press on the slider sets the volume and a drag follows it.
 func handleMouse(s *State, m flatte.MouseEvent) {
+	// The dropdown takes its own clicks and, while open, every click (one
+	// outside closes it and goes no further).
+	if id := fieldIDs[fieldLanguage]; !s.dragging && s.language.Handle(id, m) {
+		if m.Action == flatte.MousePress && strings.HasPrefix(m.Target, id) {
+			s.focus.Select(fieldLanguage)
+		}
+		return
+	}
 	if !s.dragging && s.name.HandleMouse(fieldIDs[fieldName], m) {
 		if m.Action == flatte.MousePress {
-			s.language.Close()
 			s.focus.Select(fieldName)
 		}
 		return
@@ -237,11 +231,6 @@ func handleMouse(s *State, m flatte.MouseEvent) {
 	if m.Button != flatte.MouseLeft || m.Action != flatte.MousePress {
 		return
 	}
-	if s.language.Click(m.Target, fieldIDs[fieldLanguage]) {
-		s.focus.Select(fieldLanguage)
-		return
-	}
-	s.language.Close()
 	if i, ok := strings.CutPrefix(m.Target, "theme:"); ok {
 		for t, name := range themes {
 			if strings.EqualFold(name, i) {

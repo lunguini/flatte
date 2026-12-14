@@ -37,9 +37,11 @@ import (
 //
 // Chevron, IconChevronDown or IconChevronUp, ends a label button with a
 // menu's mark (a Select, a dropdown): " ▾" or " ▴" after the Label in the
-// terminal; in a GUI a chevron a layout step after the label, its ink
-// the control inset (the label's own inset) from the right edge, in the
-// label's color (ControlOp.Chevron). Other values, and icon buttons, draw
+// terminal; in a GUI a chevron in a slot of its own, its ink the
+// button's right inset (the label's own inset) from the right edge and
+// the same inset after the label, in the label's color
+// (ControlOp.Chevron). The label starts at its inset however wide the
+// button is, as a pop-up button's does. Other values, and icon buttons, draw
 // none.
 type Button struct {
 	NodeBase

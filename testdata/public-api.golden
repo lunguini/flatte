@@ -622,6 +622,7 @@ flatui package flatui
   method *FocusRing.Select(i int)
   method *FocusRing.SetCount(n int)
   method *List.Adopt(event flatte.LayoutEvent, id string)
+  method *List.Handle(id string, ev flatte.Event) bool
   method *List.MoveDown()
   method *List.MoveUp()
   method *List.Scroll(rows int)
@@ -640,6 +641,7 @@ flatui package flatui
   method *Select.Close()
   method *Select.Confirm()
   method *Select.Edit(key flatte.KeyEvent) bool
+  method *Select.Handle(id string, ev flatte.Event) bool
   method *Select.MoveDown()
   method *Select.MoveUp()
   method *Select.Open()
@@ -664,6 +666,7 @@ flatui package flatui
   method *TabBar.WithColors(f color.Color, i color.Color, bg color.Color) *TabBar
   method *TabBar.WithGlyphs(g TabGlyphs) *TabBar
   method *TabBar.WithID(id string) *TabBar
+  method *Table.Handle(id string, ev flatte.Event) bool
   method *Table.MoveDown()
   method *Table.MoveUp()
   method *Table.Select(i int)
@@ -739,6 +742,7 @@ flatui package flatui
   method *Textarea.SetValue(s string)
   method *Timer.Reset()
   method *Timer.Tick(delta time.Duration)
+  method *Tree.Handle(id string, ev flatte.Event) bool
   method *Tree.MoveDown()
   method *Tree.MoveUp()
   method *Tree.Scroll(rows int)
@@ -752,6 +756,7 @@ flatui package flatui
   method *Viewport.GotoTop()
   method *Viewport.HalfPageDown()
   method *Viewport.HalfPageUp()
+  method *Viewport.Handle(id string, ev flatte.Event) bool
   method *Viewport.LineDown(n int)
   method *Viewport.LineUp(n int)
   method *Viewport.PageDown()
@@ -887,8 +892,9 @@ flatui package flatui
   field List.<unexported> int [order=1]
   field List.<unexported> int [order=2]
   field List.<unexported> int [order=3]
-  field List.RenderRow func(index int, selected bool) string [order=4]
-  struct List fields=5 comparable=false
+  field List.<unexported> float64 [order=4]
+  field List.RenderRow func(index int, selected bool) string [order=5]
+  struct List fields=6 comparable=false
   type Paginator struct
   field Paginator.<unexported> int [order=0]
   field Paginator.<unexported> int [order=1]
@@ -912,7 +918,10 @@ flatui package flatui
   field Select.<unexported> bool [order=4]
   field Select.<unexported> TextField [order=5]
   field Select.<unexported> []int [order=6]
-  struct Select fields=7 comparable=false
+  field Select.<unexported> string [order=7]
+  field Select.<unexported> bool [order=8]
+  field Select.<unexported> float64 [order=9]
+  struct Select fields=10 comparable=false
   type Spinner struct
   field Spinner.<unexported> []string [order=0]
   field Spinner.<unexported> int [order=1]
@@ -1008,7 +1017,9 @@ flatui package flatui
   field Tree.<unexported> int [order=3]
   field Tree.<unexported> int [order=4]
   field Tree.<unexported> bool [order=5]
-  struct Tree fields=6 comparable=false
+  field Tree.<unexported> string [order=6]
+  field Tree.<unexported> float64 [order=7]
+  struct Tree fields=8 comparable=false
   type TreeNode struct
   field TreeNode.ID string [order=0]
   field TreeNode.Label string [order=1]
@@ -1031,7 +1042,8 @@ flatui package flatui
   field Viewport.<unexported> string [order=6]
   field Viewport.<unexported> int [order=7]
   field Viewport.<unexported> bool [order=8]
-  struct Viewport fields=9 comparable=false
+  field Viewport.<unexported> float64 [order=9]
+  struct Viewport fields=10 comparable=false
   type ZoneMap struct
   field ZoneMap.<unexported> []string [order=0]
   field ZoneMap.<unexported> map[string] Rect [order=1]

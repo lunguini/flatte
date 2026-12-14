@@ -12,7 +12,9 @@ import (
 // Select is a dropdown: a choice among options, shown as a button, whose
 // list opens under it. The app owns it (like List): it holds the options,
 // the selected one, whether the list is open, and the highlighted option
-// while it is; the app decides which keys open, move, choose, and close.
+// while it is. Handle gives it a native pop-up button's behaviour (keys,
+// clicks, hover, click outside); Open, MoveUp, Confirm and the rest are
+// there for an app that wires its own.
 //
 // A searchable select (SetSearchable) opens with a query field over its
 // options: typing (Edit) filters them, and the highlight, Confirm and
@@ -24,7 +26,10 @@ type Select struct {
 	list       List // over shown
 	searchable bool
 	query      TextField
-	shown      []int // the options the query matches, in order
+	shown      []int  // the options the query matches, in order
+	typed      string // type-to-select's prefix so far
+	pressed    bool   // a press Handle took: its release is Handle's too
+	wheel      float64
 }
 
 // SetOptions sets the choices, keeping the selection in range.
@@ -94,7 +99,7 @@ func (s Select) Value() string {
 // Select chooses option i (clamped) and closes the list.
 func (s *Select) Select(i int) {
 	s.selected = min(max(i, 0), max(len(s.options)-1, 0))
-	s.open = false
+	s.open, s.typed = false, ""
 }
 
 // IsOpen reports whether the list is open; Highlighted is the option
@@ -112,10 +117,11 @@ func (s Select) Highlighted() int {
 func (s *Select) Open() {
 	s.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
+	s.typed = ""
 	s.filter()
 }
 
-func (s *Select) Close() { s.open = false }
+func (s *Select) Close() { s.open, s.typed = false, "" }
 
 func (s *Select) Toggle() {
 	if s.open {

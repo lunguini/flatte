@@ -23,8 +23,10 @@ type TreeRow struct {
 	Expanded   bool
 }
 
-// Tree is expandable tree state. The app owns it and decides key policy,
-// styling, and node data; Tree only tracks expansion, cursor, and scroll.
+// Tree is expandable tree state. The app owns it and decides styling and
+// node data; Tree tracks expansion, cursor, and scroll. Handle gives it a
+// native outline's keys and pointer; the methods are there for an app
+// that binds its own.
 type Tree struct {
 	nodes    []TreeNode
 	expanded map[string]bool
@@ -32,6 +34,8 @@ type Tree struct {
 	offset   int
 	height   int
 	sticky   bool
+	typed    string  // type-to-select's prefix, for Handle
+	wheel    float64 // a trackpad's part rows, for Handle
 }
 
 // SetSticky turns sticky folders on: Pinned reports them, and moving the

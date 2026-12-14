@@ -241,6 +241,11 @@ type ControlOp struct {
 // MenuChevronPoints is the width of a menu button's chevron ink
 // (ControlOp.ChevronRect), in points: about half a 13pt line, as a
 // stroked chevron draws in an icon's box.
+//
+// The spacing rule for a trailing chevron (a Select, a menu button,
+// kit.MenuChevron): it has a slot of its own after the label, the
+// control's side inset (theme Sizes.ControlInset) before its ink and the
+// same after it, so it sits centered between the label and the edge.
 const MenuChevronPoints = 8.5
 
 // ToggleIndicator is the width and height in points of a toggle's
@@ -758,8 +763,8 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		if l.Icon != IconNone {
 			tw, th = p.Line, p.Line
 		}
-		if l.chevron() != IconNone { // a step, then the chevron
-			tw += p.Step + MenuChevronPoints
+		if l.chevron() != IconNone { // the chevron's slot: its side inset, then the chevron
+			tw += p.insets(l).right + MenuChevronPoints
 		}
 		w, h = p.controlContent(n, l.NodeBase, tw, th)
 		if l.Icon != IconNone && l.W.Kind == SizeAuto && l.H.Kind == SizeAuto {
@@ -1038,17 +1043,27 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	case Button:
 		control(ControlOp{ID: l.ID, Kind: ControlButton, Label: l.Label, Icon: l.Icon, Style: l.Style, Default: l.Default, Disabled: l.Disabled, Focused: l.Focused, Plain: l.Plain}, l.box())
 		if c := l.chevron(); c != IconNone {
-			// The chevron's ink ends where the label's inset begins on the
-			// right; the label centers in what is left before the gap.
+			// The chevron has a slot of its own (MenuChevronPoints): its ink
+			// ends where the label's inset begins on the right, and as much
+			// room parts it from the label, so it sits centered between the
+			// label and the edge. The label starts at its inset, as a
+			// macOS pop-up button's does, however wide the button.
 			op := p.ops[len(p.ops)-1].(ControlOp)
 			in := op.Content
 			if in == (PointRect{}) {
 				in = op.Rect
 			}
+			gap := p.m.insets(l).right
+			if !p.m.DefaultPadding {
+				gap = p.m.Step
+			}
 			op.Content = in
 			op.Chevron = c
 			op.ChevronRect = PointRect{X: in.X + in.W - MenuChevronPoints, Y: in.Y, W: MenuChevronPoints, H: in.H}
-			op.Content.W = max(in.W-MenuChevronPoints-p.m.Step, 0)
+			op.Content.W = max(in.W-MenuChevronPoints-gap, 0)
+			if tw, _ := p.m.text(l.Label, l.Style, 0); tw < op.Content.W {
+				op.Content.W = tw
+			}
 			p.ops[len(p.ops)-1] = op
 		}
 	case Toggle:

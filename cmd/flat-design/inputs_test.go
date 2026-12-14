@@ -123,3 +123,35 @@ func TestLiveTextAreaEditsNatively(t *testing.T) {
 		t.Fatalf("Tab from the text area focused %q", got)
 	}
 }
+
+// The live dropdown is flatui's Select, worked through its Handle alone:
+// a click opens it; a click outside closes it and does not reach the
+// checkbox it lands on; typing picks by name; Esc closes without choosing.
+func TestLiveDropdownBehavesNatively(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	pressShown(t, d, idSelect)
+	if s := d.State(); !s.dropdown.IsOpen() || s.focus != idSelect {
+		t.Fatalf("a click: open %v focus %q", s.dropdown.IsOpen(), s.focus)
+	}
+	format := d.State().format
+	press(t, d, "check:format")
+	if s := d.State(); s.dropdown.IsOpen() || s.format != format {
+		t.Fatalf("a click outside: open %v, checkbox toggled %v", s.dropdown.IsOpen(), s.format != format)
+	}
+	char(d, 'd') // closed and focused: chooses by name
+	if v := d.State().dropdown.Value(); v != "Dark" {
+		t.Fatalf("typing d chose %q", v)
+	}
+	send(d, flatte.KeyDown, 0)
+	send(d, flatte.KeyUp, 0)
+	send(d, flatte.KeyEscape, 0)
+	if s := d.State(); s.dropdown.IsOpen() || s.dropdown.Value() != "Dark" {
+		t.Fatalf("↓ ↑ Esc: open %v value %q", s.dropdown.IsOpen(), s.dropdown.Value())
+	}
+	send(d, flatte.KeyEnter, 0)
+	key(d, flatte.KeyTab)
+	if s := d.State(); s.dropdown.IsOpen() || s.focus == idSelect {
+		t.Fatalf("Tab: open %v focus %q", s.dropdown.IsOpen(), s.focus)
+	}
+}

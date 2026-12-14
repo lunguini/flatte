@@ -10,7 +10,9 @@ import (
 )
 
 // List is selection-and-scroll state over a flat sequence of items. The app
-// owns it (like TextField and Viewport): no goroutines, no key policy. It holds
+// owns it (like TextField and Viewport): no goroutines. Handle gives it a
+// native list's keys and pointer; the methods are there for an app that
+// binds its own. It holds
 // no item data and imposes no appearance — the app supplies the item count,
 // drives the cursor, and renders each visible row through a callback, so the
 // selection marker and styling stay app policy, never the framework's.
@@ -22,6 +24,7 @@ type List struct {
 	cursor int
 	offset int
 	height int
+	wheel  float64 // a trackpad's part rows, for Handle
 
 	// RenderRow renders one row for Layout(); set by the app. It receives the
 	// item index and whether it is the selected row.
