@@ -151,13 +151,15 @@ func (s *State) jumpTo(id string) {
 
 // showSection opens the Components page at section id.
 func (s *State) showSection(id string) {
+	s.focus, s.byKey = "", false
 	if s.page == pageComponents {
 		if _, ok := s.rects[id]; ok {
 			s.jumpTo(id)
 			return
 		}
 	}
-	s.page, s.pending = pageComponents, id
+	s.setPage(pageComponents)
+	s.pending = id
 }
 
 // currentSection is the Components page's section at the top of the view

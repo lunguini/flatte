@@ -29,6 +29,7 @@ type Select struct {
 	typed      typeBuffer // type-to-select's prefix so far
 	pop        Popup      // whether the list is open, and its dismissal
 	wheel      float64
+	measured   bool // a menu viewport has reported its height
 	inline     bool // the arrows step the closed choice (SetInline)
 	disabled   bool
 }
@@ -36,7 +37,7 @@ type Select struct {
 // SetOptions sets the choices, keeping the selection in range.
 func (s *Select) SetOptions(options []string) {
 	s.options = options
-	s.selected = min(max(s.selected, 0), max(len(options)-1, 0))
+	s.selected = min(s.selected, max(len(options)-1, 0))
 	s.filter()
 }
 
@@ -74,7 +75,7 @@ func (s *Select) filter() {
 		}
 	}
 	s.list.SetCount(len(s.shown))
-	s.list.SetHeight(len(s.shown))
+	s.list.SetHeight(max(s.list.Height(), 1))
 	at := 0
 	for k, i := range s.shown {
 		if i == s.selected {
@@ -87,14 +88,22 @@ func (s *Select) filter() {
 // Options are the choices.
 func (s Select) Options() []string { return s.options }
 
-// Selected is the selected option's index; Value its text ("" with none).
+// Selected is the selected option's index (-1 after ClearSelection); Value its text ("" with none).
 func (s Select) Selected() int { return s.selected }
 
 func (s Select) Value() string {
-	if s.selected < len(s.options) {
+	if s.selected >= 0 && s.selected < len(s.options) {
 		return s.options[s.selected]
 	}
 	return ""
+}
+
+// ClearSelection closes the list and leaves no option chosen, even when
+// SetOptions replaces the options. Opening highlights the first option
+// without choosing it. Confirm or Select makes a choice again.
+func (s *Select) ClearSelection() {
+	s.Close()
+	s.selected = -1
 }
 
 // Select chooses option i (clamped) and closes the list.
@@ -118,6 +127,8 @@ func (s Select) Highlighted() int {
 func (s *Select) Open() {
 	s.pop.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
+	s.list.SetHeight(1)   // until the host reports the menu viewport
+	s.measured, s.wheel = false, 0
 	s.typed = typeBuffer{}
 	s.filter()
 }
@@ -187,9 +198,13 @@ func (s Select) Layout(id string, focused bool) layout.Node {
 // uses the current value and its menu mark (Button.Chevron: down, up
 // while open). The supplied button is copied.
 func (s Select) LayoutWithButton(button layout.Button) layout.Node {
+	return s.layoutWithButton(button, false)
+}
+
+func (s Select) layoutWithButton(button layout.Button, segmented bool) layout.Node {
 	id := button.ID
 	button.Disabled = button.Disabled || s.disabled
-	if !s.pop.open {
+	if !s.pop.open || button.Disabled {
 		if button.Label == "" {
 			button.Label, button.Chevron = s.Value(), layout.IconChevronDown
 		}
@@ -202,7 +217,11 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		button.Label, button.Chevron = s.Value(), layout.IconChevronUp
 	}
 	button.Focused = false
-	rows := s.list.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {
+	// Build the whole list for intrinsic width and clip it inside the
+	// popup: the solver knows the available height in either backend.
+	all := s.list
+	all.SetHeight(len(s.shown))
+	rows := all.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {
 		// A window marks the chosen option with a check (the row's
 		// selection fill is the highlight); a terminal, which draws no
 		// fill, marks the highlight "> " and sets the chosen one bold.
@@ -217,12 +236,22 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 		marker.W = layout.Points(22).Cells(2) // the check and a space before the name (a terminal: "> ")
 		// A menu's row: its height the design's (layout.MenuRowSize), as
 		// every popover's rows are.
-		return layout.Row{NodeBase: layout.NodeBase{H: layout.MenuRowSize(), ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
+		row := layout.Row{NodeBase: layout.NodeBase{H: layout.MenuRowSize(), ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
+		if segmented {
+			// Segmented's option IDs are also used by its wide layout.
+			row.ID = kit.OptionID(id, o)
+		}
+		return row
 	})
 	// The popover recipe (kit.Popover), as every menu's: a raised panel,
 	// its rows a step in from its edges, the query bare at its top over a
 	// hairline, the panel being the field.
-	menu := kit.Popover{ID: id + ":menu", Anchor: id, List: rows}
+	scroll := layout.Scroll{
+		NodeBase: layout.NodeBase{ID: id + ":option", NoPadding: true},
+		OffsetY:  s.list.Offset(), OffsetUnit: layout.MenuRowSize(),
+		MaxH: layout.Points(300).Cells(selectPage), Child: rows,
+	}
+	menu := kit.Popover{ID: id + ":menu", Anchor: id, List: scroll}
 	if s.searchable {
 		// Room for a query beside the longest names: a menu no wider than
 		// its trigger reads as part of the form under it.
@@ -245,7 +274,8 @@ func (s Select) LayoutWithButton(button layout.Button) layout.Node {
 // Give the select SetInline(true), so the arrows step it.
 func (s Select) LayoutSegmented(seg kit.Segmented) layout.Node {
 	seg.Options, seg.Selected = s.options, s.selected
-	seg.Open, seg.Highlighted = s.pop.open, s.Highlighted()
+	seg.Disabled = seg.Disabled || s.disabled
+	seg.Open = false // use the Select's menu in the narrow layout
 	node := seg.Layout()
 	// The side-by-side track takes "id:track", so a press on its rim
 	// (between segments) is no press on the pop-up button, which keeps id.
@@ -253,6 +283,12 @@ func (s Select) LayoutSegmented(seg kit.Segmented) layout.Node {
 		if row, ok := fit.Preferred.(layout.Row); ok {
 			row.ID = seg.ID + ":track"
 			fit.Preferred = row
+			if button, ok := fit.Fallback.(layout.Button); ok && !seg.Disabled {
+				if s.pop.open {
+					button.Chevron = layout.IconChevronUp
+				}
+				fit.Fallback = s.layoutWithButton(button, true)
+			}
 			return fit
 		}
 	}

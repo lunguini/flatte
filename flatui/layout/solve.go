@@ -1143,7 +1143,11 @@ func (s *solver[T]) walkScroll(n Node, sc scroller, r rect[T]) {
 	}
 	_, ch := measure(m, child, contentW)
 	contentH := scrollContentOf(ch, inner.H)
-	off := clampScrollOf(m, m.add(m.lines(offset), m.fine(sc.scrollPoints())), inner.H, contentH)
+	start := m.lines(offset)
+	if unit := toSized(m, sc.scrollUnit(), false); unit.Kind == SizeFixed || unit.Kind == SizeContent {
+		start = m.times(unit.Value, offset)
+	}
+	off := clampScrollOf(m, m.add(start, m.fine(sc.scrollPoints())), inner.H, contentH)
 	cr := rect[T]{m.sub(inner.X, left), m.sub(inner.Y, off), contentW, contentH}
 
 	saved := s.clip

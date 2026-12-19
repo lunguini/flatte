@@ -195,7 +195,7 @@ func spacingRules(t *theme.Theme, w int) layout.Node {
 			pt(sz.ControlInset), pt(room)), w,
 			state{caption: "Button: " + pt(sz.ControlInset) + " sides", node: layout.Button{Label: "Commit", Default: true}},
 			state{caption: "Field: " + pt(sz.ControlInset) + " sides", node: field},
-			state{caption: "Select: chevron " + pt(sz.ControlInset) + " either side", node: layout.Button{Label: "System", Chevron: layout.IconChevronDown}},
+			state{caption: "Chevron inset " + pt(sz.ControlInset), node: layout.Button{Label: "System", Chevron: layout.IconChevronDown}},
 			state{caption: "Chip: a step, " + pt(step), node: kit.Chip{Text: "Open", Icon: layout.IconFile}.Layout()},
 		),
 		specimen("Text area", fmt.Sprintf("Its first line takes a single line's room (%s) from the top, as a field's does; its sides keep control-inset.", pt(room)), w,

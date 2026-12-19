@@ -25,6 +25,9 @@ package layout
 type Scroll struct {
 	NodeBase
 	OffsetY int
+	// OffsetUnit is one unit of OffsetY. Zero uses a line as usual;
+	// a menu or list can use its row height (a design-system Size).
+	OffsetUnit Size
 	// OffsetPoints scrolls a window this many points further, on top of
 	// OffsetY's lines, for smooth scrolling (the sum is clamped like
 	// OffsetY). A terminal shows whole rows and ignores it.
@@ -77,6 +80,8 @@ func (s Scroll) IsHorizontal() bool { return false }
 
 func (s Scroll) scroll() (Node, int) { return s.Child, s.OffsetY }
 
+func (s Scroll) scrollUnit() Size { return s.OffsetUnit }
+
 func (s Scroll) scrollPoints() float64 { return s.OffsetPoints }
 
 func (s Scroll) across() (int, bool) { return s.OffsetX, s.ScrollX }
@@ -101,6 +106,7 @@ func ScrollToShow(offset, viewport, start, end int) int {
 
 type scroller interface {
 	scroll() (Node, int)
+	scrollUnit() Size
 	scrollPoints() float64 // more of the offset, in points (a window's only)
 	across() (offset int, ok bool)
 }

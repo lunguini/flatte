@@ -648,6 +648,7 @@ flatui package flatui
   method *Popup.Toggle()
   method *Progress.SetPercent(percent float64)
   method *Progress.SetWidth(width int)
+  method *Select.ClearSelection()
   method *Select.Click(target string, id string) bool
   method *Select.Close()
   method *Select.Confirm()
@@ -811,12 +812,14 @@ flatui package flatui
   method Paginator.Range()(first int, last int)
   method Paginator.Total() int
   method Paginator.View() string
+  method Popup.Captures(m flatte.MouseEvent) bool
   method Popup.IsOpen() bool
   method Progress.Layout() layout.Node
   method Progress.Percent() float64
   method Progress.View() string
   method Progress.ViewWithStyle(style ProgressStyle) string
   method Progress.Width() int
+  method Select.Captures(m flatte.MouseEvent) bool
   method Select.Disabled() bool
   method Select.Highlighted() int
   method Select.IsOpen() bool
@@ -922,19 +925,20 @@ flatui package flatui
   field KeyMapOptions.Mode KeyMapMode [order=1]
   struct KeyMapOptions fields=2 comparable=true
   type List struct
-  field List.<unexported> int [order=0]
+  field List.Unfocused bool [order=0]
   field List.<unexported> int [order=1]
   field List.<unexported> int [order=2]
   field List.<unexported> int [order=3]
-  field List.<unexported> float64 [order=4]
-  field List.<unexported> typeBuffer [order=5]
-  field List.<unexported> barDrag [order=6]
-  field List.<unexported> bool [order=7]
-  field List.<unexported> map[int] bool [order=8]
-  field List.<unexported> int [order=9]
-  field List.Label func(i int) string [order=10]
-  field List.RenderRow func(index int, selected bool) string [order=11]
-  struct List fields=12 comparable=false
+  field List.<unexported> int [order=4]
+  field List.<unexported> float64 [order=5]
+  field List.<unexported> typeBuffer [order=6]
+  field List.<unexported> barDrag [order=7]
+  field List.<unexported> bool [order=8]
+  field List.<unexported> map[int] bool [order=9]
+  field List.<unexported> int [order=10]
+  field List.Label func(i int) string [order=11]
+  field List.RenderRow func(index int, selected bool) string [order=12]
+  struct List fields=13 comparable=false
   type Paginator struct
   field Paginator.<unexported> int [order=0]
   field Paginator.<unexported> int [order=1]
@@ -966,7 +970,8 @@ flatui package flatui
   field Select.<unexported> float64 [order=8]
   field Select.<unexported> bool [order=9]
   field Select.<unexported> bool [order=10]
-  struct Select fields=11 comparable=false
+  field Select.<unexported> bool [order=11]
+  struct Select fields=12 comparable=false
   type Slider struct
   field Slider.Value float64 [order=0]
   field Slider.Steps int [order=1]
@@ -1025,10 +1030,11 @@ flatui package flatui
   field TabStrip.<unexported> int [order=7]
   struct TabStrip fields=8 comparable=false
   type Table struct
-  field Table.<unexported> []Column [order=0]
-  field Table.<unexported> [][]string [order=1]
-  field Table.<unexported> List [order=2]
-  struct Table fields=3 comparable=false
+  field Table.Unfocused bool [order=0]
+  field Table.<unexported> []Column [order=1]
+  field Table.<unexported> [][]string [order=2]
+  field Table.<unexported> List [order=3]
+  struct Table fields=4 comparable=false
   type TableStyle struct
   field TableStyle.Header lipgloss.Style [order=0]
   field TableStyle.Row lipgloss.Style [order=1]
@@ -1083,15 +1089,16 @@ flatui package flatui
   field Toggle.Disabled bool [order=1]
   struct Toggle fields=2 comparable=true
   type Tree struct
-  field Tree.<unexported> []TreeNode [order=0]
-  field Tree.<unexported> map[string] bool [order=1]
-  field Tree.<unexported> int [order=2]
+  field Tree.Unfocused bool [order=0]
+  field Tree.<unexported> []TreeNode [order=1]
+  field Tree.<unexported> map[string] bool [order=2]
   field Tree.<unexported> int [order=3]
   field Tree.<unexported> int [order=4]
-  field Tree.<unexported> bool [order=5]
-  field Tree.<unexported> typeBuffer [order=6]
-  field Tree.<unexported> float64 [order=7]
-  struct Tree fields=8 comparable=false
+  field Tree.<unexported> int [order=5]
+  field Tree.<unexported> bool [order=6]
+  field Tree.<unexported> typeBuffer [order=7]
+  field Tree.<unexported> float64 [order=8]
+  struct Tree fields=9 comparable=false
   type TreeNode struct
   field TreeNode.ID string [order=0]
   field TreeNode.Label string [order=1]
@@ -1289,10 +1296,11 @@ flatui/kit package kit
   field Segmented.Options []string [order=1]
   field Segmented.Selected int [order=2]
   field Segmented.Focused bool [order=3]
-  field Segmented.Tooltip string [order=4]
-  field Segmented.Open bool [order=5]
-  field Segmented.Highlighted int [order=6]
-  struct Segmented fields=7 comparable=false
+  field Segmented.Disabled bool [order=4]
+  field Segmented.Tooltip string [order=5]
+  field Segmented.Open bool [order=6]
+  field Segmented.Highlighted int [order=7]
+  struct Segmented fields=8 comparable=false
   type Setting struct
   field Setting.ID string [order=0]
   field Setting.Name string [order=1]
@@ -2061,12 +2069,13 @@ flatui/layout package layout
   type Scroll struct
   field Scroll.NodeBase NodeBase [order=0]
   field Scroll.OffsetY int [order=1]
-  field Scroll.OffsetPoints float64 [order=2]
-  field Scroll.ScrollX bool [order=3]
-  field Scroll.OffsetX int [order=4]
-  field Scroll.MaxH Size [order=5]
-  field Scroll.Child Node [order=6]
-  struct Scroll fields=7 comparable=false
+  field Scroll.OffsetUnit Size [order=2]
+  field Scroll.OffsetPoints float64 [order=3]
+  field Scroll.ScrollX bool [order=4]
+  field Scroll.OffsetX int [order=5]
+  field Scroll.MaxH Size [order=6]
+  field Scroll.Child Node [order=7]
+  struct Scroll fields=8 comparable=false
   type ScrollBar struct
   field ScrollBar.NodeBase NodeBase [order=0]
   field ScrollBar.Offset int [order=1]

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatest"
 	"github.com/lunguini/flatte/flatui/kit"
 )
 
@@ -27,6 +30,78 @@ func TestOpenMenusTakeTheClickOutside(t *testing.T) {
 	press(t, d, idFormat)
 	if s := d.State(); s.popover.IsOpen() || s.format.Checked != format {
 		t.Fatalf("a click outside the popover: open %v, checkbox toggled %v", s.popover.IsOpen(), s.format.Checked != format)
+	}
+}
+
+func TestPageChangeClearsComponentFocus(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	pressShown(t, d, idQuery)
+	press(t, d, pageID(pageColors))
+	if s := d.State(); s.focus != "" || s.byKey {
+		t.Fatalf("page change kept hidden focus %q (keyboard %v)", s.focus, s.byKey)
+	}
+	char(d, 'q')
+	if !d.Quit() || d.State().query.Value != "" {
+		t.Fatalf("q after page change: quit %v, query %q", d.Quit(), d.State().query.Value)
+	}
+}
+
+func TestCtrlTabChangesTheDocument(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	d.Send(flatte.KeyEvent{Key: flatte.KeyTab, Mod: flatte.ModCtrl})
+	if s := d.State(); s.tabs.Active != 1 || s.focus != "" {
+		t.Fatalf("Ctrl+Tab: active tab %d, focus %q", s.tabs.Active, s.focus)
+	}
+	d.Send(flatte.KeyEvent{Key: flatte.KeyTab, Mod: flatte.ModCtrl | flatte.ModShift})
+	if s := d.State(); s.tabs.Active != 0 || s.focus != "" {
+		t.Fatal("reverse tab switch changed focus or missed the previous document")
+	}
+}
+
+func TestDismissedPopupTakesTheWholeSliderGesture(t *testing.T) {
+	s := NewState()
+	s.page = pageComponents
+	s.dials[dialDensity].Open()
+	for _, e := range []flatte.MouseEvent{
+		{Button: flatte.MouseLeft, Action: flatte.MousePress, Target: idVolume, Value: 0.1, HasValue: true},
+		{Button: flatte.MouseLeft, Action: flatte.MouseMotion, Target: idVolume, Value: 0.2, HasValue: true},
+		{Button: flatte.MouseLeft, Action: flatte.MouseRelease, Target: idVolume, Value: 0.3, HasValue: true},
+	} {
+		Handle(s, e, flatte.Effects[State]{})
+	}
+	if s.dials[dialDensity].IsOpen() || s.volume.Value != 0.6 {
+		t.Fatalf("dismissal left menu open %v or changed volume to %v", s.dials[dialDensity].IsOpen(), s.volume.Value)
+	}
+}
+
+func TestChevronCaptionFitsEveryDensity(t *testing.T) {
+	for density := range densities {
+		s := NewState()
+		s.page = pageShape
+		s.dials[dialDensity].Select(density)
+		s.restyle()
+		d := flatest.StartWith(flatte.App[State]{State: s, Handle: Handle, View: View, ContextMenu: ContextMenu}, flatest.Options{Width: 140, Height: 160, Theme: &s.theme})
+		frame := flatest.CleanFrame(d.Frame().Content)
+		d.Close()
+		want := fmt.Sprintf("Chevron inset %gpt", s.theme.Size.ControlInset)
+		if !strings.Contains(frame, want) {
+			t.Errorf("density %s: caption %q is not visible in the frame", densityNames[density], want)
+		}
+	}
+}
+
+func TestShellShowsNamedSessionStatesAtEverydayWidths(t *testing.T) {
+	for _, width := range []int{120, 140} {
+		d := start(t, width, 40)
+		char(d, '6')
+		frame := flatest.CleanFrame(d.Frame().Content)
+		for _, want := range []string{"Index workspace symbols", "Needs input", "Complete"} {
+			if !strings.Contains(frame, want) {
+				t.Errorf("width %d: shell lacks %q:\n%s", width, want, frame)
+			}
+		}
 	}
 }
 

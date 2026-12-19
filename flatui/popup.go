@@ -18,10 +18,18 @@ func (p *Popup) Open()       { p.open = true }
 func (p *Popup) Close()      { p.open = false }
 func (p *Popup) Toggle()     { p.open = !p.open }
 
+// Captures reports whether this popup gets m before other controls. It
+// keeps a dismissing press through its drag and release, even after the
+// popup closes. Give Handle the trigger's own clicks as well.
+func (p Popup) Captures(m flatte.MouseEvent) bool {
+	return p.open || p.pressed && (m.Action == flatte.MouseRelease || m.Action == flatte.MouseMotion)
+}
+
 // Handle applies ev to the popover opened from the node with ID id (its
 // trigger), whose own nodes have IDs "id:…", and reports whether it used
 // it. Give it the trigger's pointer events, and every key and pointer
-// event while it is open, before the app's own; events it does not use
+// event while open, and any remaining pointer events for which Captures
+// returns true. Events it does not use
 // (a click on the popover's rows, other keys) are the app's.
 //
 //	a left press on id   opens or closes it
@@ -45,7 +53,7 @@ func (p *Popup) Handle(id string, ev flatte.Event) bool {
 		return p.dismiss(id, e)
 	case flatte.FocusEvent:
 		if !e.Focused {
-			p.open = false
+			p.open, p.pressed = false, false
 		}
 	}
 	return false
@@ -55,6 +63,9 @@ func (p *Popup) Handle(id string, ev flatte.Event) bool {
 // its trigger's press: a press outside closes it and is taken, as is its
 // release and the wheel outside; events on its own nodes are not taken.
 func (p *Popup) dismiss(id string, e flatte.MouseEvent) bool {
+	if e.Action == flatte.MouseMotion && p.pressed {
+		return true
+	}
 	if e.Action == flatte.MouseRelease && p.pressed {
 		p.pressed = false
 		return true

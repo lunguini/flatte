@@ -315,7 +315,7 @@ type paletteTable struct {
 	Text, TextSecondary, TextMuted, TextDisabled, OnAccent                         paletteColorPair
 	Accent, AccentHover, Focus                                                     paletteColorPair
 	Hover, Pressed, Inactive, Tint, Lift, Inset                                    paletteColorPair
-	SelectionActive, SelectionInactive, TextSelection                              paletteColorPair
+	SelectionActive, TextSelection                                                 paletteColorPair
 	Match, CurrentLine                                                             paletteColorPair
 	Divider, ControlBorder                                                         paletteColorPair
 	Info, InfoTint, Success, SuccessTint, Warning, WarningTint, Danger, DangerTint paletteColorPair
@@ -343,7 +343,7 @@ var defaultPalette = paletteTable{
 	Tint:            paletteColorPair{light: color.NRGBA{40, 32, 24, 15}, dark: color.NRGBA{255, 246, 232, 18}},
 	Lift:            paletteColorPair{light: color.NRGBA{255, 255, 255, 255}, dark: color.NRGBA{255, 246, 232, 24}},
 	Inset:           paletteColorPair{light: color.NRGBA{40, 32, 24, 26}, dark: color.NRGBA{0, 0, 0, 72}},
-	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), SelectionInactive: paletteHexPair("#dcd8d0", "#34312c"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
+	SelectionActive: paletteHexPair("#d6e3fb", "#24406b"), TextSelection: paletteHexPair("#b9d0f7", "#2f5390"),
 	Match: paletteHexPair("#f8e39b", "#5a4812"), CurrentLine: paletteHexPair("#f7f4ee", "#292723"),
 	Divider: paletteHexPair("#e3dfd8", "#322f2a"), ControlBorder: paletteHexPair("#8a8378", "#7a7469"),
 	Info: paletteHexPair("#1f5fd1", "#6ea2ff"), InfoTint: paletteHexPair("#e3ecfc", "#1c2b44"),
@@ -383,7 +383,7 @@ func (t paletteTable) build(dark bool) Palette {
 		Text: t.Text.forAppearance(dark), TextSecondary: t.TextSecondary.forAppearance(dark), TextMuted: t.TextMuted.forAppearance(dark), TextDisabled: t.TextDisabled.forAppearance(dark), OnAccent: t.OnAccent.forAppearance(dark),
 		Accent: t.Accent.forAppearance(dark), AccentHover: t.AccentHover.forAppearance(dark), Focus: t.Focus.forAppearance(dark),
 		Hover: t.Hover.forAppearance(dark), Pressed: t.Pressed.forAppearance(dark), Inactive: t.Inactive.forAppearance(dark), Tint: t.Tint.forAppearance(dark), Lift: t.Lift.forAppearance(dark), Inset: t.Inset.forAppearance(dark),
-		SelectionActive: t.SelectionActive.forAppearance(dark), SelectionInactive: t.SelectionInactive.forAppearance(dark), TextSelection: t.TextSelection.forAppearance(dark),
+		SelectionActive: t.SelectionActive.forAppearance(dark), TextSelection: t.TextSelection.forAppearance(dark),
 		Match: t.Match.forAppearance(dark), CurrentLine: t.CurrentLine.forAppearance(dark),
 		Divider: t.Divider.forAppearance(dark), ControlBorder: t.ControlBorder.forAppearance(dark),
 		Info: t.Info.forAppearance(dark), InfoTint: t.InfoTint.forAppearance(dark),

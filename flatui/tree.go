@@ -28,6 +28,10 @@ type TreeRow struct {
 // native outline's keys and pointer; the methods are there for an app
 // that binds its own.
 type Tree struct {
+	// Unfocused gives selected rows the quieter fill in Rows. Set it on
+	// a view copy when another pane has the keyboard.
+	Unfocused bool
+
 	nodes    []TreeNode
 	expanded map[string]bool
 	cursor   int
@@ -191,7 +195,7 @@ func (t Tree) Rows(id string, row func(row TreeRow, selected bool) layout.Node) 
 	var col layout.Col
 	for i, r := range rows {
 		col.Children = append(col.Children, layout.Row{
-			NodeBase: layout.NodeBase{ID: id + ":" + r.ID, Box: layout.Box{Selected: i == cursor, Interactive: true, Round: true}},
+			NodeBase: selectionRow(id+":"+r.ID, i == cursor, t.Unfocused),
 			Children: []layout.Node{row(r, i == cursor)},
 		})
 	}

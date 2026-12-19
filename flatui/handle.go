@@ -47,7 +47,7 @@ func (l *List) Handle(id string, ev flatte.Event) bool {
 			return true
 		}
 		if e.Action == flatte.MousePress && e.Button == flatte.MouseLeft {
-			if i, err := strconv.Atoi(strings.TrimPrefix(e.Target, id+":")); err == nil && e.Target != id {
+			if i, err := strconv.Atoi(strings.TrimPrefix(e.Target, id+":")); err == nil && e.Target != id && i >= 0 && i < l.count {
 				l.click(i, e.Mod)
 				return true
 			}

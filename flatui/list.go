@@ -20,6 +20,10 @@ import (
 // moves the window alone, and may leave the selection out of view until it
 // next moves.
 type List struct {
+	// Unfocused gives selected rows the quieter fill in Rows. Set it on
+	// a view copy when another pane has the keyboard.
+	Unfocused bool
+
 	count  int
 	cursor int
 	offset int
@@ -66,11 +70,23 @@ func (l List) Rows(id string, row func(index int, selected bool) layout.Node) la
 	for i := l.offset; i < end; i++ {
 		selected := l.IsSelected(i)
 		col.Children = append(col.Children, layout.Row{
-			NodeBase: layout.NodeBase{ID: id + ":" + strconv.Itoa(i), Box: layout.Box{Selected: selected, Interactive: true, Round: true}},
+			NodeBase: selectionRow(id+":"+strconv.Itoa(i), selected, l.Unfocused),
 			Children: []layout.Node{row(i, selected)},
 		})
 	}
 	return col
+}
+
+// Keep the logical selection available to accessibility when the active
+// selection paint is replaced by the unfocused fill.
+func selectionRow(id string, selected, unfocused bool) layout.NodeBase {
+	b := layout.NodeBase{ID: id, Box: layout.Box{Selected: selected, Interactive: true, Round: true}}
+	if selected && unfocused {
+		b.Box.Selected = false
+		b.Box.Fill = layout.FillSelectionInactive
+		b.Access.Selected = true
+	}
+	return b
 }
 
 // SetCount sets the number of selectable items, clamping the cursor and
@@ -78,6 +94,7 @@ func (l List) Rows(id string, row func(index int, selected bool) layout.Node) la
 func (l *List) SetCount(n int) {
 	shown := l.cursorShown()
 	l.count = max(n, 0)
+	l.anchor = min(l.anchor, max(l.count-1, 0))
 	l.clamp(shown)
 	for i := range l.chosen {
 		if i >= l.count {
@@ -194,7 +211,9 @@ func (l *List) Select(i int) {
 	l.anchor = l.cursor
 	if l.multi {
 		clear(l.chosen)
-		l.chosen[l.cursor] = true
+		if l.count > 0 {
+			l.chosen[l.cursor] = true
+		}
 	}
 }
 
@@ -239,7 +258,7 @@ func (l *List) SelectAll() {
 // selectRange makes the set the items from a to b, either way round.
 func (l *List) selectRange(a, b int) {
 	clear(l.chosen)
-	for i := min(a, b); i <= max(a, b); i++ {
+	for i := max(0, min(a, b)); i <= min(l.count-1, max(a, b)); i++ {
 		l.chosen[i] = true
 	}
 }

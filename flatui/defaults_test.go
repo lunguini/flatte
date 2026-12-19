@@ -419,3 +419,132 @@ func TestSliderFollowsATerminalDrag(t *testing.T) {
 		t.Fatalf("after the release: %v", s.Value)
 	}
 }
+
+func TestClearSelectionWaitsForCommit(t *testing.T) {
+	var s Select
+	opts := []string{"One", "Two"}
+	s.SetOptions(opts)
+	s.Select(1)
+	s.ClearSelection()
+	s.SetOptions(opts)
+	s.Open()
+	if s.Highlighted() != 0 || s.Selected() != -1 || s.Value() != "" {
+		t.Fatalf("open: %d / %d / %q", s.Highlighted(), s.Selected(), s.Value())
+	}
+	s.Handle("x", key(flatte.KeyEscape, 0))
+	if s.Selected() != -1 {
+		t.Fatal("cancel chose a value")
+	}
+	s.Open()
+	s.Handle("x", key(flatte.KeyEnter, 0))
+	if s.Selected() != 0 || s.Value() != "One" {
+		t.Fatal("first option was not committed")
+	}
+}
+
+func TestListShrinkClampsAnchor(t *testing.T) {
+	var l List
+	l.SetHeight(3)
+	l.SetCount(8)
+	l.SetMultiple(true)
+	l.Select(7)
+	l.SetCount(3)
+	l.Handle("x", key(flatte.KeyUp, flatte.ModShift))
+	l.SetCount(8)
+	if got := l.Selection(); !slices.Equal(got, []int{1, 2}) {
+		t.Fatal(got)
+	}
+	l.SetCount(0)
+	l.Select(0)
+	l.SetCount(4)
+	if len(l.Selection()) != 0 {
+		t.Fatal("empty list retained a selection")
+	}
+	l.Handle("x", pressMod("x:7", flatte.ModSuper))
+	l.SetCount(8)
+	if len(l.Selection()) != 0 {
+		t.Fatal("stale click selected a missing row")
+	}
+}
+
+func TestDisabledSegmentedBothWidths(t *testing.T) {
+	var s Select
+	s.SetOptions([]string{"One", "Two"})
+	s.SetDisabled(true)
+	fit := s.LayoutSegmented(kit.Segmented{ID: "x", Focused: true}).(layout.Fit)
+	row := fit.Preferred.(layout.Row)
+	for _, n := range append(row.Children, fit.Fallback) {
+		b := n.(layout.Button)
+		if !b.Disabled || b.Focused || b.Box.Interactive || row.Box.Focused {
+			t.Errorf("enabled or focused %q", b.ID)
+		}
+	}
+}
+
+func TestUnfocusedRowsKeepSelection(t *testing.T) {
+	var l List
+	l.SetCount(2)
+	l.SetHeight(2)
+	var table Table
+	table.SetRows([][]string{{"one"}, {"two"}})
+	table.SetHeight(2)
+	var tree Tree
+	tree.SetNodes([]TreeNode{{ID: "one"}, {ID: "two"}})
+	tree.SetHeight(2)
+	row := func(selected bool) layout.Node {
+		if selected {
+			return layout.Label{Text: "selected"}
+		}
+		return layout.Label{}
+	}
+	for _, inactive := range []bool{false, true} {
+		l.Unfocused, table.Unfocused, tree.Unfocused = inactive, inactive, inactive
+		for _, col := range []layout.Col{
+			l.Rows("list", func(_ int, s bool) layout.Node { return row(s) }),
+			table.Rows("table", func(_ []string, s bool) layout.Node { return row(s) }),
+			tree.Rows("tree", func(_ TreeRow, s bool) layout.Node { return row(s) }),
+		} {
+			for i, n := range col.Children {
+				r := n.(layout.Row)
+				if r.Box.Selected != (i == 0 && !inactive) || (r.Box.Fill == layout.FillSelectionInactive) != (i == 0 && inactive) || (r.Box.Selected || r.Access.Selected) != (i == 0) || (r.Children[0].(layout.Label).Text != "") != (i == 0) {
+					t.Errorf("%s unfocused=%v lost its selection state", r.ID, inactive)
+				}
+			}
+		}
+	}
+}
+
+func TestPopupCapturesDismissalGesture(t *testing.T) {
+	var p Popup
+	var s Select
+	s.SetOptions([]string{"One", "Two"})
+	for _, c := range []interface {
+		Open()
+		IsOpen() bool
+		Captures(flatte.MouseEvent) bool
+		Handle(string, flatte.Event) bool
+	}{&p, &s} {
+		for _, cancel := range []bool{false, true} {
+			c.Open()
+			m := pressMod("under", 0)
+			if !c.Captures(m) || !c.Handle("popup", m) || c.IsOpen() {
+				t.Fatal("outside press should dismiss")
+			}
+			m.Action = flatte.MouseMotion
+			if !c.Captures(m) || !c.Handle("popup", m) {
+				t.Fatal("drag leaked through dismissal")
+			}
+			if cancel {
+				c.Handle("popup", flatte.FocusEvent{})
+			} else {
+				m.Action = flatte.MouseRelease
+				if !c.Captures(m) || !c.Handle("popup", m) {
+					t.Fatal("release leaked through dismissal")
+				}
+			}
+			if c.Captures(m) {
+				t.Fatal("gesture still captured")
+			}
+		}
+	}
+}

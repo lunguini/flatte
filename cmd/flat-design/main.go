@@ -239,6 +239,11 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
 	case flatte.LayoutEvent:
 		s.laidOut(e)
+		for _, id := range popups() {
+			if sel, ok := s.control(id).(*flatui.Select); ok && sel.IsOpen() {
+				sel.Handle(id, e)
+			}
+		}
 	case flatte.FocusEvent:
 		for _, id := range popups() { // the window losing focus closes them
 			s.control(id).Handle(id, ev)
@@ -252,32 +257,44 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 			in.Handle(e.Target, ev, fx)
 		}
 	case flatte.KeyEvent:
-		if s.openHandle(ev) || controlKey(s, e, fx) || e.Mod != 0 && s.tabKey(e) || s.scrollKey(e) {
+		if s.openHandle(e) || e.Mod != 0 && s.tabKey(e) || controlKey(s, e, fx) || s.scrollKey(e) {
 			return
 		}
 		cycle := map[rune]int{'t': dialTheme, 'd': dialDensity, 'r': dialShape, 'a': dialAccent, 'm': dialMode}
 		k, isDial := cycle[e.Rune]
 		switch {
 		case e.Key == flatte.KeyUp:
-			s.page = (s.page + pageCount - 1) % pageCount
+			s.setPage((s.page + pageCount - 1) % pageCount)
 		case e.Key == flatte.KeyDown:
-			s.page = (s.page + 1) % pageCount
+			s.setPage((s.page + 1) % pageCount)
 		case e.Key == flatte.KeyCharacter && e.Rune >= '1' && e.Rune < '1'+pageCount:
-			s.page = int(e.Rune - '1')
+			s.setPage(int(e.Rune - '1'))
 		case e.Key == flatte.KeyCharacter && isDial:
 			s.dials[k].Select((s.dial(k) + 1) % len(s.dials[k].Options()))
 			s.restyle()
 		case e.Key == flatte.KeyEscape:
-			s.focus = ""
+			s.focus, s.byKey = "", false
 		case e.Key == flatte.KeyCharacter && e.Rune == 'q', e.Key == flatte.KeyCtrlC:
 			fx.Quit()
 		}
 	case flatte.MouseEvent:
-		if s.openHandle(ev) {
-			return
+		capturedPopup := ""
+		for _, id := range popups() {
+			c := s.control(id)
+			if captured, ok := c.(interface{ Captures(flatte.MouseEvent) bool }); ok && captured.Captures(e) {
+				capturedPopup = id
+				if c.Handle(id, e) {
+					s.used(id)
+					return
+				}
+				break
+			}
 		}
 		// A press focuses the control under it, the pointer's focus: no ring.
 		owner := s.owner(e.Target)
+		if owner == capturedPopup {
+			owner = "" // it had its event; an unhandled popup row falls through
+		}
 		if e.Action == flatte.MousePress && e.Button == flatte.MouseLeft && slices.Contains(controls, owner) {
 			s.focus, s.byKey = owner, false
 		}
@@ -356,9 +373,8 @@ func (s *State) owner(target string) string {
 	return ""
 }
 
-// openHandle gives ev to the menu or popover open, if one is: while open
-// it has every key and pointer event, and reports whether it used it.
-func (s *State) openHandle(ev flatte.Event) bool {
+// openHandle gives the open menu or popover first use of a key.
+func (s *State) openHandle(ev flatte.KeyEvent) bool {
 	for _, id := range popups() {
 		c := s.control(id)
 		if o, ok := c.(interface{ IsOpen() bool }); ok && o.IsOpen() {
@@ -477,7 +493,7 @@ func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
 func click(s *State, target string) {
 	for i := range pageCount {
 		if target == pageID(i) {
-			s.page = i
+			s.setPage(i)
 		}
 	}
 	for _, sec := range sections {
@@ -492,6 +508,16 @@ func click(s *State, target string) {
 	case strings.HasPrefix(target, rowPrefix):
 		s.row, _ = strconv.Atoi(target[len(rowPrefix):])
 	}
+}
+
+// setPage clears component focus when the page containing those controls
+// is left, so keyboard input cannot keep going to a hidden control.
+func (s *State) setPage(page int) {
+	if s.page == page {
+		return
+	}
+	s.page = page
+	s.focus, s.byKey = "", false
 }
 
 // ring reports whether control id shows its focus ring: it has focus, and
@@ -526,7 +552,7 @@ func View(s *State, ctx flatte.RenderContext) flatte.Frame {
 	case pageComponents:
 		page = componentsPage(s, w)
 	case pageShell:
-		page = shellPage(s)
+		page = shellPage(s, w)
 	default:
 		page = colorsPage(t, ctx.Graphical)
 	}

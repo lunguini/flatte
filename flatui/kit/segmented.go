@@ -15,6 +15,7 @@ type Segmented struct {
 	Options     []string
 	Selected    int
 	Focused     bool
+	Disabled    bool
 	Tooltip     string // help text for the choice
 	Open        bool   // show the popup menu in the narrow layout
 	Highlighted int    // option to highlight while Open; an invalid value uses Selected
@@ -29,14 +30,21 @@ const SegmentInset = 2
 func OptionID(id string, i int) string { return id + ":" + strconv.Itoa(i) }
 
 func (s Segmented) Layout() layout.Node {
+	if s.Disabled {
+		s.Focused, s.Open = false, false
+	}
 	kids := make([]layout.Node, len(s.Options))
 	for i, o := range s.Options {
 		chosen := i == s.Selected
 		style := layout.TextStyle{Color: layout.ColorSecondary}
-		box := layout.Box{Round: true, Interactive: true, InsetX: SegmentInset, InsetY: SegmentInset}
+		box := layout.Box{Round: true, Interactive: !s.Disabled, InsetX: SegmentInset, InsetY: SegmentInset}
 		if chosen {
 			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorOnAccent}
 			box = layout.Box{Round: true, Fill: layout.FillAccent, InsetX: SegmentInset, InsetY: SegmentInset}
+			if s.Disabled {
+				box.Fill = layout.FillSelectionInactive
+				style.Color = layout.ColorSecondary
+			}
 		}
 		// The options sit in a lifted track (a control's surface, lighter
 		// than the page); the chosen one is the selection, filled with the
@@ -51,7 +59,7 @@ func (s Segmented) Layout() layout.Node {
 		kids[i] = layout.Button{
 			NodeBase: layout.NodeBase{ID: OptionID(s.ID, i), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: s.Tooltip, Box: box,
 				Access: layout.Access{Role: layout.AccessRadio, Label: o, Checked: chosen}},
-			Label: o, Style: style, Plain: true, Focused: chosen && s.Focused,
+			Label: o, Style: style, Plain: true, Disabled: s.Disabled, Focused: chosen && s.Focused,
 		}
 	}
 	wide := layout.Row{
@@ -67,7 +75,7 @@ func (s Segmented) popup() layout.Node {
 	if s.Selected >= 0 && s.Selected < len(s.Options) {
 		label = s.Options[s.Selected]
 	}
-	button := layout.Button{NodeBase: layout.NodeBase{ID: s.ID, Tooltip: s.Tooltip}, Label: label, Chevron: layout.IconChevronDown, Focused: s.Focused}
+	button := layout.Button{NodeBase: layout.NodeBase{ID: s.ID, Tooltip: s.Tooltip}, Label: label, Disabled: s.Disabled, Chevron: layout.IconChevronDown, Focused: s.Focused}
 	if !s.Open || len(s.Options) == 0 {
 		return button
 	}

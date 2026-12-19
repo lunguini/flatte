@@ -24,6 +24,10 @@ type Column struct {
 // app controls placement and styling; row appearance (selection marker/style)
 // is the app's callback, so there is no policy in core.
 type Table struct {
+	// Unfocused gives selected rows the quieter fill in Rows. Set it on
+	// a view copy when another pane has the keyboard.
+	Unfocused bool
+
 	cols []Column
 	rows [][]string
 	list List
@@ -130,6 +134,7 @@ func (t Table) Cells(cells []string, style layout.TextStyle) layout.Row {
 // selected, and the result is wrapped in a Row with ID "id:index" whose Box
 // is marked Selected for the selected row.
 func (t Table) Rows(id string, row func(cells []string, selected bool) layout.Node) layout.Col {
+	t.list.Unfocused = t.Unfocused
 	return t.list.Rows(id, func(i int, selected bool) layout.Node {
 		return row(t.rows[i], selected)
 	})

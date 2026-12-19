@@ -183,3 +183,15 @@ func TestFocusRingOnlyFromTheKeyboard(t *testing.T) {
 		t.Fatal("Tab did not ring the next control")
 	}
 }
+
+func TestDismissOverVolume(t *testing.T) {
+	s := NewState()
+	before := s.volume.Value
+	s.language.Open()
+	for _, a := range []flatte.MouseAction{flatte.MousePress, flatte.MouseMotion, flatte.MouseRelease} {
+		send(s, flatte.MouseEvent{Action: a, Button: flatte.MouseLeft, Target: "volume", HasValue: true, Value: 0.1})
+	}
+	if s.language.IsOpen() || s.volume.Value != before {
+		t.Fatalf("volume changed to %g on dismissal", s.volume.Value)
+	}
+}

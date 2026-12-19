@@ -10,8 +10,8 @@ import (
 // Handle applies ev to the select laid out with id (Layout,
 // LayoutWithButton, LayoutSegmented or LayoutRadios) and reports whether it
 // used it. It is the whole of the control, as a native one behaves: give it
-// its keys while it has focus or is open, and every pointer event while it
-// is open (IsOpen) or on it, before the app's own handling; a used event is
+// its keys while focused or open, and pointer events on it or for which
+// Captures returns true, before the app's own handling. A used event is
 // the select's alone. The app keeps focus (Tab still moves it: an open list
 // closes and Tab is the app's). A disabled select (SetDisabled) uses
 // nothing.
@@ -35,7 +35,7 @@ import (
 //	↑/↓                    the previous or next option
 //	Home/End, ⌘↑/⌘↓        the first or last (a searchable select's Home/End
 //	                       are its query's)
-//	Page Up/Down           ten options up or down
+//	Page Up/Down           a page of options
 //	Enter, Space           choose the highlighted option and close
 //	Esc                    close without choosing
 //	Tab                    close; the app moves focus
@@ -49,7 +49,9 @@ import (
 // press anywhere else closes the list and goes no further (Popup's
 // dismissal), nor does its release; the wheel elsewhere is taken too. A
 // window losing focus (FocusEvent) closes it, and the event stays the
-// app's; a resize leaves it open, anchored under its button.
+// app's; a resize leaves it open, anchored under its button. Pass LayoutEvent
+// as well when available so paging and wheel scrolling use the solved menu
+// height.
 func (s *Select) Handle(id string, ev flatte.Event) bool {
 	if s.disabled {
 		s.Close()
@@ -60,8 +62,27 @@ func (s *Select) Handle(id string, ev flatte.Event) bool {
 		return s.handleKey(e)
 	case flatte.MouseEvent:
 		return s.handleMouse(id, e)
+	case flatte.LayoutEvent:
+		if s.pop.open {
+			// A segmented control that fits again has no popup to own input.
+			if s.inline {
+				_, wide := e.Rects[id+":track"]
+				_, nativeWide := e.PointRects[id+":track"]
+				if wide || nativeWide {
+					s.Close()
+					return false
+				}
+			}
+			_, cells := e.Rects[id+":option"]
+			_, points := e.PointRects[id+":option"]
+			if cells || points {
+				s.list.Adopt(e, id+":option")
+				s.measured = true
+			}
+		}
 	case flatte.FocusEvent:
 		if !e.Focused {
+			s.pop.pressed = false
 			s.Close()
 		}
 	}
@@ -78,6 +99,7 @@ func (s *Select) SetInline(on bool) { s.inline = on }
 func (s *Select) SetDisabled(on bool) {
 	s.disabled = on
 	if on {
+		s.pop.pressed = false
 		s.Close()
 	}
 }
@@ -107,7 +129,11 @@ func (s *Select) handleKey(e flatte.KeyEvent) bool {
 		return true
 	}
 	lineKey := e.Key == flatte.KeyHome || e.Key == flatte.KeyEnd // a query's own
-	if to, ok := navTo(e, s.list.Cursor(), len(s.shown), selectPage); ok && (!s.searchable || !lineKey) {
+	page := selectPage
+	if s.measured {
+		page = s.list.Height()
+	}
+	if to, ok := navTo(e, s.list.Cursor(), len(s.shown), page); ok && (!s.searchable || !lineKey) {
 		s.list.Select(to)
 		return true
 	}
@@ -185,7 +211,9 @@ func (s *Select) handleMouse(id string, e flatte.MouseEvent) bool {
 	left := e.Button == flatte.MouseLeft
 	switch {
 	case isWheel(e) && s.pop.open && over(id, e.Target):
-		s.list.Scroll(wheelRows(&s.wheel, e))
+		if rows := wheelRows(&s.wheel, e); rows != 0 {
+			s.list.ScrollTo(s.list.Offset() + rows)
+		}
 		return true
 	case e.Action == flatte.MousePress && left && e.Target == id:
 		s.Toggle()
@@ -200,7 +228,11 @@ func (s *Select) handleMouse(id string, e flatte.MouseEvent) bool {
 		s.pop.pressed = false
 		return true
 	case e.Action == flatte.MouseMotion && onOption && s.pop.open:
+		offset := s.list.Offset()
 		s.highlight(i)
+		// Hover follows the pointer inside the solved page, without
+		// moving the page under it (even before layout is adopted).
+		s.list.Scroll(offset - s.list.Offset())
 		return true
 	case e.Action == flatte.MouseMotion:
 		return s.pop.pressed // a drag from a press of ours
@@ -233,3 +265,8 @@ func (s *Select) optionAt(id, target string) (int, bool) {
 	i, err := strconv.Atoi(n)
 	return i, err == nil && i >= 0 && i < len(s.options)
 }
+
+// Captures reports whether to route m to this select before other controls.
+// It is true while open and for the rest of a gesture the select took.
+// Give Handle the closed control's own clicks as well.
+func (s Select) Captures(m flatte.MouseEvent) bool { return s.pop.Captures(m) }

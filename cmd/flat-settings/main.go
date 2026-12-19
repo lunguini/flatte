@@ -131,6 +131,8 @@ func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 		handleKey(s, e, fx)
 	case flatte.MouseEvent:
 		handleMouse(s, e)
+	case flatte.LayoutEvent, flatte.FocusEvent:
+		s.language.Handle(fieldIDs[fieldLanguage], ev)
 	case flatte.PasteEvent:
 		if s.focus.Focused(fieldName) {
 			s.name.InsertText(e.Text)
@@ -198,7 +200,7 @@ func editName(s *State, key flatte.KeyEvent) {
 // it hits, by the pointer (no ring), and presses a button.
 func handleMouse(s *State, m flatte.MouseEvent) {
 	press := m.Action == flatte.MousePress && m.Button == flatte.MouseLeft
-	if s.language.IsOpen() && s.language.Handle(fieldIDs[fieldLanguage], m) {
+	if s.language.Captures(m) && s.language.Handle(fieldIDs[fieldLanguage], m) {
 		return
 	}
 	if s.volume.Handle(fieldIDs[fieldVolume], m) {
