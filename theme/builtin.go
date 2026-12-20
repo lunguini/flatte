@@ -68,6 +68,30 @@ var builtin = []Named{
 	}}.Theme()},
 	{"neon", "Cyberpunk night: hot pink and cyan on deep purple, a soft glow at the focus", neon()},
 	{"cyberpunk", "Dark and cold: acid yellow and electric cyan on near-black steel, sharp corners", cyberpunk()},
+	{"duet", "Turquoise controls and pink focus on warm stone", duet()},
+}
+
+const rowAlpha = 56 // 22% of 255
+
+func (p *Palette) duetRows(dark bool) {
+	p.RowTint, p.RowEdge = Hex("#00D6BE"), Hex("#007C75")
+	if dark {
+		p.RowTint, p.RowEdge = Hex("#00DCD6"), Hex("#30C2B8")
+	}
+	p.RowTint.A = rowAlpha
+}
+
+// Duet keeps the logo's turquoise on controls and reserves pink for focus
+// and accent text. Both appearances use the same selection as Flatte.
+func duet() Theme {
+	t := Default().With(Seeds{Accent: &Pair{Light: Hex("#006E69"), Dark: Hex("#30C2B8")}})
+	t.Light.duetRows(false)
+	t.Dark.duetRows(true)
+	t.Light.AccentFill, t.Dark.AccentFill = t.Light.RowEdge, t.Dark.RowEdge
+	t.Dark.AccentHover, t.Dark.OnAccent = Hex("#40D5C9"), Hex("#100C17")
+	t.Light.Accent, t.Dark.Accent = Hex("#BF005D"), Hex("#FF589B")
+	t.Light.Focus, t.Dark.Focus = Hex("#EF227D"), Hex("#EF227D")
+	return t
 }
 
 // Builtin are the themes Flatte ships, Flatte's own first.

@@ -260,6 +260,7 @@ func structureSection(s *State, w int) layout.Node {
 		kit.Setting{ID: "set:indent", Name: "Indent with", Modified: s.indent.Selected() != 1, NameTip: "Changed from 2 spaces",
 			Control: s.indent.LayoutSegmented(kit.Segmented{ID: idIndent, Focused: f(idIndent)})}.Layout(),
 		kit.Setting{ID: "set:font", Name: "Font", Control: fontField(s)}.Layout(),
+		kit.Setting{ID: "set:edge", Name: "Show selection edge", Control: s.selectionEdge.Layout(idEdge, layout.ToggleSwitch, "", f(idEdge))}.Layout(),
 		kit.Setting{ID: "set:reset", Control: layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
 			layout.Button{NodeBase: layout.NodeBase{ID: "reset"}, Label: "Reset…"},
 			layout.Button{NodeBase: layout.NodeBase{ID: "defaults"}, Label: "Defaults", Plain: true},

@@ -175,6 +175,8 @@ func selectionTint(p *Palette, a color.NRGBA, need, chroma float64) color.NRGBA 
 // contrast, selection a tint of it over the content surface.
 func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 	p.Accent, p.Focus, p.Info = a, a, a
+	p.RowTint, p.RowEdge = a, a
+	p.RowTint.A = rowAlpha
 	// A theme's glow takes the new accent; its fade was drawn for the old
 	// one, so the accent's fills turn solid.
 	if p.Glow.A != 0 {

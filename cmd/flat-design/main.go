@@ -67,6 +67,7 @@ const (
 	idChoice   = "choice"
 	idIndent   = "indent"
 	idWrap     = "wrap"
+	idEdge     = "selection-edge"
 	idOpen     = "open"
 	idPopover  = idOpen + ":menu" // flatui.Popup's: its nodes are the trigger's
 	idQuery    = "query"
@@ -88,7 +89,7 @@ var appearanceNames = []string{"System", "Light", "Dark"}
 
 // controls are the focusable demo controls, in Tab order (the page's).
 var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idNotes, idSelect, idFormat, idTrim,
-	idRadio, idAutosave, idVolume, idChoice, idWrap, idIndent, idFont}
+	idRadio, idAutosave, idVolume, idChoice, idWrap, idIndent, idFont, idEdge}
 
 // The toolbar's dials, each a flatui.Select laid out as a pop-up button.
 const (
@@ -133,8 +134,9 @@ type State struct {
 	// dials are the toolbar's: the theme (an index into theme.Builtin()),
 	// density, shape and accent (into densities, shapes, accents) and the
 	// appearance (0 follows the system, 1 light, 2 dark).
-	dials [dialCount]flatui.Select
-	theme theme.Theme
+	dials         [dialCount]flatui.Select
+	theme         theme.Theme
+	selectionEdge flatui.Toggle
 
 	// scroll is each page's place: the lines scrolled past, whole in a
 	// terminal, any fraction in a window (see scroll.go).
@@ -199,7 +201,7 @@ func NewState() *State {
 // newDials is a state whose dials are set (the appearance follows the
 // system), its theme not yet derived (restyle).
 func newDials(builtin, density, shape, accent int) *State {
-	s := &State{}
+	s := &State{selectionEdge: flatui.Toggle{Checked: true}}
 	names := make([]string, len(accents))
 	for i, a := range accents {
 		names[i] = a.name
@@ -221,6 +223,7 @@ func (s *State) restyle() {
 		seeds.Accent = &pair
 	}
 	s.theme = theme.Builtin()[s.dial(dialTheme)].Theme.With(seeds)
+	s.theme.HideSelectionEdge = !s.selectionEdge.Checked
 	switch s.dial(dialMode) { // one palette for both appearances pins the look
 	case 1:
 		s.theme.Dark = s.theme.Light
@@ -341,6 +344,8 @@ func (s *State) control(id string) interface {
 		return &s.radio
 	case idVolume:
 		return &s.volume
+	case idEdge:
+		return &s.selectionEdge
 	case idWrap:
 		return &s.wrap
 	case idFormat:
@@ -403,7 +408,7 @@ func (s *State) applyTab(c flatui.TabChange) {
 
 // used follows up a control's change: a dial restyles the showcase.
 func (s *State) used(id string) {
-	if slices.Contains(dialIDs[:], id) {
+	if id == idEdge || slices.Contains(dialIDs[:], id) {
 		s.restyle()
 	}
 }
@@ -644,8 +649,12 @@ func main() {
 	if window.Supported() && !gui {
 		flag.BoolVar(&gui, "gui", false, "run in a native window instead of the terminal")
 	}
+	edge := flag.Bool("selection-edge", true, "show a leading edge on selected rows")
 	flag.Parse()
-	app := flatte.App[State]{State: NewState(), Handle: Handle, View: View, ContextMenu: ContextMenu}
+	s := NewState()
+	s.selectionEdge.Checked = *edge
+	s.restyle()
+	app := flatte.App[State]{State: s, Handle: Handle, View: View, ContextMenu: ContextMenu}
 	opts := []flatte.Option{flatte.WithTheme(theme.Default()), flatte.WithMouse(flatte.MouseModeCellMotion), flatte.WithoutDefaultQuit(), flatte.WithPreciseScrolling()}
 	if gui {
 		opts = append(opts, window.Options{Title: "Flatte design system", Width: 120, Height: 40})

@@ -29,7 +29,7 @@ func swatches(p *theme.Palette) []swatchGroup {
 			{"Field", p.Field, "inputs"}, {"Raised", p.Raised, "popovers"}}},
 		{"Text", []swatch{{"Text", p.Text, "body"}, {"TextSecondary", p.TextSecondary, "paths, metadata"}, {"TextMuted", p.TextMuted, "captions, gutters"}}},
 		{"Accent and selection", []swatch{{"Accent", p.Accent, "the action color"}, {"AccentFill", p.Fill(), "behind a label"}, {"Focus", p.Focus, "focus ring"},
-			{"SelectionActive", p.SelectionActive, "selected row, focused"}, {"SelectionInactive", p.SelectionInactive, "selected row"}}},
+			{"RowTint", theme.Over(p.RowTint, p.Content), "row tint on content"}, {"RowEdge", p.RowEdge, "active selection edge"}}},
 		{"Lines", []swatch{{"Divider", p.Divider, "separators"}, {"ControlBorder", p.ControlBorder, "field outlines"}}},
 		{"Status", []swatch{{"Info", p.Info, "working"}, {"Success", p.Success, "ready, added"}, {"Warning", p.Warning, "needs you"}, {"Danger", p.Danger, "error, removed"}}},
 		{"Diff", []swatch{{"Diff.Add", p.Diff.Add, "added line"}, {"Diff.Del", p.Diff.Del, "removed line"}}},

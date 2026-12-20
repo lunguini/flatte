@@ -82,7 +82,7 @@ func TestListRowDetailIsCutBeforeTheTitle(t *testing.T) {
 }
 
 // Code rows set their title, its runs and their detail in the code font;
-// the selected one's title is bold code.
+// the selected title keeps its weight.
 func TestListRowCode(t *testing.T) {
 	rows := completionRows()
 	rows[1].Runs = []layout.Run{{Text: "ƒ ", Style: layout.TextStyle{Color: layout.ColorSecondary}}, {Text: "Pr", Style: layout.TextStyle{Color: layout.ColorAccent, Bold: true}}, {Text: "intln"}}
@@ -100,7 +100,7 @@ func TestListRowCode(t *testing.T) {
 			seen[op.Text] = op
 		}
 	}
-	if st := seen["Print"].Style; st.Role != layout.TextCode || !st.Bold {
+	if st := seen["Print"].Style; st.Role != layout.TextCode || st.Bold {
 		t.Errorf("selected title %+v", st)
 	}
 	if st := seen["mm"].Style; st.Role != layout.TextCode || st.Bold {

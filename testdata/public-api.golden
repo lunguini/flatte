@@ -1420,6 +1420,7 @@ flatui/layout package layout
   const FillNone Fill = 0
   const FillPressed Fill = 11
   const FillRaised Fill = 7
+  const FillRowEdge Fill = 33
   const FillSelection Fill = 9
   const FillSelectionInactive Fill = 10
   const FillSelectionRaised Fill = 28
@@ -2235,33 +2236,35 @@ theme package theme
   field Palette.Focus color.NRGBA [order=12]
   field Palette.Hover color.NRGBA [order=13]
   field Palette.Pressed color.NRGBA [order=14]
-  field Palette.SelectionActive color.NRGBA [order=15]
-  field Palette.SelectionInactive color.NRGBA [order=16]
-  field Palette.TextSelection color.NRGBA [order=17]
-  field Palette.Match color.NRGBA [order=18]
-  field Palette.CurrentLine color.NRGBA [order=19]
-  field Palette.Divider color.NRGBA [order=20]
-  field Palette.ControlBorder color.NRGBA [order=21]
-  field Palette.Info color.NRGBA [order=22]
-  field Palette.InfoTint color.NRGBA [order=23]
-  field Palette.Success color.NRGBA [order=24]
-  field Palette.SuccessTint color.NRGBA [order=25]
-  field Palette.Warning color.NRGBA [order=26]
-  field Palette.WarningTint color.NRGBA [order=27]
-  field Palette.Danger color.NRGBA [order=28]
-  field Palette.DangerTint color.NRGBA [order=29]
-  field Palette.Diff DiffColors [order=30]
-  field Palette.Syntax SyntaxColors [order=31]
-  field Palette.Shadow color.NRGBA [order=32]
-  field Palette.ANSI [16] color.NRGBA [order=33]
-  field Palette.Inactive color.NRGBA [order=34]
-  field Palette.Tint color.NRGBA [order=35]
-  field Palette.Lift color.NRGBA [order=36]
-  field Palette.Inset color.NRGBA [order=37]
-  field Palette.Glow color.NRGBA [order=38]
-  field Palette.AccentEnd color.NRGBA [order=39]
-  field Palette.AccentFill color.NRGBA [order=40]
-  struct Palette fields=41 comparable=true
+  field Palette.RowTint color.NRGBA [order=15]
+  field Palette.RowEdge color.NRGBA [order=16]
+  field Palette.SelectionActive color.NRGBA [order=17]
+  field Palette.SelectionInactive color.NRGBA [order=18]
+  field Palette.TextSelection color.NRGBA [order=19]
+  field Palette.Match color.NRGBA [order=20]
+  field Palette.CurrentLine color.NRGBA [order=21]
+  field Palette.Divider color.NRGBA [order=22]
+  field Palette.ControlBorder color.NRGBA [order=23]
+  field Palette.Info color.NRGBA [order=24]
+  field Palette.InfoTint color.NRGBA [order=25]
+  field Palette.Success color.NRGBA [order=26]
+  field Palette.SuccessTint color.NRGBA [order=27]
+  field Palette.Warning color.NRGBA [order=28]
+  field Palette.WarningTint color.NRGBA [order=29]
+  field Palette.Danger color.NRGBA [order=30]
+  field Palette.DangerTint color.NRGBA [order=31]
+  field Palette.Diff DiffColors [order=32]
+  field Palette.Syntax SyntaxColors [order=33]
+  field Palette.Shadow color.NRGBA [order=34]
+  field Palette.ANSI [16] color.NRGBA [order=35]
+  field Palette.Inactive color.NRGBA [order=36]
+  field Palette.Tint color.NRGBA [order=37]
+  field Palette.Lift color.NRGBA [order=38]
+  field Palette.Inset color.NRGBA [order=39]
+  field Palette.Glow color.NRGBA [order=40]
+  field Palette.AccentEnd color.NRGBA [order=41]
+  field Palette.AccentFill color.NRGBA [order=42]
+  struct Palette fields=43 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]
@@ -2382,7 +2385,8 @@ theme package theme
   field Theme.MonoFont string [order=8]
   field Theme.TerminalFont string [order=9]
   field Theme.Controls ControlStyle [order=10]
-  struct Theme fields=11 comparable=true
+  field Theme.HideSelectionEdge bool [order=11]
+  struct Theme fields=12 comparable=true
   type TypeScale struct
   field TypeScale.PageTitle TextSpec [order=0]
   field TypeScale.Title TextSpec [order=1]

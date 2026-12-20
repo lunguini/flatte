@@ -478,6 +478,12 @@ func TestAccentFillLabelReads(t *testing.T) {
 						t.Errorf("%s: OnAccent on the %s is %.2f:1", name, bg, r)
 					}
 				}
+				if b.Name == "duet" && a == nil {
+					if fill != p.RowEdge || fill == p.Accent || (p.OnAccent == onFillLight) == ap.dark {
+						t.Errorf("%s: expected turquoise controls and distinct pink accent, got %+v on %+v", name, p.OnAccent, fill)
+					}
+					continue
+				}
 				if !ap.dark {
 					if fill != p.Accent {
 						t.Errorf("%s: fill %v, want the accent %v", name, fill, p.Accent)
@@ -501,6 +507,19 @@ func TestAccentFillLabelReads(t *testing.T) {
 				vivid := min(chroma(p.Accent), chroma(vivid(ao, fo.L, 1)))
 				if fo.L >= ao.L || ao.L-fo.L > fillMaxDrop+0.01 || !hue || chroma(fill) < vivid-0.005 {
 					t.Errorf("%s: fill %v (L %.2f C %.3f) from accent %v (L %.2f C %.3f): want deeper, same hue, as vivid", name, fill, fo.L, chroma(fill), p.Accent, ao.L, chroma(p.Accent))
+				}
+			}
+		}
+	}
+}
+
+func TestRowTintReadability(t *testing.T) {
+	for _, n := range Builtin() {
+		for _, p := range []Palette{n.Theme.Light, n.Theme.Dark} {
+			for _, surface := range []color.NRGBA{p.Content, p.Chrome, p.Raised, Over(p.Tint, p.Content)} {
+				bg := Over(p.RowTint, surface)
+				if r := Contrast(p.Text, bg); r < 4.5 {
+					t.Errorf("%s row text contrast %.2f", n.Name, r)
 				}
 			}
 		}

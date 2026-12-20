@@ -207,3 +207,23 @@ func TestLiveTabStrip(t *testing.T) {
 		t.Fatalf("dragging main.go last: %v, active %d", s.tabDocs, s.tabs.Active)
 	}
 }
+
+func TestSelectionEdgeToggleSurvivesRestyle(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	if d.State().theme.HideSelectionEdge {
+		t.Fatal("edge hidden by default")
+	}
+	pressShown(t, d, idEdge)
+	if !d.State().theme.HideSelectionEdge {
+		t.Fatal("edge still visible")
+	}
+	char(d, 't')
+	if !d.State().theme.HideSelectionEdge {
+		t.Fatal("theme change reset the edge")
+	}
+	pressShown(t, d, idEdge)
+	if d.State().theme.HideSelectionEdge {
+		t.Fatal("edge still hidden")
+	}
+}

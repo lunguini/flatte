@@ -20,6 +20,8 @@ import (
 // the palette's, so a Theme built field by field keeps drawing in its own
 // colors.
 type look struct {
+	rowTint           color.NRGBA
+	hideSelectionEdge bool
 	// radius is a button's or field's corner radius; check a checkbox's
 	// (both 0 for square).
 	radius, check float64
@@ -83,6 +85,11 @@ func (t Theme) look() look {
 		knob: rgbaOf(p.TextSecondary), disabled: rgbaOf(p.TextDisabled),
 		filled: d.Controls == ds.ControlsFilled, tint: rgbaOf(p.Tint),
 	}
+	// Respect a host's explicit selection color.
+	if same(t.Selection, p.SelectionActive) {
+		l.rowTint = p.RowTint
+	}
+	l.hideSelectionEdge = d.HideSelectionEdge
 	l.edge = rgbaOf(p.Text)
 	l.edge.A = raisedEdgeLight
 	if l.dark = t.appearance() == flatte.AppearanceDark; l.dark {
@@ -128,6 +135,27 @@ func (t Theme) look() look {
 		l.radius, l.check = t.Radius+1, min(t.Radius, checkRadius)
 	}
 	return l
+}
+
+// selectionBox only changes paint. Explicit backgrounds, caller-supplied
+// edges and the selection inside a text field keep their own treatment.
+func (l *look) selectionBox(b layout.Box) layout.Box {
+	if b.Background != nil || l.rowTint.A == 0 {
+		return b
+	}
+	tint := l.rowTint
+	switch {
+	case b.Fill == layout.FillSelection || b.Selected && b.Fill == layout.FillNone:
+		if !l.hideSelectionEdge && b.Edge == layout.SideNone {
+			b.Edge, b.EdgeFill = layout.SideLeft, layout.FillRowEdge
+		}
+	case b.Fill == layout.FillSelectionRaised || b.Interactive && b.Fill == layout.FillSelectionInactive:
+		tint.A /= 2
+	default:
+		return b
+	}
+	b.Selected, b.Fill, b.Background = false, layout.FillNone, tint
+	return b
 }
 
 // checkRadius is the roundest a 14-point checkbox gets before it reads as

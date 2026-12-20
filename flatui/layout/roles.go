@@ -100,6 +100,8 @@ const (
 	// it: an insertion line, a thin indicator bar. Unlike FillAccent it
 	// stays the light accent in dark, where a thin mark needs to stand out.
 	FillAccentMark
+	// FillRowEdge is the leading mark on the active selection.
+	FillRowEdge
 )
 
 // FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
@@ -148,6 +150,11 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.Lift, true
 	case FillInset:
 		return p.Inset, true
+	case FillRowEdge:
+		if p.RowEdge.A != 0 {
+			return p.RowEdge, true
+		}
+		return p.Accent, true
 	case FillAccentMark:
 		return p.Accent, true
 	case FillInfoTint:

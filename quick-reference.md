@@ -662,20 +662,20 @@ flatte.Run(ctx, app, flatte.WithTheme(t))
 
 Built-in color schemes ship beside the default: `theme.Builtin()` lists
 them in a chooser's order (`Named{Name, Summary, Theme}`, Flatte's own
-first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`, `neon`) and
+first: `flatte`, `solarized`, `gruvbox`, `catppuccin`, `islands`, `neon`, `cyberpunk`, `duet`) and
 `theme.ByName("gruvbox")` finds one (case-blind; `""` is Flatte's own).
 `Palette.Accent` is the accent as text and edges (links, headings, the
 current tab's edge, a caret, a slider's or meter's fill);
 `Palette.AccentFill` is it behind a label or mark (`FillAccent`: a primary
 button, a chosen segment, a checked toggle), with `AccentHover` its hover
-and `OnAccent` the label. The fill is derived from the accent: where white
+and `OnAccent` the label. Duet uses separate turquoise fills and pink edges. In single-accent themes the fill is derived from the accent. Where white
 cannot read on a light accent (a dark palette's), the same hue a step
 deeper and more saturated carries a white label; a grey or warm (orange to
 yellow) accent, which would turn muddy, keeps a near-black one.
 `Palette.Fill()` is the fill, or `Accent` for a palette built field by
 field without one.
 A palette may also carry two window effects, zero (off) in every theme
-but `neon`: `Palette.Glow`, a translucent color a window lights the focus
+except `neon` and `cyberpunk`. `Palette.Glow`, a translucent color a window lights the focus
 ring, a focused field and a bar caret with (a soft shadow around the edge,
 never over text), and `Palette.AccentEnd`, where a primary button and an
 accent `Box.Edge` fade to from `AccentFill` (the edge from `Accent`) along their length (CoreGraphics
@@ -727,20 +727,15 @@ follow them when composing beyond the kit:
   the accent. An outline is only for focus (a ring in
   `Focus`) or where a control must stand out; `theme.ControlsOutlined`
   outlines them all. `Default` buttons and on-switches take the accent.
-- **One accent per view at full strength**: the primary action, the caret,
-  matches, the active tab's edge and a segmented control's chosen option.
-- **Selection is one role, the accent's tint.** A selected list, tree or
-  table row, a menu's or popover's highlighted row, a picked card and a
-  `Select`'s choice all take `FillSelection` (`Palette.SelectionActive`,
-  the accent's tint in its own hue, standing off the content, the
-  chrome, a popover and a tinted card by `theme.SelectionContrast`,
-  1.6:1, with text at 4.5:1 or more on it) while their list has focus,
-  and `FillSelectionInactive` (`SelectionInactive`, a quieter tint that
-  still stands off them by `theme.SelectionInactiveContrast`, 1.3:1)
-  when it has not; `FillSelectionRaised` is the same on a raised card.
-  Both derive from the accent in every theme and seed, so no selection
-  turns a neutral gray. A slider's or progress bar's track
-  is a neutral groove, not the selection.
+- **Row selection.** In a window, lists, trees, menus and selectable cards
+  draw a 22% wash (`Palette.RowTint`) over the current surface. Active rows
+  get a leading mark (`Palette.RowEdge`). Inactive rows use half the opacity
+  and no mark. Set `design.HideSelectionEdge = true` on your `theme.Theme`
+  to keep the wash alone. Neither choice changes layout or text selection.
+  Themed terminals keep the opaque `SelectionActive` and `SelectionInactive`
+  backgrounds. The optional `duet` theme pairs turquoise controls with pink
+  focus and tab accents. Try the switch under Structure → Setting in
+  `flat-design`, or start it with `-selection-edge=false`.
 - **Text reads at high contrast**: body text about 19:1 (light) and
   14.6:1 (dark) on content, secondary text above 9:1, code colors 7:1 or
   more, comments above 6.5:1, disabled text above 3:1; a seeded accent's
@@ -1704,7 +1699,7 @@ instead (`FillBorder` for the active tab of a pane without focus;
 `kit.Tabs.Unfocused` does this). `kit.Tabs.Ground` gives each tab its own
 fill on an unfilled strip, a plain gap between them (`Tabs.Gap`); the
 background tabs get the `FillInactive` wash over it; `Tabs.Plain` leaves the active tab's
-name unbolded. `kit.ListRow.Plain` does so for a selected row, `Strong` makes any row bold.
+name unbolded. List rows keep their weight on selection. Use `kit.ListRow.Strong` for explicit emphasis.
 `kit.PaneHeader.Bare` leaves a header on its pane's own surface,
 and `Box.Tight` gives a `Round` box the control radius tabs have, `Box.Pill` fully round ends (a circle when square: a small round button), and `Box.InsetRight` stops a box's drawing short of its right side (a card with a gutter beside it), `Box.InsetX` draws it inside both sides (an option's fill inside a track), `Box.Focused` rings it as a focused control is ringed — one ring around a control made of several nodes (a `kit.Segmented`'s track), the controls inside drawing none of their own in a GUI. Terminals draw nothing for it, so mark the
 node another way there as well (bold, a glyph). `Box.Flat` squares the two

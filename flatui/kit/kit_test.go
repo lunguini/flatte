@@ -906,7 +906,7 @@ func TestListRowWeights(t *testing.T) {
 		bold bool
 	}{
 		{ListRow{Title: "a"}, false},
-		{ListRow{Title: "a", Selected: true, Active: true}, true},
+		{ListRow{Title: "a", Selected: true, Active: true}, false},
 		{ListRow{Title: "a", Selected: true, Active: true, Plain: true}, false},
 		{ListRow{Title: "a", Plain: true, Strong: true}, true},
 	} {

@@ -326,6 +326,7 @@ func (th theme) edgeColor(b layout.Box) rgba {
 // band, with the background filling inside it; the first box of an overlay
 // layer is a raised surface; a selected box is highlighted first.
 func (p *painter) box(op layout.BoxOp) {
+	op.Box = p.th.lk.selectionBox(op.Box)
 	raised := p.inLayer && op.Rect == p.layer
 	p.inLayer = false
 	if bd := op.Box.Backdrop; bd != nil && bd.Source != nil {

@@ -68,9 +68,10 @@ type ListRow struct {
 	// TitleColor colors the title (and dims the icon with it) while the row
 	// stays clickable: secondary files, disabled-grey ignored entries.
 	TitleColor layout.TextColor
-	// Plain keeps a selected row's title at the weight of the others' (its
-	// background marks it); Strong makes a row's title bold, selected or not.
-	Plain, Strong bool
+	// Plain is retained for compatibility. Selection always keeps the label weight.
+	Plain bool
+	// Strong makes a row's title bold, selected or not.
+	Strong bool
 	// Italic sets the title in italics (a placeholder, a preview).
 	Italic bool
 	// KeepEnd keeps that many bytes at the end of a cut-off title (a file's
@@ -168,17 +169,15 @@ func (r ListRow) Layout() layout.Node {
 	}
 	kids = append(kids, r.Leading...)
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
-	strong := r.Strong
 	if r.Selected && r.Active { // readable on the strong selection, dimmed or not
 		title.Color = layout.ColorDefault
-		strong = strong || !r.Plain
 	}
 	runs := r.Runs
 	switch {
 	case r.Code:
-		title.Role, title.Bold = layout.TextCode, strong
+		title.Role, title.Bold = layout.TextCode, r.Strong
 		runs = codeRuns(runs)
-	case strong:
+	case r.Strong:
 		title.Role = layout.TextStrong
 	}
 	label := layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd}

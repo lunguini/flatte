@@ -145,6 +145,7 @@ func (p Popover) Layout() layout.Node {
 func (p Popover) list() layout.Node {
 	rows := slices.Clone(p.Rows)
 	for i := range rows {
+		rows[i].Active = true                             // an open menu owns its selection
 		rows[i].natural = p.Width.Kind == layout.SizeAuto // as wide as the titles
 		rows[i].Menu = rows[i].Menu || !p.Tight
 	}

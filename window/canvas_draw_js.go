@@ -33,6 +33,7 @@ type canvasImage struct {
 }
 
 type canvasPainter struct {
+	lk         look
 	ctx        js.Value
 	theme      Theme
 	text       canvasTextLayout
@@ -57,7 +58,7 @@ type canvasPainter struct {
 func newCanvasPainter(ctx js.Value, th Theme) *canvasPainter {
 	th = th.over(Dark())
 	txt := canvasTextLayout{ctx: ctx, theme: th}
-	p := &canvasPainter{ctx: ctx, theme: th, text: txt, metrics: txt.metrics(), scale: 1, images: map[image.Image]*canvasImage{}}
+	p := &canvasPainter{ctx: ctx, theme: th, lk: th.look(), text: txt, metrics: txt.metrics(), scale: 1, images: map[image.Image]*canvasImage{}}
 	return p
 }
 
@@ -300,6 +301,7 @@ func (p *canvasPainter) fillBox(box layout.Box, r layout.PointRect, c color.Colo
 }
 
 func (p *canvasPainter) box(op layout.BoxOp) {
+	op.Box = p.lk.selectionBox(op.Box)
 	raised := p.inLayer && op.Rect == p.layer
 	p.inLayer = false
 	if op.Box.Focused { // last, around all of it

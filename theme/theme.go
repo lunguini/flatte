@@ -37,6 +37,10 @@ type Theme struct {
 	// filled with the Tint wash and no outline (the default), or
 	// outlined in ControlBorder.
 	Controls ControlStyle
+
+	// HideSelectionEdge hides the leading stroke on active list and tree
+	// selections. This changes neither the wash nor the row's geometry.
+	HideSelectionEdge bool
 }
 
 // ControlStyle is how a window draws fields, secondary buttons and
@@ -81,10 +85,10 @@ type Palette struct {
 	Hover       color.NRGBA // translucent wash under the pointer
 	Pressed     color.NRGBA // translucent wash while pressed, or toggled on
 
-	// Selection is one role, the accent's tint over the content (derived
-	// from the accent): a selected row, a menu's highlighted row, a picked
-	// card. SelectionActive is the focused list's, SelectionInactive a
-	// lighter step of the same hue for a list without focus.
+	// RowTint is composited over the actual row surface in windows. RowEdge
+	// is the solid leading mark. Cells and text selection use the opaque
+	// selection colors independently.
+	RowTint, RowEdge  color.NRGBA
 	SelectionActive   color.NRGBA // the selected row in the focused pane
 	SelectionInactive color.NRGBA // the selected row in a pane without focus
 	TextSelection     color.NRGBA // selected text
@@ -407,6 +411,7 @@ func (t paletteTable) build(dark bool) Palette {
 			t.ANSI[12].forAppearance(dark), t.ANSI[13].forAppearance(dark), t.ANSI[14].forAppearance(dark), t.ANSI[15].forAppearance(dark),
 		},
 	}, t.Accent.forAppearance(dark), dark) // the accent family derives from the one pair, as a seed's does
+	p.duetRows(dark)
 	deriveSyntaxExtras(&p)
 	return p
 }
