@@ -224,7 +224,7 @@ func (s Select) layoutWithButton(button layout.Button, segmented bool) layout.No
 	rows := all.Rows(strings.TrimSuffix(optionPrefix(id), ":"), func(i int, highlighted bool) layout.Node {
 		// A window marks the chosen option with a check (the row's
 		// selection fill is the highlight); a terminal, which draws no
-		// fill, marks the highlight "> " and sets the chosen one bold.
+		// fill, marks the highlight ">" and the choice with a check.
 		o := s.shown[i]
 		marker := layout.Icon{Name: layout.IconBlank, Text: "  "}
 		if highlighted {
@@ -232,11 +232,18 @@ func (s Select) layoutWithButton(button layout.Button, segmented bool) layout.No
 		}
 		if o == s.selected {
 			marker.Name = layout.IconCheck
+			marker.Text = "✓" + marker.Text
+		} else {
+			marker.Text = " " + marker.Text
 		}
-		marker.W = layout.Points(22).Cells(2) // the check and a space before the name (a terminal: "> ")
+		// Center the mark in the whole space from the fill edge to the label.
+		marker.W = layout.MenuRowSize().Cells(3)
 		// A menu's row: its height the design's (layout.MenuRowSize), as
 		// every popover's rows are.
-		row := layout.Row{NodeBase: layout.NodeBase{H: layout.MenuRowSize(), ItemPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{marker, layout.Label{Text: s.options[o], Style: layout.TextStyle{Bold: o == s.selected}, Truncate: true}}}
+		row := layout.Row{NodeBase: layout.NodeBase{H: layout.MenuRowSize(), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{
+			marker, layout.Label{Text: s.options[o], Truncate: true},
+			&layout.Spacer{NodeBase: layout.NodeBase{W: layout.ControlInsetSize().Cells(0)}},
+		}}
 		if segmented {
 			// Segmented's option IDs are also used by its wide layout.
 			row.ID = kit.OptionID(id, o)

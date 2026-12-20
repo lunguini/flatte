@@ -39,7 +39,7 @@ func (s Segmented) Layout() layout.Node {
 		style := layout.TextStyle{Color: layout.ColorSecondary}
 		box := layout.Box{Round: true, Interactive: !s.Disabled, InsetX: SegmentInset, InsetY: SegmentInset}
 		if chosen {
-			style = layout.TextStyle{Role: layout.TextStrong, Color: layout.ColorOnAccent}
+			style = layout.TextStyle{Color: layout.ColorOnAccent}
 			box = layout.Box{Round: true, Fill: layout.FillAccent, InsetX: SegmentInset, InsetY: SegmentInset}
 			if s.Disabled {
 				box.Fill = layout.FillSelectionInactive

@@ -89,3 +89,26 @@ func TestSettingWiderControlNeverOverlapsTheText(t *testing.T) {
 		t.Errorf("at 440 the control %+v is not under the text", ctl)
 	}
 }
+
+func TestSettingWithoutRowResets(t *testing.T) {
+	for _, stack := range []bool{false, true} {
+		row := Setting{NoReset: true, Name: "Font", Stacked: stack, Control: layout.Input{NodeBase: layout.NodeBase{ID: "field", W: layout.Grow(1), H: layout.ControlSize()}}}
+		card := Section{ID: "card", Card: true, Children: []layout.Node{row.Layout()}}
+		scene := layout.LayoutScene(layout.Col{Children: []layout.Node{card.Layout()}}, 600, 300, points)
+		c, f := scene.Rects["card"], scene.Rects["field"]
+		if right := c.X + c.W - f.X - f.W; right != 2*points.Step {
+			t.Errorf("stacked %v, right %v", stack, right)
+		}
+		if stack && (f.X != 2*points.Step || c.H-f.Y-f.H != points.Step+4) {
+			t.Errorf("stacked field %+v in %+v", f, c)
+		}
+	}
+}
+
+func TestResetKeyboardFocus(t *testing.T) {
+	a := Action{ID: "reset", Focused: true}
+	r := a.LayoutReset().(layout.Row)
+	if !r.Box.Focused || !r.Box.Pill || r.Children[1].(layout.Icon).Style.Color != layout.ColorAccent {
+		t.Errorf("reset focus missing: %+v", r)
+	}
+}

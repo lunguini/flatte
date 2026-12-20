@@ -25,8 +25,7 @@ const (
 	// TextMeta is secondary information beside or under a name: paths,
 	// counts, a row's second line (Meta, secondary color).
 	TextMeta
-	// TextStrong is body text that needs weight: the active tab, a
-	// selected row's name, a setting's name.
+	// TextStrong is body text that needs weight: a setting's name, for example.
 	TextStrong
 	// TextPageTitle is a page's one heading (PageTitle).
 	TextPageTitle

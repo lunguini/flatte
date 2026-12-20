@@ -192,7 +192,7 @@ func TestSnapshotDrawsScene(t *testing.T) {
 			t.Errorf("scale %v: border drawn away from the card's edge", scale)
 		}
 		// The focused input is outlined in the focus color.
-		if !region(img, layout.PointRect{X: in.X + in.W/2, Y: in.Y, W: 1, H: 2}, scale, toColor(darkTheme.caret), 40) {
+		if !region(img, layout.PointRect{X: in.X + in.W/2, Y: in.Y, W: 1, H: 2}, scale, toColor(darkTheme.lk.focus), 40) {
 			t.Errorf("scale %v: focused input has no focus outline", scale)
 		}
 		// Glyphs: the title draws something other than background.

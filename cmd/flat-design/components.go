@@ -255,19 +255,20 @@ func structureSection(s *State, w int) layout.Node {
 		return h.Layout()
 	}
 	settings := kit.Section{Title: "Editor", Card: true, Children: []layout.Node{
-		kit.Setting{ID: "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.",
+		kit.Setting{NoReset: true, ID: "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.",
 			Control: s.wrap.Layout(idWrap, layout.ToggleSwitch, "", f(idWrap))}.Layout(),
-		kit.Setting{ID: "set:indent", Name: "Indent with", Modified: s.indent.Selected() != 1, NameTip: "Changed from 2 spaces",
+		kit.Setting{NoReset: true, ID: "set:indent", Name: "Indent with", Modified: s.indent.Selected() != 1, NameTip: "Changed from 2 spaces",
 			Control: s.indent.LayoutSegmented(kit.Segmented{ID: idIndent, Focused: f(idIndent)})}.Layout(),
-		kit.Setting{ID: "set:font", Name: "Font", Control: fontField(s)}.Layout(),
-		kit.Setting{ID: "set:edge", Name: "Show selection edge", Control: s.selectionEdge.Layout(idEdge, layout.ToggleSwitch, "", f(idEdge))}.Layout(),
-		kit.Setting{ID: "set:reset", Control: layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
+		kit.Setting{NoReset: true, ID: "set:font", Name: "Font", Control: fontField(s)}.Layout(),
+		kit.Setting{NoReset: true, ID: "set:edge", Name: "Show selection edge", Control: s.selectionEdge.Layout(idEdge, layout.ToggleSwitch, "", f(idEdge))}.Layout(),
+		kit.Setting{NoReset: true, ID: "set:reset", Stacked: true, Control: layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 1}, Children: []layout.Node{
+			layout.NewSpacer(),
 			layout.Button{NodeBase: layout.NodeBase{ID: "reset"}, Label: "Reset…"},
 			layout.Button{NodeBase: layout.NodeBase{ID: "defaults"}, Label: "Defaults", Plain: true},
 		}}}.Layout(),
 	}}
 	plain := func(name string) layout.Node {
-		return kit.Setting{Name: name, Control: layout.Toggle{Kind: layout.ToggleSwitch, Checked: true}}.Layout()
+		return kit.Setting{NoReset: true, Name: name, Control: layout.Toggle{Kind: layout.ToggleSwitch, Checked: true}}.Layout()
 	}
 	return section("sec:structure", "Structure", "The frame an app is built in: tabs, pane headers, sections, settings and rules.",
 		specimen("Tabs", "Open documents or views; the active one stands on its pane.", w,
@@ -291,7 +292,7 @@ func structureSection(s *State, w int) layout.Node {
 				kit.Setting{Name: "Tab size", Modified: true, Control: kit.Segmented{Options: []string{"2", "4", "8"}, Selected: 2}.Layout(), Reset: kit.ResetAction("set:reset:tabs", "Reset to 4")}.Layout(),
 			}}.Layout()},
 			state{caption: "Stacked", w: 30, fill: true, node: kit.Section{Card: true, Children: []layout.Node{
-				kit.Setting{Name: "Font", Description: "The editor's typeface.", Stacked: true, Control: layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(20)}, Value: "Menlo"}}.Layout(),
+				kit.Setting{NoReset: true, Name: "Font", Description: "The editor's typeface.", Stacked: true, Control: layout.Input{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Value: "Menlo"}}.Layout(),
 			}}.Layout()},
 		),
 		specimen("Rule", "A line between parts: a hairline, or a rule.", w,

@@ -39,7 +39,7 @@ func TestSyntaxColorsMeetContrastInEveryPalette(t *testing.T) {
 		name  string
 		theme Theme
 	}{
-		{"blue", Default()},
+		{"duet", Default()},
 		{"teal", Default().With(Seeds{Accent: &teal})},
 		{"violet", Default().With(Seeds{Accent: &violet})},
 		{"graphite", Default().With(Seeds{Accent: &graphite})},
@@ -478,7 +478,7 @@ func TestAccentFillLabelReads(t *testing.T) {
 						t.Errorf("%s: OnAccent on the %s is %.2f:1", name, bg, r)
 					}
 				}
-				if b.Name == "duet" && a == nil {
+				if b.Name == "flatte" && a == nil {
 					if fill != p.RowEdge || fill == p.Accent || (p.OnAccent == onFillLight) == ap.dark {
 						t.Errorf("%s: expected turquoise controls and distinct pink accent, got %+v on %+v", name, p.OnAccent, fill)
 					}
@@ -523,5 +523,12 @@ func TestRowTintReadability(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestDuetDefault(t *testing.T) {
+	d, ok := ByName("duet")
+	if !ok || Default() != d {
+		t.Fatal("default should use Duet")
 	}
 }

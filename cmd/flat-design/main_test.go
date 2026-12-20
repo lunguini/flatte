@@ -285,7 +285,7 @@ func TestDialsRestyleLive(t *testing.T) {
 	}
 	press(t, d, kit.OptionID(idDensity, 0))
 	char(d, 'r') // subtle → round
-	char(d, 'a') // blue → royal
+	char(d, 'a') // default → royal
 	s := d.State()
 	want := theme.Default().With(theme.Seeds{Density: theme.Compact, Roundness: theme.Round, Accent: &accents[1].pair})
 	if s.dial(dialDensity) != 0 || s.dial(dialShape) != 2 || s.dial(dialAccent) != 1 || s.theme.Size != want.Size || s.theme.Radius != want.Radius || s.theme.Dark.Accent != want.Dark.Accent {

@@ -112,7 +112,7 @@ func TestThemeSpacingFollowsDensity(t *testing.T) {
 	if step != 8 || in != (layout.Insets{Vertical: 4, Horizontal: 12, Panel: 12}) {
 		t.Fatalf("regular spacing %v %+v", step, in)
 	}
-	if sizes != (ds.Sizes{Row: 26, Control: 34, Bar: 42, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 16}) {
+	if sizes != (ds.Sizes{Row: 26, Control: 34, Bar: 42, Tab: 36, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 16}) {
 		t.Fatalf("regular sizes %+v", sizes)
 	}
 	compact := ds.Default().With(ds.Seeds{Density: ds.Compact})

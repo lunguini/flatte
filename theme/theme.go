@@ -219,9 +219,10 @@ type TextSpec struct {
 
 // Sizes are the heights components share, in points.
 type Sizes struct {
-	Row     float64 // list, tree, quick-open and tab rows
+	Row     float64 // list, tree, quick-open rows
 	Control float64 // buttons, fields, segmented controls
-	Bar     float64 // pane headers, tab strips, toolbars
+	Bar     float64 // pane headers and toolbars
+	Tab     float64 // tab strips
 	Header  float64 // the window header strip
 	Icon    float64 // icons in rows, tabs and buttons (layout.IconSize)
 	// MenuRow is a popover's or menu's row (a quick open's, a dropdown's,
@@ -271,15 +272,17 @@ func (t *Theme) Palette(dark bool) *Palette {
 
 // Default is Flatte's theme: warm stone-grey surfaces that rise toward the
 // work by lightness in both appearances (the window ground darkest,
-// panes, groups and popovers each a step lighter), a vivid modern blue
-// accent (#245ADB on light,
-// #58A6FF on dark, its hover, focus, selection and info derived from it
-// as an app's own accent seed would be), filled controls, regular
+// panes, groups and popovers each a step lighter), turquoise controls,
+// pink focus and accent text, regular
 // density and subtly rounded corners. Its text reads at IntelliJ New UI
 // levels or above: body text about 19:1 (light) and 14.6:1 (dark),
 // secondary text above 9:1, code at 7:1 or more, comments above 6.5:1 and
 // disabled text above 3:1 on the content surface.
-func Default() Theme {
+func Default() Theme { return defaultTheme }
+
+var defaultTheme = duet()
+
+func blue() Theme {
 	return Theme{
 		Light: light(),
 		Dark:  dark(),

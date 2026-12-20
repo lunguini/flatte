@@ -133,7 +133,7 @@ type Token int
 const (
 	TokenRow          Token = iota + 1 // list, tree and tab rows (26pt regular)
 	TokenControl                       // buttons, fields, segmented controls (34)
-	TokenBar                           // pane headers, tab strips, toolbars (42)
+	TokenBar                           // pane headers, toolbars (42)
 	TokenHeader                        // the window header strip (48)
 	TokenIcon                          // an icon's width in rows, tabs and buttons (16)
 	TokenMenuRow                       // popover and menu rows (30)
@@ -144,14 +144,16 @@ const (
 	TokenSwitchHeight                  // a switch's track height (16)
 	TokenCardInset                     // a card's content inset from its edges (16)
 	TokenCardRowInset                  // a picked card row's content inset in its fill: CardInset − MenuInset (10)
+	TokenTab                           // tab strips (36)
 	tokenEnd
 )
 
-// RowSize, ControlSize, BarSize and HeaderSize are the design system's
+// RowSize, ControlSize, BarSize, TabSize and HeaderSize are the design system's
 // heights as Sizes (SizeToken); IconSize is an icon's width.
 func RowSize() Size     { return Size{Kind: SizeToken, Value: int(TokenRow)} }
 func ControlSize() Size { return Size{Kind: SizeToken, Value: int(TokenControl)} }
 func BarSize() Size     { return Size{Kind: SizeToken, Value: int(TokenBar)} }
+func TabSize() Size     { return Size{Kind: SizeToken, Value: int(TokenTab)} }
 func HeaderSize() Size  { return Size{Kind: SizeToken, Value: int(TokenHeader)} }
 func IconSize() Size    { return Size{Kind: SizeToken, Value: int(TokenIcon)} }
 
@@ -191,6 +193,8 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.Control
 	case TokenBar:
 		return s.Bar
+	case TokenTab:
+		return s.Tab
 	case TokenHeader:
 		return s.Header
 	case TokenIcon:

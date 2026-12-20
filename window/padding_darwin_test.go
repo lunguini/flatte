@@ -79,7 +79,7 @@ func TestWindowDefaultPaddingFieldAndCaret(t *testing.T) {
 		h.mouse(x, outer.Y+outer.H/2, flatte.MouseLeft, flatte.MouseRelease, 0)
 	}
 
-	if !region(img, layout.PointRect{X: outer.X + outer.W/2, Y: outer.Y, W: 1, H: 2}, 2, toColor(darkTheme.caret), 40) {
+	if !region(img, layout.PointRect{X: outer.X + outer.W/2, Y: outer.Y, W: 1, H: 2}, 2, toColor(darkTheme.lk.focus), 40) {
 		t.Fatal("padded field bezel was clipped away")
 	}
 	if !region(img, input.Rect, 2, toColor(darkTheme.text), 40) {

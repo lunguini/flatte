@@ -69,8 +69,7 @@ type Tabs struct {
 	// otherwise), a fill of its own on an unfilled strip, with a wider
 	// plain gap (DetachedTabGap) between them.
 	Ground layout.Fill
-	// Plain keeps the active tab's name at the weight of the others': its
-	// edge and color mark it. (A terminal draws no edge; leave it bold there.)
+	// Plain is retained for compatibility. Active labels always keep their weight.
 	Plain bool
 	// Unfocused marks the active tab's edge in the neutral FillBorder
 	// instead of the accent: the strip's pane does not have focus, so
@@ -163,7 +162,7 @@ func (t Tabs) Layout() layout.Node {
 		filled.Fill = true
 		filled.AutoFill = false
 		fallback := layout.Col{
-			NodeBase: layout.NodeBase{ID: t.ID + ".fill", W: layout.Grow(1), H: layout.BarSize(), NoPadding: true},
+			NodeBase: layout.NodeBase{ID: t.ID + ".fill", W: layout.Grow(1), H: layout.TabSize(), NoPadding: true},
 			Align:    layout.AlignStretch,
 			Children: []layout.Node{filled.layout(false)},
 		}
@@ -230,7 +229,7 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 		box = layout.Box{}
 	}
 	box.ReportLeave = t.Held > 0
-	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.BarSize(), Box: box, Access: layout.Access{Role: layout.AccessTabGroup}}, Align: layout.AlignStretch, Children: kids}
+	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.TabSize(), Box: box, Access: layout.Access{Role: layout.AccessTabGroup}}, Align: layout.AlignStretch, Children: kids}
 }
 
 // insertLine is InsertAt's accent bar, w points wide.
@@ -298,10 +297,7 @@ func (t Tabs) tab(tab Tab, active bool) layout.Node {
 	box := layout.Box{Fill: t.Ground, Wash: layout.FillInactive, Interactive: !active, Round: true, Flat: layout.SideBottom}
 	if active {
 		box.Wash = layout.FillNone
-		style = layout.TextStyle{Role: layout.TextStrong}
-		if t.Plain {
-			style = layout.TextStyle{Color: layout.ColorPrimary}
-		}
+		style.Color = layout.ColorPrimary
 		box.Edge = layout.SideTop
 		if t.Ground == layout.FillNone {
 			box.Fill = layout.FillContent

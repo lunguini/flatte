@@ -1,4 +1,4 @@
-  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Default ▾ ]  Mode [ System ▾ ]       
                                                                                                                         
   FOUNDATIONS                                                                                                          █
                                                                                                                        █
@@ -24,9 +24,9 @@
                                    TextMuted         #59544d    7.4:1           TextMuted         #aba49a    6.6:1     ░
                                                                                                                        ░
                               ACCENT AND SELECTION                         ACCENT AND SELECTION                        ░
-                                   Accent            #245adb    5.8:1           Accent            #58a6ff    6.4:1     ░
-                                   AccentFill        #245adb    5.8:1           AccentFill        #0064bb    2.7:1     ░
-                                   Focus             #245adb    5.8:1           Focus             #58a6ff    6.4:1     ░
+                                   Accent            #bf005d    6.1:1           Accent            #ff589b    5.5:1     ░
+                                   AccentFill        #007c75    5.0:1           AccentFill        #30c2b8    7.4:1     ░
+                                   Focus             #ef227d    4.0:1           Focus             #ef227d    4.0:1     ░
                                    RowTint           #c6f4ee    1.2:1           RowTint           #1a4946    1.6:1     ░
                                    RowEdge           #007c75    5.0:1           RowEdge           #30c2b8    7.4:1     ░
                                                                                                                        ░
@@ -35,6 +35,6 @@
                                    ControlBorder     #8a8378    3.7:1           ControlBorder     #7a7469    3.5:1     ░
                                                                                                                        ░
                               STATUS                                       STATUS                                      ░
-                                   Info              #245adb    5.8:1           Info              #58a6ff    6.4:1     ░
+                                   Info              #006e69    6.0:1           Info              #30c2b8    7.4:1     ░
                                    Success           #17732f    5.9:1           Success           #4cc06a    7.0:1     ░
                                    Warning           #975e00    5.3:1           Warning           #e3a83b    7.7:1     ░

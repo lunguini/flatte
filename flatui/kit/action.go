@@ -15,6 +15,7 @@ type Action struct {
 	Icon    layout.IconName
 	Glyph   string // the terminal spelling ("": the icon's glyph); IconNone also draws it as window text
 	Tooltip string
+	Focused bool             // keyboard focus rings the action and accents its glyph
 	Color   layout.TextColor // of the icon (the default: secondary)
 	// Bleed puts the icon's box on the node's edges, so its ink lines up
 	// with the text above and below it, and its hover wash reaches out
@@ -28,11 +29,14 @@ func (a Action) Layout() layout.Node {
 	if c == layout.ColorDefault {
 		c = layout.ColorSecondary
 	}
+	if a.Focused {
+		c = layout.ColorAccent
+	}
 	g := a.Glyph
 	if g == "" {
 		g = glyph(a.Icon)
 	}
-	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Interactive: a.ID != ""}}
+	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Focused: a.Focused, Interactive: a.ID != ""}}
 	inset := layout.Points(actionTextInsetPoints).Cells(0)
 	if a.Bleed {
 		nb.W, nb.Box.Bleed = layout.Points(actionIconPoints).Cells(2), layout.Points((actionPoints-actionIconPoints)/2).Cells(0)
@@ -68,7 +72,7 @@ const (
 
 // ToggleButton is an on/off button with a short label or an icon — a find
 // bar's match case: in a window a control-sized square, selected while On,
-// with the hover wash under it; in a terminal its label, strong while On.
+// with the hover wash under it; in a terminal its label, in the primary color while On.
 // Focused draws the focus look. Its node ID is ID: clicks arrive on it,
 // and flipping On (on a click, or Space or Enter while focused) is the
 // app's.
@@ -89,11 +93,11 @@ type ToggleButton struct {
 func (t ToggleButton) Layout() layout.Node {
 	// Off it is bare (the hover wash says it is a button); on, it is
 	// pressed in: the Inset wash, darker than what it sits on, under
-	// strong text.
+	// primary text.
 	style := layout.TextStyle{Color: layout.ColorSecondary}
 	box := layout.Box{Round: true, Interactive: t.ID != ""}
 	if t.On {
-		style = layout.TextStyle{Role: layout.TextStrong}
+		style.Color = layout.ColorPrimary
 		box.Fill = layout.FillInset
 	}
 	nb := layout.NodeBase{ID: t.ID, W: layout.ControlSize(), H: layout.ControlSize(), Tooltip: t.Tooltip, Box: box}

@@ -31,6 +31,9 @@ type Setting struct {
 	// the value is not its default. Clicks arrive on its ID; putting the
 	// default back is the app's.
 	Reset layout.Node
+	// NoReset omits the reserved space in forms that never offer a row reset.
+	// A supplied Reset always takes precedence.
+	NoReset bool
 	// ControlW is the control column's width beside the text, in points
 	// (a terminal: a cell per 8; zero: SettingControlW). A control wider
 	// than the column widens it; a row too narrow for the column and
@@ -53,14 +56,20 @@ func (s Setting) Layout() layout.Node {
 	if s.Modified {
 		name.Color, tip = layout.ColorAccent, s.NameTip
 	}
-	text := []layout.Node{layout.Label{NodeBase: layout.NodeBase{Tooltip: tip}, Text: s.Name, Style: name, Wrap: true}}
+	var text []layout.Node
+	if s.Name != "" {
+		text = append(text, layout.Label{NodeBase: layout.NodeBase{Tooltip: tip}, Text: s.Name, Style: name, Wrap: true})
+	}
 	if s.Description != "" {
 		text = append(text, layout.Label{Text: s.Description, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true})
 	}
-	// The gutter is always there: only the reset in it comes and goes. It
+	// Reserve the gutter across edits unless the form opts out. It
 	// is the control's height, level with the control: beside it on a row
 	// that stacks.
 	gutter := emptyGutter()
+	if s.NoReset && s.Reset == nil {
+		gutter.W = layout.Points(0).Cells(0)
+	}
 	if s.Reset != nil {
 		gutter.Children = []layout.Node{
 			layout.NewSpacer(), s.Reset, layout.NewSpacer(),
@@ -70,7 +79,7 @@ func (s Setting) Layout() layout.Node {
 	stacked := func() layout.Node {
 		col := append([]layout.Node(nil), text...)
 		if s.Control != nil {
-			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: 1, NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control}})
+			col = append(col, layout.Row{NodeBase: layout.NodeBase{PadTop: min(len(text), 1), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{s.Control}})
 		}
 		// The gutter is level with a stacked control, at the bottom; with
 		// no control the text is centred beside it, as a row's is.
@@ -78,9 +87,19 @@ func (s Setting) Layout() layout.Node {
 		if s.Control == nil {
 			align = layout.AlignCenter
 		}
-		return layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: align, Children: []layout.Node{
+		row := layout.Row{NodeBase: layout.NodeBase{ID: s.ID, W: layout.Grow(1), NoPadding: true, Access: s.access()}, Align: align, Children: []layout.Node{
 			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 1, PadRight: 1}, Children: col},
 			gutter,
+		}}
+		if s.Control == nil {
+			return row
+		}
+		// The text line includes room above its ink. A stacked control's
+		// bezel reaches its bottom edge, so balance it below the whole row
+		// (including the reset, which must stay level with the control).
+		row.ID, row.Access = "", layout.Access{}
+		return layout.Col{NodeBase: layout.NodeBase{ID: s.ID, Access: s.access(), W: layout.Grow(1), NoPadding: true}, Children: []layout.Node{row,
+			&layout.Spacer{NodeBase: layout.NodeBase{H: layout.Points(4).Cells(0)}},
 		}}
 	}
 	if s.Stacked || s.Control == nil {
@@ -112,7 +131,7 @@ func (s Setting) Layout() layout.Node {
 	need := layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{
 		&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(least).Cells(cells(least))}},
 		column,
-		&layout.Spacer{NodeBase: layout.NodeBase{W: layout.Points(settingGutterW).Cells(3)}},
+		&layout.Spacer{NodeBase: layout.NodeBase{W: gutter.W}},
 	}}
 	return layout.Fit{Preferred: side, Fallback: stacked(), Measure: need}
 }
@@ -148,7 +167,14 @@ func WithGutter(n layout.Node) layout.Node {
 // with the reset icon, a wash at rest so it reads as a button in the
 // card's margin, tooltip the app's words ("Reset to default").
 func ResetAction(id, tooltip string) layout.Node {
-	b := Action{ID: id, Icon: layout.IconReset, Glyph: "↺", Tooltip: tooltip}.Layout().(layout.Row)
+	return Action{ID: id, Tooltip: tooltip}.LayoutReset()
+}
+
+// LayoutReset draws the action as a setting reset. It uses the reset icon
+// and glyph while keeping the action's focus, ID and tooltip.
+func (a Action) LayoutReset() layout.Node {
+	a.Icon, a.Glyph = layout.IconReset, "↺"
+	b := a.Layout().(layout.Row)
 	b.W, b.H = layout.Points(settingResetPoints).Cells(2), layout.Points(settingResetPoints).Cells(1)
 	b.Box.Pill, b.Box.Fill = true, layout.FillPressed
 	return b

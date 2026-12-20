@@ -61,7 +61,7 @@ func TestSelectLayoutAndClicks(t *testing.T) {
 	}
 	comp = layout.Compose(root(), 20, 6)
 	lines := strings.Split(ansi.Strip(comp.Frame), "\n")
-	if !strings.Contains(lines[1], "╭") || !strings.Contains(lines[2], "> Light") || !strings.Contains(lines[3], "  Dark") {
+	if !strings.Contains(lines[1], "╭") || !strings.Contains(lines[2], "✓> Light") || !strings.Contains(lines[3], "  Dark") {
 		t.Fatalf("open select:\n%s", strings.Join(lines, "\n"))
 	}
 	id, _ := comp.HitTest(3, 3)
@@ -318,5 +318,34 @@ func TestSelectOpenTriggerIsPressedNotFocused(t *testing.T) {
 	open := row.Children[0].(layout.Button)
 	if open.Focused || open.Label != "One" || open.Chevron != layout.IconChevronUp {
 		t.Fatalf("open trigger focused %v, label %q", open.Focused, open.Label)
+	}
+}
+
+func TestSelectCheckCentered(t *testing.T) {
+	var s Select
+	s.SetOptions([]string{"One", "Two"})
+	s.Open()
+	for _, step := range []float64{6, 8, 10} {
+		sc := layout.LayoutScene(layout.Col{Children: []layout.Node{s.Layout("choice", false)}}, 400, 240, layout.Metrics{Column: 8, Line: 19, Step: step, DefaultPadding: true})
+		var check, label layout.PointRect
+		for _, op := range sc.Ops {
+			switch v := op.(type) {
+			case layout.IconOp:
+				if v.Name == layout.IconCheck {
+					check = v.Rect
+				}
+			case layout.TextOp:
+				if v.Text == "One" {
+					label = v.Rect
+					if v.Style.Bold {
+						t.Error("selection adds bold")
+					}
+				}
+			}
+		}
+		row := sc.Rects["choice:option:0"]
+		if check.W == 0 || label.W == 0 || row.W == 0 || check.X*2+check.W != row.X+label.X {
+			t.Errorf("row %+v check %+v label %+v", row, check, label)
+		}
 	}
 }

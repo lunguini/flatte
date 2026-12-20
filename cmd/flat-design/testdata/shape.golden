@@ -1,4 +1,4 @@
-  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Blue ▾ ]  Mode [ System ▾ ]          
+  Flatte   Theme [ Flatte ▾ ]  Density [ Regular ▾ ]  Shape [ Subtle ▾ ]  Accent [ Default ▾ ]  Mode [ System ▾ ]       
                                                                                                                         
   FOUNDATIONS                                                                                                          █
                                                                                                                        █
@@ -29,12 +29,12 @@
                                                                                                                        ░
                             TOKEN          VALUE    SCALE           USE                                                ░
                             ────────────────────────────────────────────────────────────────────────────────────────   ░
-                            row            26pt                     list, tree and tab rows                            ░
+                            row            26pt                     list and tree rows                                 ░
                             control        34pt                     buttons, fields                                    ░
-                            bar            42pt                     pane headers, tab strips                           ░
+                            tab            36pt                     tab strips                                         ░
+                            bar            42pt                     pane headers, toolbars                             ░
                             header         48pt                     the window header                                  ░
                             icon           16pt                     icons in rows                                      ░
                             menu-row       30pt                     popover and menu rows                              ░
                             menu-inset     6pt                      a popover's list inset                             ░
                             control-inset  12pt                     a control's label from its sides                   ░
-                            check          14pt                     a checkbox's or a radio's square                   ░

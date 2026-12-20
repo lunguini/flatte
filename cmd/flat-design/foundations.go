@@ -152,7 +152,7 @@ func shapePage(t *theme.Theme, pageW int, g bool) layout.Node {
 			bar("space-1", sp[0], "icon to label"), bar("space-2", sp[1], "items in a row"), bar("space-3", sp[2], "pane inset"),
 			bar("space-4", sp[3], "groups in a pane"), bar("space-5", sp[4], "sections"), bar("space-6", sp[5], "page margins")),
 		scale("Sizes", "The heights of rows, controls and bars, and an icon's size.",
-			bar("row", sz.Row, "list, tree and tab rows"), bar("control", sz.Control, "buttons, fields"), bar("bar", sz.Bar, "pane headers, tab strips"),
+			bar("row", sz.Row, "list and tree rows"), bar("control", sz.Control, "buttons, fields"), bar("tab", sz.Tab, "tab strips"), bar("bar", sz.Bar, "pane headers, toolbars"),
 			bar("header", sz.Header, "the window header"), bar("icon", sz.Icon, "icons in rows"),
 			bar("menu-row", sz.MenuRow, "popover and menu rows"), bar("menu-inset", sz.MenuInset, "a popover's list inset"),
 			bar("control-inset", sz.ControlInset, "a control's label from its sides"),

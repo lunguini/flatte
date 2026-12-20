@@ -34,7 +34,7 @@ func sample() layout.Node {
 // them through Metrics.Sizes.
 func TestComponentHeightsInPoints(t *testing.T) {
 	s := layout.LayoutScene(sample(), 600, 800, points)
-	for id, want := range map[string]float64{"head": 42, "tabs": 42, "t0": 42, "r0": 26, "r1": 26, "seg": 34} {
+	for id, want := range map[string]float64{"head": 42, "tabs": 36, "t0": 36, "r0": 26, "r1": 26, "seg": 34} {
 		if h := s.Rects[id].H; h != want {
 			t.Errorf("%s height %v, want %v", id, h, want)
 		}
@@ -43,6 +43,9 @@ func TestComponentHeightsInPoints(t *testing.T) {
 	m := points
 	m.Sizes = compact.Size
 	s = layout.LayoutScene(sample(), 600, 800, m)
+	if h := s.Rects["tabs"].H; h != 32 {
+		t.Errorf("compact tabs %v", h)
+	}
 	if h := s.Rects["r0"].H; h != compact.Size.Row {
 		t.Errorf("compact row %v", h)
 	}
@@ -212,7 +215,7 @@ func TestSectionCardInsets(t *testing.T) {
 }
 
 // The chosen option is the selection: the accent, inset in the lifted
-// track so a rim of track frames it, under on-accent strong text; the
+// track so a rim of track frames it, under on-accent text; the
 // others sit on the track and take hover. The control's focus lands on the
 // chosen option alone.
 func TestSegmentedChosenIsAccent(t *testing.T) {
@@ -227,6 +230,9 @@ func TestSegmentedChosenIsAccent(t *testing.T) {
 			t.Fatalf("option %d is %T, want a Button", i, o)
 		}
 		chosen := i == 1
+		if b.Style.Role != layout.TextBody || b.Style.Bold {
+			t.Errorf("option %d changes weight", i)
+		}
 		if b.Focused != chosen || b.Box.Selected {
 			t.Errorf("option %d: focused %v selected %v", i, b.Focused, b.Box.Selected)
 		}
@@ -878,7 +884,7 @@ func TestPlainTabsAreNotBold(t *testing.T) {
 	for _, plain := range []bool{false, true} {
 		row := Tabs{ID: "s", Plain: plain, Tabs: []Tab{{ID: "a", Label: "a"}}}.Layout().(layout.Row)
 		label := row.Children[0].(layout.Row).Children[0].(layout.Label)
-		if strong := label.Style.Role == layout.TextStrong; strong == plain {
+		if label.Style.Role == layout.TextStrong || label.Style.Bold {
 			t.Errorf("plain %v: style %+v", plain, label.Style)
 		}
 	}
@@ -986,7 +992,7 @@ func TestToggleButton(t *testing.T) {
 	if !selected["case"] || selected["word"] {
 		t.Errorf("inset = %v, want only the one that is on", selected)
 	}
-	if c := controls["case"]; !c.Plain || c.Label != "Aa" || c.Style.Role != layout.TextStrong || c.Focused {
+	if c := controls["case"]; !c.Plain || c.Label != "Aa" || c.Style.Role != layout.TextBody || c.Focused {
 		t.Errorf("case control = %+v", c)
 	}
 	if c := controls["word"]; c.Style.Color != layout.ColorSecondary || !c.Focused {
@@ -1320,5 +1326,19 @@ func TestMenuChevronMirrorsTheLeadingIcon(t *testing.T) {
 	}
 	if got := MenuChevron(true, layout.ColorSecondary).(layout.Row).Children[1].(layout.Icon); got.Name != layout.IconChevronUp || got.Text != "▴" {
 		t.Errorf("up chevron %+v", got)
+	}
+}
+
+func TestTabsKeepWeightWhenActive(t *testing.T) {
+	for _, active := range []int{0, 1} {
+		sc := layout.LayoutScene(layout.Col{Children: []layout.Node{Tabs{ID: "strip", Tabs: []Tab{{ID: "a", Label: "First"}, {ID: "b", Label: "Second"}}, Active: active}.Layout()}}, 500, 200, points)
+		if h := sc.Rects["strip"].H; h != 36 {
+			t.Errorf("strip height %v", h)
+		}
+		for _, op := range sc.Ops {
+			if text, ok := op.(layout.TextOp); ok && (text.Style.Bold || text.Style.Role == layout.TextStrong) {
+				t.Errorf("active %d changes weight of %s", active, text.Text)
+			}
+		}
 	}
 }

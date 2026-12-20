@@ -13,7 +13,7 @@ type Named struct {
 // (their published colors, conformed to the contrast checks where those
 // fall short), in a chooser's order.
 var builtin = []Named{
-	{"flatte", "Flatte's own: warm stone surfaces and a modern blue", Default()},
+	{"flatte", "Flatte's own: turquoise controls and pink focus on warm stone", Default()},
 	{"solarized", "Ethan Schoonover's low-contrast scheme, light and dark", Scheme{Light: SchemeColors{ //nolint:dupl // a color table, not repeated logic
 		Canvas: Hex("#fdf6e3"), Chrome: Hex("#eee8d5"), Content: Hex("#fdf6e3"), Field: Hex("#eee8d5"), Raised: Hex("#fdf6e3"),
 		Text: Hex("#586e75"), TextSecondary: Hex("#657b83"), TextMuted: Hex("#839496"), Accent: Hex("#268bd2"),
@@ -68,7 +68,7 @@ var builtin = []Named{
 	}}.Theme()},
 	{"neon", "Cyberpunk night: hot pink and cyan on deep purple, a soft glow at the focus", neon()},
 	{"cyberpunk", "Dark and cold: acid yellow and electric cyan on near-black steel, sharp corners", cyberpunk()},
-	{"duet", "Turquoise controls and pink focus on warm stone", duet()},
+	{"blue", "The original blue accent on warm stone", blue()},
 }
 
 const rowAlpha = 56 // 22% of 255
@@ -84,7 +84,7 @@ func (p *Palette) duetRows(dark bool) {
 // Duet keeps the logo's turquoise on controls and reserves pink for focus
 // and accent text. Both appearances use the same selection as Flatte.
 func duet() Theme {
-	t := Default().With(Seeds{Accent: &Pair{Light: Hex("#006E69"), Dark: Hex("#30C2B8")}})
+	t := blue().With(Seeds{Accent: &Pair{Light: Hex("#006E69"), Dark: Hex("#30C2B8")}})
 	t.Light.duetRows(false)
 	t.Dark.duetRows(true)
 	t.Light.AccentFill, t.Dark.AccentFill = t.Light.RowEdge, t.Dark.RowEdge
@@ -105,6 +105,9 @@ func Builtin() []Named {
 // does not matter); ok is false for a name Flatte does not know.
 func ByName(name string) (Theme, bool) {
 	n := normalizeName(name)
+	if n == "duet" {
+		n = "flatte"
+	} // original name of the default palette
 	for _, b := range builtin {
 		if n == "" && b.Name == "flatte" || b.Name == n {
 			return b.Theme, true
