@@ -4,6 +4,42 @@ Generated from [Conventional Commits](https://www.conventionalcommits.org/)
 by [release-please](https://github.com/googleapis/release-please); entries
 below the first release are automated.
 
+## [0.5.0](https://github.com/lunguini/flatte/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* native widget defaults, color schemes and document windows ([#46](https://github.com/lunguini/flatte/issues/46))
+* **flatui:** the default look is Duet (theme.ByName("blue") is the earlier one), with taller controls, bars and headers. layout.Sizes is gone (Metrics.Sizes is theme.Sizes), theme.Sizes.Popover is gone, kit.Tab is no longer comparable, and structs with new fields break unkeyed literals. Selected rows and tabs no longer turn bold. Route the mouse to an open Popup or Select with Captures instead of IsOpen, and pass LayoutEvent to an open Select.
+
+### Features
+
+* an appearance event, pointer shapes and idle pointer motion ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **flatui:** native text editing, menus, type-ahead and dismissal by default in every widget ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **flatui:** TabStrip, Popup and searchable selects ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **kit:** card sections, popovers, chips, settings rows and scrolling tab strips ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **layout:** scrolling by points, prose type, line bands, nodes under grid lines and mouse-target text ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* native widget defaults, color schemes and document windows ([#46](https://github.com/lunguini/flatte/issues/46)) ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* Sub scopes effects to a part of the state ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **theme:** color schemes, built-in themes and density everywhere, with Duet as the default ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **window:** tabbed and multiple document windows ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+
+
+### Bug Fixes
+
+* **flatui:** a multiple list starts selected when its rows come later ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+* **window:** panics in layout and drawing reach App.Panic ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+
+
+### Performance Improvements
+
+* **layout:** measure each container once per width ([8adbd85](https://github.com/lunguini/flatte/commit/8adbd852cae7d76d29c5c96b918b51042e46b987))
+
+
+### Build System
+
+* **window:** require flatte v0.4.0 ([#39](https://github.com/lunguini/flatte/issues/39)) ([b0a4184](https://github.com/lunguini/flatte/commit/b0a41848dbe51f3364dc0db1f30052aa3069c531))
+
 ## [0.4.0](https://github.com/lunguini/flatte/compare/v0.3.0...v0.4.0) (2026-11-19)
 
 
