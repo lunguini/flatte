@@ -34,6 +34,7 @@ type List struct {
 	multi  bool
 	chosen map[int]bool // the selection set, with multi
 	anchor int          // where a ⇧ extension starts, with multi
+	unset  bool         // multi, set before any item: the first ones choose the cursor's
 
 	// Label is item i's name, for type-to-select in Handle (nil: none).
 	Label func(i int) string
@@ -100,6 +101,10 @@ func (l *List) SetCount(n int) {
 		if i >= l.count {
 			delete(l.chosen, i)
 		}
+	}
+	if l.unset && l.count > 0 {
+		l.unset = false
+		l.chosen[l.cursor] = true
 	}
 }
 
@@ -218,9 +223,9 @@ func (l *List) Select(i int) {
 }
 
 // SetMultiple turns the selection set on or off (see Handle): on, it
-// starts as the selected item.
+// starts as the selected item (the first, once there are items).
 func (l *List) SetMultiple(on bool) {
-	l.multi, l.chosen = on, nil
+	l.multi, l.chosen, l.unset = on, nil, on && l.count == 0
 	if on {
 		l.chosen = map[int]bool{}
 		l.Select(l.cursor)

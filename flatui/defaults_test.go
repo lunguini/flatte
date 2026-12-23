@@ -548,3 +548,40 @@ func TestPopupCapturesDismissalGesture(t *testing.T) {
 		}
 	}
 }
+
+// SetMultiple before the rows arrive starts the set as the selected item
+// once they do, as SetMultiple after them does; the app's own empty set
+// afterwards stays empty.
+func TestSetMultipleBeforeTheRows(t *testing.T) {
+	var l List
+	l.SetMultiple(true)
+	l.SetCount(0) // still no rows
+	if len(l.Selection()) != 0 {
+		t.Fatal("an empty list has a selection")
+	}
+	l.SetCount(3)
+	if got := l.Selection(); !slices.Equal(got, []int{0}) || !l.IsSelected(l.Cursor()) {
+		t.Fatalf("list: selection %v, cursor %d", got, l.Cursor())
+	}
+	l.Handle("l", pressMod("l:0", flatte.ModSuper)) // ⌘-click takes it out
+	l.SetCount(5)
+	if got := l.Selection(); len(got) != 0 {
+		t.Fatalf("new rows brought back a cleared selection: %v", got)
+	}
+
+	var tb Table
+	tb.SetMultiple(true)
+	tb.SetRows([][]string{{"a"}, {"b"}})
+	if got := tb.Selection(); !slices.Equal(got, []int{0}) {
+		t.Fatalf("table: selection %v", got)
+	}
+
+	var off List
+	off.SetMultiple(true)
+	off.SetMultiple(false)
+	off.SetCount(2)
+	off.Select(1)
+	if got := off.Selection(); !slices.Equal(got, []int{1}) {
+		t.Fatalf("single again: selection %v", got)
+	}
+}

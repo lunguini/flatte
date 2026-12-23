@@ -936,9 +936,10 @@ flatui package flatui
   field List.<unexported> bool [order=8]
   field List.<unexported> map[int] bool [order=9]
   field List.<unexported> int [order=10]
-  field List.Label func(i int) string [order=11]
-  field List.RenderRow func(index int, selected bool) string [order=12]
-  struct List fields=13 comparable=false
+  field List.<unexported> bool [order=11]
+  field List.Label func(i int) string [order=12]
+  field List.RenderRow func(index int, selected bool) string [order=13]
+  struct List fields=14 comparable=false
   type Paginator struct
   field Paginator.<unexported> int [order=0]
   field Paginator.<unexported> int [order=1]
