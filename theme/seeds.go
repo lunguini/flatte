@@ -118,6 +118,14 @@ const codeContrast = 7.0
 // stands off the surface. Both are the accent's tint (one hue), mixed
 // from the content toward the accent no further than keeps Text at 4.5:1
 // on it.
+//
+// They hold for those opaque colors: a terminal's rows, and a window's
+// when the app set its own. The translucent wash a window draws otherwise
+// (Palette.RowFill) is not held to them. In the default theme it stands
+// off the content by 1.18:1 focused and 1.08:1 unfocused in light, 1.62:1
+// and 1.25:1 in dark. The focused row's mark is RowEdge, at 3:1 or more
+// (Check); an unfocused row, or any with Theme.HideSelectionEdge, has the
+// wash alone.
 const (
 	SelectionContrast         = 1.6
 	SelectionInactiveContrast = 1.3
@@ -198,6 +206,7 @@ func withAccent(p Palette, a color.NRGBA, dark bool) Palette {
 	}
 	p.SelectionActive = selectionTint(&p, a, SelectionContrast, selectionChroma)
 	p.SelectionInactive = selectionTint(&p, a, SelectionInactiveContrast, selectionInactiveChroma)
+	p.rowsDerived()
 	fillAccent(&p, dark)
 	return p
 }

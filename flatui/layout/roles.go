@@ -81,7 +81,8 @@ const (
 	// FillSelectionRaised is the selected row on a raised card in a pane
 	// without focus: the palette's SelectionInactive, which stands off a
 	// card and a popover as it does off the content (theme.
-	// SelectionInactiveContrast). Kept so callers need not know that.
+	// SelectionInactiveContrast), or a window's quieter wash (theme.
+	// Palette.RowFill). Kept so callers need not know that.
 	FillSelectionRaised
 	// FillTint is the palette's Tint: a quiet wash that shapes a group
 	// (a card of settings, of sessions) on any surface without an outline,

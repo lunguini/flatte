@@ -24,7 +24,10 @@ func (p Problem) String() string {
 
 // Check reports every text, status and control color that falls below
 // WCAG 2's floor on the surfaces it is meant for: 4.5:1 for text, 3:1 for
-// control outlines, the focus ring, syntax comments and punctuation.
+// control outlines, the focus ring, a selected row's edge, syntax comments
+// and punctuation. Text is read on selected rows as terminals and as
+// windows draw them. How far a row's fill stands off its surface is not
+// checked: see SelectionContrast.
 func (t Theme) Check() []Problem {
 	var out []Problem
 	for _, a := range []struct {
@@ -48,6 +51,17 @@ func (t Theme) Check() []Problem {
 			check("Text", p.Text, 4.5, map[string]c{"Lift over " + name: Over(p.Lift, bg), "Inset over " + name: Over(p.Inset, bg)})
 		}
 		check("TextSecondary", p.TextSecondary, 4.5, merge(surfaces, map[string]c{"Diff.Fold": p.Diff.Fold, "SelectionActive": p.SelectionActive}))
+		// A window's selected rows: their fill over the surfaces they sit on,
+		// and the focused one's leading edge (none beside an opaque fill).
+		rows := map[string]c{"Content": p.Content, "Chrome": p.Chrome, "Raised": p.Raised, "Tint over Content": Over(p.Tint, p.Content)}
+		for name, bg := range rows {
+			focused, unfocused := Over(p.RowFill(true), bg), Over(p.RowFill(false), bg)
+			check("Text", p.Text, 4.5, map[string]c{"focused row over " + name: focused, "unfocused row over " + name: unfocused})
+			check("TextSecondary", p.TextSecondary, 4.5, map[string]c{"focused row over " + name: focused})
+		}
+		if !t.HideSelectionEdge && p.RowEdge.A != 0 && p.RowFill(true) == p.RowTint {
+			check("RowEdge", p.RowEdge, 3, rows)
+		}
 		check("TextMuted", p.TextMuted, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content})
 		check("Accent", p.Accent, 4.5, map[string]c{"Chrome": p.Chrome, "Content": p.Content, "Raised": p.Raised})
 		fill := p.Fill()

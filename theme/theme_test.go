@@ -548,3 +548,87 @@ func TestBlueRowsAreBlue(t *testing.T) {
 		}
 	}
 }
+
+// RowFill is what a window draws: the derived wash, unless the app set
+// its own selection color and left the wash alone.
+func TestRowFillFollowsTheAppsSelection(t *testing.T) {
+	own, wash := Hex("#ffcc00"), Hex("#ff000080")
+	half := func(c color.NRGBA) color.NRGBA { c.A /= 2; return c }
+	for _, n := range Builtin() {
+		for _, base := range []Palette{n.Theme.Light, n.Theme.Dark} {
+			for _, c := range []struct {
+				name             string
+				edit             func(*Palette)
+				active, inactive color.NRGBA
+			}{
+				{"as derived", func(*Palette) {}, base.RowTint, half(base.RowTint)},
+				{"own active", func(p *Palette) { p.SelectionActive = own }, own, base.SelectionInactive},
+				{"own inactive", func(p *Palette) { p.SelectionInactive = own }, base.RowTint, own},
+				{"own tint", func(p *Palette) { p.RowTint = wash }, wash, half(wash)},
+				{"own tint and active", func(p *Palette) { p.RowTint, p.SelectionActive = wash, own }, wash, half(wash)},
+				{"no tint", func(p *Palette) { p.RowTint = color.NRGBA{} }, base.SelectionActive, base.SelectionInactive},
+			} {
+				p := base
+				c.edit(&p)
+				if a, i := p.RowFill(true), p.RowFill(false); a != c.active || i != c.inactive {
+					t.Errorf("%s, %s: %v and %v, want %v and %v", n.Name, c.name, a, i, c.active, c.inactive)
+				}
+			}
+		}
+	}
+	seeded := Default().With(Seeds{Accent: &Pair{Light: Hex("#6d3fd8"), Dark: Hex("#b69bff")}})
+	if got := seeded.Light.RowFill(true); got != seeded.Light.RowTint {
+		t.Errorf("a seeded accent draws %v, want its wash %v", got, seeded.Light.RowTint)
+	}
+	if p := (Palette{SelectionActive: own}); p.RowFill(true) != own {
+		t.Error("a palette built field by field lost its selection")
+	}
+}
+
+// Check reads the rows a window draws: text on the wash, and the edge
+// that marks the focused one.
+func TestCheckReadsTheDrawnRows(t *testing.T) {
+	has := func(th Theme, fg, bg string) bool {
+		for _, p := range th.Check() {
+			if p.Appearance == "light" && p.Fg == fg && strings.HasPrefix(p.Bg, bg) {
+				return true
+			}
+		}
+		return false
+	}
+	th := Default()
+	th.Light.RowTint = Hex("#000000d0")
+	if !has(th, "Text", "focused row over ") || !has(th, "TextSecondary", "focused row over ") {
+		t.Errorf("unreadable text on a dark wash not reported: %v", th.Check())
+	}
+	th = Default()
+	th.Light.RowEdge = Mix(th.Light.Content, th.Light.Text, 0.1)
+	if !has(th, "RowEdge", "Content") {
+		t.Errorf("a faint edge not reported: %v", th.Check())
+	}
+	th.HideSelectionEdge = true
+	if has(th, "RowEdge", "") {
+		t.Error("a hidden edge reported")
+	}
+}
+
+// The default theme's washes stand off their surface by what the docs of
+// SelectionContrast say, which is less than the opaque colors' floor: a
+// change to the wash changes the docs.
+func TestDefaultRowWashContrastIsAsDocumented(t *testing.T) {
+	d := Default()
+	for _, c := range []struct {
+		name             string
+		p                Palette
+		focus, unfocused float64
+	}{{"light", d.Light, 1.18, 1.08}, {"dark", d.Dark, 1.62, 1.25}} {
+		for _, r := range []struct {
+			focused bool
+			want    float64
+		}{{true, c.focus}, {false, c.unfocused}} {
+			if got := Contrast(Over(c.p.RowFill(r.focused), c.p.Content), c.p.Content); math.Abs(got-r.want) > 0.006 {
+				t.Errorf("%s focused=%v: %.3f:1 on content, documented %.2f", c.name, r.focused, got, r.want)
+			}
+		}
+	}
+}

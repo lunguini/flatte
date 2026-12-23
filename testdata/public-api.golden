@@ -2202,6 +2202,7 @@ theme package theme
   func Mix(a color.NRGBA, b color.NRGBA, t float64) color.NRGBA
   func Over(c color.NRGBA, bg color.NRGBA) color.NRGBA
   method *Palette.Fill() color.NRGBA
+  method *Palette.RowFill(focused bool) color.NRGBA
   method *Theme.Palette(dark bool) *Palette
   method Problem.String() string
   method Scheme.Theme() Theme
@@ -2270,7 +2271,8 @@ theme package theme
   field Palette.Glow color.NRGBA [order=40]
   field Palette.AccentEnd color.NRGBA [order=41]
   field Palette.AccentFill color.NRGBA [order=42]
-  struct Palette fields=43 comparable=true
+  field Palette.<unexported> struct{tint color.NRGBA active color.NRGBA inactive color.NRGBA} [order=43]
+  struct Palette fields=44 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]

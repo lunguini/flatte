@@ -164,6 +164,12 @@ func conform(p *Palette, dark bool) {
 	ensureAll(&p.Text, 4.5, append(surfaces, p.SelectionActive, p.SelectionInactive, p.CurrentLine, p.Diff.Add, p.Diff.Del, p.Diff.AddWord, p.Diff.DelWord, p.Match,
 		Over(p.Lift, p.Content), Over(p.Lift, p.Raised), Over(p.Lift, p.Chrome), Over(p.Inset, p.Content), Over(p.Inset, p.Raised), Over(p.Inset, p.Chrome))...)
 	ensureAll(&p.TextSecondary, 4.5, append(surfaces, p.Diff.Fold, p.SelectionActive)...)
+	rows := []color.NRGBA{p.Content, p.Chrome, p.Raised, Over(p.Tint, p.Content)}
+	ensureAll(&p.RowEdge, 3, rows...)
+	for _, bg := range rows { // as a window draws them selected
+		ensureAll(&p.Text, 4.5, Over(p.RowFill(true), bg), Over(p.RowFill(false), bg))
+		ensureAll(&p.TextSecondary, 4.5, Over(p.RowFill(true), bg))
+	}
 	ensureAll(&p.TextMuted, 4.5, p.Chrome, p.Content)
 	ensureAll(&p.Accent, 4.5, p.Chrome, p.Content, p.Raised)
 	p.Focus = p.Accent

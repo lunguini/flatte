@@ -733,7 +733,14 @@ follow them when composing beyond the kit:
   and no mark. Set `design.HideSelectionEdge = true` on your `theme.Theme`
   to keep the wash alone. Neither choice changes layout or text selection.
   Themed terminals keep the opaque `SelectionActive` and `SelectionInactive`
-  backgrounds. Flatte uses Duet by default, pairing turquoise controls with pink
+  backgrounds, which stand off every surface by `theme.SelectionContrast`
+  (1.6:1) and `SelectionInactiveContrast` (1.3:1). The wash is fainter: on
+  the default theme's content 1.18:1 focused and 1.08:1 unfocused in light,
+  1.62:1 and 1.25:1 in dark. `Check` holds the text on it and the leading
+  mark (3:1) to their floors, not the wash itself. Set `SelectionActive` (or
+  `SelectionInactive` alone) in your palette and windows draw that color
+  instead of the wash; `Palette.RowFill(focused)` is the fill a window uses.
+  Flatte uses Duet by default, pairing turquoise controls with pink
   focus and tab accents. `theme.ByName("duet")` still resolves to this palette.
   Choose `blue` for the previous accent. Try the switch under Structure → Setting in
   `flat-design`, or start it with `-selection-edge=false`.

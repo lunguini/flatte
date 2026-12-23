@@ -85,9 +85,11 @@ type Palette struct {
 	Hover       color.NRGBA // translucent wash under the pointer
 	Pressed     color.NRGBA // translucent wash while pressed, or toggled on
 
-	// RowTint is composited over the actual row surface in windows. RowEdge
-	// is the solid leading mark. Cells and text selection use the opaque
-	// selection colors independently.
+	// RowTint is the wash a window draws over a selected row's own surface
+	// and RowEdge the solid mark leading a focused one; terminals draw the
+	// opaque SelectionActive and SelectionInactive. Setting either of
+	// those and leaving RowTint as derived gives windows that color too
+	// (RowFill).
 	RowTint, RowEdge  color.NRGBA
 	SelectionActive   color.NRGBA // the selected row in the focused pane
 	SelectionInactive color.NRGBA // the selected row in a pane without focus
@@ -149,6 +151,37 @@ type Palette struct {
 	// where that lets a white OnAccent read (a light accent in dark), else
 	// Accent itself. Zero (a palette built field by field) is Accent.
 	AccentFill color.NRGBA
+
+	// rows are the row colors as last derived, so RowFill can tell a
+	// selection color the app set from a derived one.
+	rows struct{ tint, active, inactive color.NRGBA }
+}
+
+// RowFill is what a window fills a selected row with, over the row's own
+// surface: RowTint while its pane has focus and half of it without. It is
+// the opaque SelectionActive or SelectionInactive instead when RowTint is
+// zero, or when the app set that color and left RowTint as derived (its
+// own SelectionActive turns both).
+func (p *Palette) RowFill(focused bool) color.NRGBA {
+	derived := p.RowTint == p.rows.tint
+	ownActive := derived && p.SelectionActive != p.rows.active
+	ownInactive := derived && p.SelectionInactive != p.rows.inactive
+	switch {
+	case focused && (p.RowTint.A == 0 || ownActive):
+		return p.SelectionActive
+	case !focused && (p.RowTint.A == 0 || ownActive || ownInactive):
+		return p.SelectionInactive
+	case focused:
+		return p.RowTint
+	}
+	half := p.RowTint
+	half.A /= 2
+	return half
+}
+
+// rowsDerived records the row colors as the theme's own.
+func (p *Palette) rowsDerived() {
+	p.rows.tint, p.rows.active, p.rows.inactive = p.RowTint, p.SelectionActive, p.SelectionInactive
 }
 
 // Fill is p's AccentFill, or Accent for a palette without one.

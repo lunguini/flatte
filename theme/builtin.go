@@ -79,10 +79,11 @@ func (p *Palette) duetRows(dark bool) {
 		p.RowTint, p.RowEdge = Hex("#00DCD6"), Hex("#30C2B8")
 	}
 	p.RowTint.A = rowAlpha
+	p.rowsDerived()
 }
 
 // Duet keeps the logo's turquoise on controls and reserves pink for focus
-// and accent text. Both appearances use the same selection as Flatte.
+// and accent text.
 func duet() Theme {
 	t := blue().With(Seeds{Accent: &Pair{Light: Hex("#006E69"), Dark: Hex("#30C2B8")}})
 	t.Light.duetRows(false)
@@ -178,6 +179,7 @@ func cyberpunk() Theme {
 	// a deep electric cyan, the yellow kept for buttons and focus.
 	t.Dark.SelectionActive = selectionTint(&t.Dark, t.Dark.Info, SelectionContrast, selectionChroma)
 	t.Dark.SelectionInactive = selectionTint(&t.Dark, t.Dark.Info, SelectionInactiveContrast, selectionInactiveChroma)
+	t.Dark.rowsDerived()                  // a window's rows keep the accent's wash
 	t.Radius = Radii{Sm: 2, Md: 3, Lg: 5} // sharper than the default's; the Shape seed still overrides
 	t.Light.TextDisabled, t.Dark.TextDisabled = Mix(t.Light.Text, t.Light.Content, 0.5), Mix(t.Dark.Text, t.Dark.Content, 0.55)
 	t.Dark.ANSI = [16]color.NRGBA{

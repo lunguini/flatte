@@ -33,3 +33,34 @@ func TestRowSelectionAppearance(t *testing.T) {
 		}
 	}
 }
+
+// A window draws the selection color an app sets in its palette, not the
+// theme's wash over it.
+func TestRowSelectionUsesTheAppsColor(t *testing.T) {
+	own := ds.Hex("#ffcc00")
+	active, inactive := layout.Box{Selected: true, Interactive: true, Round: true}, layout.Box{Fill: layout.FillSelectionInactive, Interactive: true}
+	for _, dark := range []bool{false, true} {
+		d := ds.Default()
+		d.Palette(dark).SelectionActive = own
+		th := fromDesign(&d, dark)
+		lk := th.look()
+		for _, b := range []layout.Box{active, inactive, {Fill: layout.FillSelection}, {Fill: layout.FillSelectionRaised}} {
+			if got := lk.selectionBox(b); got != b {
+				t.Errorf("dark %v: own SelectionActive repainted %+v as %+v", dark, b, got)
+			}
+		}
+		if c, _ := layout.FillColor(th.palette(), layout.FillSelection); rgbaOf(th.Selection) != rgbaOf(own) || c != own {
+			t.Errorf("dark %v: draws %v and %v, want %v", dark, th.Selection, c, own)
+		}
+
+		d = ds.Default()
+		d.Palette(dark).SelectionInactive = own
+		lk = fromDesign(&d, dark).look()
+		if got := lk.selectionBox(inactive); got != inactive {
+			t.Errorf("dark %v: own SelectionInactive repainted as %+v", dark, got)
+		}
+		if got := lk.selectionBox(active); got.Background != d.Palette(dark).RowTint {
+			t.Errorf("dark %v: the focused row lost its wash: %+v", dark, got)
+		}
+	}
+}

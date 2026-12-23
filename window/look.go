@@ -20,8 +20,10 @@ import (
 // the palette's, so a Theme built field by field keeps drawing in its own
 // colors.
 type look struct {
-	rowTint           color.NRGBA
-	hideSelectionEdge bool
+	// rowTint and rowTintInactive are a selected row's wash with and
+	// without focus; zero leaves the row's own opaque fill.
+	rowTint, rowTintInactive color.NRGBA
+	hideSelectionEdge        bool
 	// radius is a button's or field's corner radius; check a checkbox's
 	// (both 0 for square).
 	radius, check float64
@@ -85,9 +87,15 @@ func (t Theme) look() look {
 		knob: rgbaOf(p.TextSecondary), disabled: rgbaOf(p.TextDisabled),
 		filled: d.Controls == ds.ControlsFilled, tint: rgbaOf(p.Tint),
 	}
-	// Respect a host's explicit selection color.
+	// The wash, unless the app set its own selection color, on the Theme
+	// or in the palette.
 	if same(t.Selection, p.SelectionActive) {
-		l.rowTint = p.RowTint
+		if c := p.RowFill(true); c != p.SelectionActive {
+			l.rowTint = c
+		}
+		if c := p.RowFill(false); c != p.SelectionInactive {
+			l.rowTintInactive = c
+		}
 	}
 	l.hideSelectionEdge = d.HideSelectionEdge
 	l.edge = rgbaOf(p.Text)
@@ -140,17 +148,22 @@ func (t Theme) look() look {
 // selectionBox only changes paint. Explicit backgrounds, caller-supplied
 // edges and the selection inside a text field keep their own treatment.
 func (l *look) selectionBox(b layout.Box) layout.Box {
-	if b.Background != nil || l.rowTint.A == 0 {
+	if b.Background != nil {
 		return b
 	}
-	tint := l.rowTint
+	var tint color.NRGBA
 	switch {
 	case b.Fill == layout.FillSelection || b.Selected && b.Fill == layout.FillNone:
+		if tint = l.rowTint; tint.A == 0 {
+			return b
+		}
 		if !l.hideSelectionEdge && b.Edge == layout.SideNone {
 			b.Edge, b.EdgeFill = layout.SideLeft, layout.FillRowEdge
 		}
 	case b.Fill == layout.FillSelectionRaised || b.Interactive && b.Fill == layout.FillSelectionInactive:
-		tint.A /= 2
+		if tint = l.rowTintInactive; tint.A == 0 {
+			return b
+		}
 	default:
 		return b
 	}
