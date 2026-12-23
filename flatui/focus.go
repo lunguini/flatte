@@ -2,11 +2,29 @@ package flatui
 
 // FocusRing is app-owned focus index state for cycling among focusable regions.
 // It owns no key policy; apps decide whether Tab, Shift-Tab, mouse, or another
-// command calls Next, Prev, or Select.
+// command calls Next, Prev, Select, or Point.
+//
+// Focus comes from the keyboard (Next, Prev, Select) or the pointer
+// (Point): Ring reports whether the focused control draws its focus ring,
+// which on a Mac it does only for keyboard focus — a clicked button,
+// checkbox or slider shows none, while a text input (Focused) always shows
+// its caret and ring.
 type FocusRing struct {
-	count int
-	index int
+	count   int
+	index   int
+	pointer bool // focus came from a click (Point)
 }
+
+// Point focuses index i, as a click on it does: Ring is false until the
+// keyboard moves focus.
+func (f *FocusRing) Point(i int) {
+	f.Select(i)
+	f.pointer = true
+}
+
+// Ring reports whether i is focused from the keyboard: whether its
+// control draws a focus ring (a text input draws one whenever Focused).
+func (f FocusRing) Ring(i int) bool { return f.Focused(i) && !f.pointer }
 
 // SetCount sets the number of focusable regions, clamping the focused index.
 func (f *FocusRing) SetCount(n int) {
@@ -22,12 +40,13 @@ func (f FocusRing) Index() int { return f.index }
 
 // Select focuses index i, clamped to the available region count.
 func (f *FocusRing) Select(i int) {
-	f.index = i
+	f.index, f.pointer = i, false
 	f.clamp()
 }
 
 // Next moves focus forward, wrapping at the end.
 func (f *FocusRing) Next() {
+	f.pointer = false
 	if f.count == 0 {
 		f.index = 0
 		return
@@ -37,6 +56,7 @@ func (f *FocusRing) Next() {
 
 // Prev moves focus backward, wrapping at the beginning.
 func (f *FocusRing) Prev() {
+	f.pointer = false
 	if f.count == 0 {
 		f.index = 0
 		return

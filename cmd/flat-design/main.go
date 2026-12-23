@@ -1,15 +1,15 @@
 // Command flat-design is Flatte's design system shown by Flatte itself: the
 // palettes, the type scale, the spacing, size, radius and stroke scales,
-// the flatui/kit components and an app shell, restyled live by density,
-// shape and accent dials, in a terminal (themed cells), with -gui in a
-// native window, and compiled to WebAssembly on a browser canvas.
+// the icons, every flatui/kit component and control in its states, and an
+// app shell, restyled live by the toolbar's theme, density, shape, accent
+// and appearance dials, in a terminal (themed cells), with -gui in a native
+// window, and compiled to WebAssembly on a browser canvas.
 package main
 
 import (
 	"context"
 	"flag"
 	"fmt"
-	"image/color"
 	"os"
 	"runtime"
 	"slices"
@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui"
 	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 	"github.com/lunguini/flatte/theme"
@@ -28,50 +29,97 @@ const (
 	pageColors = iota
 	pageType
 	pageShape
+	pageIcons
 	pageComponents
 	pageShell
 	pageCount
 )
 
-var pageNames = [pageCount]string{"Colors", "Type", "Space & shape", "Components", "App shell"}
-var pageIcons = [pageCount]layout.IconName{layout.IconCircle, layout.IconInfo, layout.IconPanelBottom, layout.IconGear, layout.IconSidebarLeft}
+var pageNames = [pageCount]string{"Colors", "Type", "Space & shape", "Icons", "Components", "App shell"}
+var pageGlyphs = [pageCount]layout.IconName{layout.IconCircle, layout.IconText, layout.IconPanelBottom, layout.IconAsterisk, layout.IconPuzzle, layout.IconSidebarLeft}
+
+// sections are the Components page's sections, which the sidebar lists in
+// place of the page: a click scrolls to one.
+var sections = []struct {
+	id, title string
+	icon      layout.IconName
+}{
+	{"sec:actions", "Actions", layout.IconPlay},
+	{"sec:inputs", "Inputs", layout.IconCheck},
+	{"sec:collections", "Collections", layout.IconOutline},
+	{"sec:structure", "Structure", layout.IconFolders},
+	{"sec:feedback", "Feedback", layout.IconInfo},
+}
 
 // Layout IDs.
 const (
 	idSidebar  = "sidebar"
 	pagePrefix = "page:"
+	navPrefix  = "nav:"
+	idTheme    = "theme"
 	idDensity  = "density"
 	idShape    = "shape"
 	idAccent   = "accent"
+	idMode     = "mode"
 	rowPrefix  = "row:"
 	tabPrefix  = "tab:"
+	idTabs     = "tabs"
 	idChoice   = "choice"
+	idIndent   = "indent"
 	idWrap     = "wrap"
-	idPopover  = "popover"
+	idEdge     = "selection-edge"
 	idOpen     = "open"
-	idMode     = "mode"
+	idPopover  = idOpen + ":menu" // flatui.Popup's: its nodes are the trigger's
 	idQuery    = "query"
+	idNotes    = "notes"
 	idFont     = "font"
-	idRadio    = "radio:"
+	idRadio    = "radio"
+	idFormat   = "check:format"
+	idTrim     = "check:trim"
+	idAutosave = "switch:autosave"
 	idVolume   = "volume"
+	idCase     = "toggle:case"
+	idWords    = "toggle:words"
+	idSelect   = "appearance"
+	idFiles    = "files"
 )
 
-// controls are the focusable demo controls, in Tab order.
-var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idQuery, "check:format", "check:trim",
-	idRadio + "0", idRadio + "1", idRadio + "2", "switch:autosave", idVolume, idChoice, idWrap, idFont}
+// appearanceNames are the dropdown demo's choices.
+var appearanceNames = []string{"System", "Light", "Dark"}
+
+// controls are the focusable demo controls, in Tab order (the page's).
+var controls = []string{"primary", "secondary", "quiet", "danger", "icon", idCase, idWords, idQuery, idNotes, idSelect, idFormat, idTrim,
+	idRadio, idAutosave, idVolume, idChoice, idWrap, idIndent, idFont, idEdge}
+
+// The toolbar's dials, each a flatui.Select laid out as a pop-up button.
+const (
+	dialTheme = iota
+	dialDensity
+	dialShape
+	dialAccent
+	dialMode
+	dialCount
+)
+
+var (
+	dialIDs   = [dialCount]string{idTheme, idDensity, idShape, idAccent, idMode}
+	dialNames = [dialCount]string{"Theme", "Density", "Shape", "Accent", "Mode"}
+)
 
 // accents are the showcase's accent seeds (all pass theme.Check).
 var accents = []struct {
 	name string
 	pair theme.Pair
 }{
-	{"Blue", theme.Pair{}}, // the theme's own
+	{"Default", theme.Pair{}}, // the theme's own
+	{"Royal", theme.Pair{Light: theme.Hex("#1f5fd1"), Dark: theme.Hex("#6ea2ff")}}, // the accent before 2026-11-30
 	{"Teal", theme.Pair{Light: theme.Hex("#0e7468"), Dark: theme.Hex("#4fd1c0")}},
 	{"Violet", theme.Pair{Light: theme.Hex("#6d3fd8"), Dark: theme.Hex("#b69bff")}},
 	{"Graphite", theme.Pair{Light: theme.Hex("#3d4450"), Dark: theme.Hex("#c3c9d3")}},
 }
 
 var (
+	themeNames   = builtinNames()
 	densityNames = []string{"Compact", "Regular", "Comfortable"}
 	densities    = []theme.Density{theme.Compact, theme.Regular, theme.Comfortable}
 	shapeNames   = []string{"Square", "Subtle", "Round"}
@@ -79,43 +127,104 @@ var (
 	modeNames    = []string{"System", "Light", "Dark"}
 )
 
-// State is the page shown, the dials, and the component demos' state.
+// State is the page shown and where each is scrolled, the dials, and the
+// component demos' state.
 type State struct {
-	page                   int
-	density, shape, accent int // indexes into densities, shapes, accents
-	mode                   int // 0 follows the system, 1 light, 2 dark
-	theme                  theme.Theme
+	page int
+	// dials are the toolbar's: the theme (an index into theme.Builtin()),
+	// density, shape and accent (into densities, shapes, accents) and the
+	// appearance (0 follows the system, 1 light, 2 dark).
+	dials         [dialCount]flatui.Select
+	theme         theme.Theme
+	selectionEdge flatui.Toggle
 
-	row, tab, choice int
-	wrap, popover    bool
+	// scroll is each page's place: the lines scrolled past, whole in a
+	// terminal, any fraction in a window (see scroll.go).
+	scroll  [pageCount]float64
+	pending string // a section to scroll to once its page is laid out
+	dragBar bool   // the scroll bar is held
+	rects   map[string]layout.Rect
+	points  map[string]layout.PointRect // a window's (nil in a terminal)
+	line    float64                     // a window's line height in points (0 in a terminal)
 
-	// focus is the focused demo control's ID ("": none); the rest is the
-	// Controls group's state.
-	focus        string
-	query        string
-	format, trim bool
-	radio        int
-	autosave     bool
-	volume       float64
+	row      int
+	tabDocs  []kit.Tab       // the live tab strip's tabs, in their order
+	tabs     flatui.TabStrip // and its state (a drag moves tabDocs)
+	choice   flatui.Select   // the segmented controls (inline)
+	indent   flatui.Select
+	wrap     flatui.Toggle
+	popover  flatui.Popup
+	dropdown flatui.Select // the dropdown demo
+
+	// focus is the focused demo control's ID ("": none), byKey whether the
+	// keyboard put it there (Tab): only then does a control show its ring,
+	// as on a Mac (a text input always does). The rest is the controls'
+	// state, each flatui's, worked through its Handle (see control).
+	focus            string
+	byKey            bool
+	query, font      flatui.TextField
+	notes            flatui.Textarea
+	format, trim     flatui.Toggle
+	matchCase, words flatui.Toggle // the toggle buttons
+	radio            flatui.Select // inline: a radio group
+	autosave         flatui.Toggle
+	volume           flatui.Slider
 }
+
+// dial is dial k's choice.
+func (s *State) dial(k int) int { return s.dials[k].Selected() }
 
 // NewState opens on the colors in the default theme.
 func NewState() *State {
-	s := &State{density: 1, shape: 1, tab: 0, choice: 1, wrap: true, format: true, radio: 2, autosave: true, volume: 0.6}
+	s := newDials(0, 1, 1, 0)
+	s.choice.SetOptions([]string{"Tabs", "2 spaces", "4 spaces"})
+	s.indent.SetOptions([]string{"Tabs", "2 spaces", "4 spaces"})
+	s.radio.SetOptions([]string{"Light", "Dark", "System"})
+	for _, sel := range []*flatui.Select{&s.choice, &s.indent, &s.radio} {
+		sel.SetInline(true)
+	}
+	s.choice.Select(1)
+	s.indent.Select(1)
+	s.radio.Select(2)
+	s.wrap.Checked, s.format.Checked, s.autosave.Checked = true, true, true
+	s.volume.Value = 0.6
+	s.tabDocs = []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}, {ID: tabPrefix + "2", Label: "kit.go"}}
+	s.tabs.SetTabs(s.tabDocs)
+	s.dropdown.SetOptions(appearanceNames)
+	s.font.Value = "Menlo"
+	s.notes.SetValue("A commit message:\nthe first line a summary, then the why.")
+	s.notes.SetSoftWrap(true)
 	s.restyle()
+	return s
+}
+
+// newDials is a state whose dials are set (the appearance follows the
+// system), its theme not yet derived (restyle).
+func newDials(builtin, density, shape, accent int) *State {
+	s := &State{selectionEdge: flatui.Toggle{Checked: true}}
+	names := make([]string, len(accents))
+	for i, a := range accents {
+		names[i] = a.name
+	}
+	options := [dialCount][]string{themeNames, densityNames, shapeNames, names, modeNames}
+	for k, at := range [dialCount]int{builtin, density, shape, accent, 0} {
+		s.dials[k].SetOptions(options[k])
+		s.dials[k].Select(at)
+	}
 	return s
 }
 
 // restyle derives the theme from the dials; View returns it, so every
 // host restyles live.
 func (s *State) restyle() {
-	seeds := theme.Seeds{Density: densities[s.density], Roundness: shapes[s.shape]}
-	if s.accent > 0 {
-		pair := accents[s.accent].pair
+	seeds := theme.Seeds{Density: densities[s.dial(dialDensity)], Roundness: shapes[s.dial(dialShape)]}
+	if a := s.dial(dialAccent); a > 0 {
+		pair := accents[a].pair
 		seeds.Accent = &pair
 	}
-	s.theme = theme.Default().With(seeds)
-	switch s.mode { // one palette for both appearances pins the look
+	s.theme = theme.Builtin()[s.dial(dialTheme)].Theme.With(seeds)
+	s.theme.HideSelectionEdge = !s.selectionEdge.Checked
+	switch s.dial(dialMode) { // one palette for both appearances pins the look
 	case 1:
 		s.theme.Dark = s.theme.Light
 	case 2:
@@ -123,53 +232,237 @@ func (s *State) restyle() {
 	}
 }
 
-// Handle moves between pages (↑/↓, 1–5, a click), turns the dials (d, r,
-// a, or their segments) and quits (q).
+// Handle moves between pages (↑/↓, 1–6, a click), scrolls the page (the
+// wheel, the scroll bar, PageUp/PageDown, Home/End), turns the dials (t,
+// d, r, a, m, or their menus), works the demo controls and quits (q).
+// Each control is flatui's: an open menu or popover takes every event
+// first, then the control under the pointer or with focus gets its
+// events through its Handle, and what it uses goes no further.
 func Handle(s *State, ev flatte.Event, fx flatte.Effects[State]) {
 	switch e := ev.(type) {
+	case flatte.LayoutEvent:
+		s.laidOut(e)
+		for _, id := range popups() {
+			if sel, ok := s.control(id).(*flatui.Select); ok && sel.IsOpen() {
+				sel.Handle(id, e)
+			}
+		}
+	case flatte.FocusEvent:
+		for _, id := range popups() { // the window losing focus closes them
+			s.control(id).Handle(id, ev)
+		}
+	case flatte.PasteEvent, flatte.ClipboardEvent:
+		if in := s.textInput(s.focus); in != nil {
+			in.Handle(s.focus, ev, fx)
+		}
+	case flatte.MenuEvent: // a text input's context menu
+		if in := s.textInput(e.Target); in != nil {
+			in.Handle(e.Target, ev, fx)
+		}
 	case flatte.KeyEvent:
-		if controlKey(s, e) {
+		if s.openHandle(e) || e.Mod != 0 && s.tabKey(e) || controlKey(s, e, fx) || s.scrollKey(e) {
 			return
 		}
+		cycle := map[rune]int{'t': dialTheme, 'd': dialDensity, 'r': dialShape, 'a': dialAccent, 'm': dialMode}
+		k, isDial := cycle[e.Rune]
 		switch {
 		case e.Key == flatte.KeyUp:
-			s.page = (s.page + pageCount - 1) % pageCount
+			s.setPage((s.page + pageCount - 1) % pageCount)
 		case e.Key == flatte.KeyDown:
-			s.page = (s.page + 1) % pageCount
+			s.setPage((s.page + 1) % pageCount)
 		case e.Key == flatte.KeyCharacter && e.Rune >= '1' && e.Rune < '1'+pageCount:
-			s.page = int(e.Rune - '1')
-		case e.Key == flatte.KeyCharacter && e.Rune == 'd':
-			s.density = (s.density + 1) % len(densities)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'r':
-			s.shape = (s.shape + 1) % len(shapes)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'a':
-			s.accent = (s.accent + 1) % len(accents)
-			s.restyle()
-		case e.Key == flatte.KeyCharacter && e.Rune == 'm':
-			s.mode = (s.mode + 1) % len(modeNames)
+			s.setPage(int(e.Rune - '1'))
+		case e.Key == flatte.KeyCharacter && isDial:
+			s.dials[k].Select((s.dial(k) + 1) % len(s.dials[k].Options()))
 			s.restyle()
 		case e.Key == flatte.KeyEscape:
-			s.popover, s.focus = false, ""
+			s.focus, s.byKey = "", false
 		case e.Key == flatte.KeyCharacter && e.Rune == 'q', e.Key == flatte.KeyCtrlC:
 			fx.Quit()
 		}
 	case flatte.MouseEvent:
-		if e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
+		capturedPopup := ""
+		for _, id := range popups() {
+			c := s.control(id)
+			if captured, ok := c.(interface{ Captures(flatte.MouseEvent) bool }); ok && captured.Captures(e) {
+				capturedPopup = id
+				if c.Handle(id, e) {
+					s.used(id)
+					return
+				}
+				break
+			}
+		}
+		// A press focuses the control under it, the pointer's focus: no ring.
+		owner := s.owner(e.Target)
+		if owner == capturedPopup {
+			owner = "" // it had its event; an unhandled popup row falls through
+		}
+		if e.Action == flatte.MousePress && e.Button == flatte.MouseLeft && slices.Contains(controls, owner) {
+			s.focus, s.byKey = owner, false
+		}
+		if c := s.control(owner); c != nil && c.Handle(owner, e) {
+			s.used(owner)
 			return
 		}
-		if e.Target == idVolume {
-			s.volume = layout.Slider{}.ValueAt(e.X-e.TargetRect.X, e.TargetRect.W)
+		// A text input takes its clicks and drags; a press also focuses it
+		// (above).
+		if in := s.textInput(e.Target); in != nil && in.Handle(e.Target, e, fx) {
+			return
+		}
+		if change, used := s.tabs.Handle(e); used {
+			s.applyTab(change)
+			return
+		}
+		if s.scrollMouse(e) || e.Action != flatte.MousePress || e.Button != flatte.MouseLeft {
+			return
 		}
 		click(s, e.Target)
 	}
 }
 
-// controlKey moves focus through the demo controls (Tab, Shift-Tab), types
-// into the focused field, and works the focused control (Space, Enter,
-// ←/→); it reports whether it used the key.
-func controlKey(s *State, e flatte.KeyEvent) bool {
+// control is the flatui control laid out with id, nil for none (a button,
+// a text input).
+func (s *State) control(id string) interface {
+	Handle(id string, ev flatte.Event) bool
+} {
+	for k, d := range dialIDs {
+		if id == d {
+			return &s.dials[k]
+		}
+	}
+	switch id {
+	case idSelect:
+		return &s.dropdown
+	case idOpen:
+		return &s.popover
+	case idChoice:
+		return &s.choice
+	case idIndent:
+		return &s.indent
+	case idRadio:
+		return &s.radio
+	case idVolume:
+		return &s.volume
+	case idEdge:
+		return &s.selectionEdge
+	case idWrap:
+		return &s.wrap
+	case idFormat:
+		return &s.format
+	case idTrim:
+		return &s.trim
+	case idAutosave:
+		return &s.autosave
+	case idCase:
+		return &s.matchCase
+	case idWords:
+		return &s.words
+	}
+	return nil
+}
+
+// popups are the controls that open over the page.
+func popups() []string {
+	return append(dialIDs[:], idSelect, idOpen, idChoice, idIndent)
+}
+
+// owner is the control a node belongs to: the control's own ID, or one its
+// parts' IDs ("id:…") start with; "" for none.
+func (s *State) owner(target string) string {
+	for _, id := range append(popups(), controls...) {
+		if target == id || strings.HasPrefix(target, id+":") {
+			return id
+		}
+	}
+	return ""
+}
+
+// openHandle gives the open menu or popover first use of a key.
+func (s *State) openHandle(ev flatte.KeyEvent) bool {
+	for _, id := range popups() {
+		c := s.control(id)
+		if o, ok := c.(interface{ IsOpen() bool }); ok && o.IsOpen() {
+			used := c.Handle(id, ev)
+			s.used(id)
+			if id == idOpen && !used {
+				// The popover has the keyboard, as an open menu does: Tab
+				// closes it and moves on, and only Ctrl+C passes under it.
+				if ev.Key == flatte.KeyTab {
+					s.popover.Close()
+					return false
+				}
+				return ev.Key != flatte.KeyCtrlC
+			}
+			return used
+		}
+	}
+	return false
+}
+
+// tabKey gives the tab strip the app-wide tab keys (⇧⌘[ ], ⌃⇥).
+func (s *State) tabKey(e flatte.KeyEvent) bool {
+	_, used := s.tabs.Handle(e)
+	return used
+}
+
+// applyTab moves a dragged tab in tabDocs (the strip has no close actions).
+func (s *State) applyTab(c flatui.TabChange) {
+	if c.Kind == flatui.TabMove {
+		tab := s.tabDocs[c.Index]
+		s.tabDocs = slices.Insert(slices.Delete(s.tabDocs, c.Index, c.Index+1), c.To, tab)
+		s.tabs.SetTabs(s.tabDocs)
+	}
+}
+
+// used follows up a control's change: a dial restyles the showcase.
+func (s *State) used(id string) {
+	if id == idEdge || slices.Contains(dialIDs[:], id) {
+		s.restyle()
+	}
+}
+
+// textInput is a live text field or area of the page: flatui's widgets,
+// whose Handle is the whole of their editing.
+type textInput interface {
+	Handle(id string, ev flatte.Event, clip flatui.Clipboard) bool
+	EditMenu() []flatte.MenuItem
+	SelectedText() string
+}
+
+// textInput is the text input laid out with id, nil for none.
+func (s *State) textInput(id string) textInput {
+	switch id {
+	case idQuery:
+		return &s.query
+	case idFont:
+		return &s.font
+	case idNotes:
+		return &s.notes
+	}
+	return nil
+}
+
+// ContextMenu is a text input's Edit menu (Handle takes the choice).
+func ContextMenu(s *State, target string) []flatte.MenuItem {
+	if in := s.textInput(target); in != nil {
+		return in.EditMenu()
+	}
+	return nil
+}
+
+// controlKey moves focus through the demo controls (Tab, Shift-Tab; the
+// page scrolls to show the focused one, which shows its ring), gives the
+// focused control its keys (its Handle: a text input's editing, a
+// select's, a toggle's Space, a slider's arrows) and presses a focused
+// button (Space, Enter); it reports whether it used the key.
+func controlKey(s *State, e flatte.KeyEvent, fx flatte.Effects[State]) bool {
+	// A focused control's Handle comes first (an open dropdown closes on
+	// Tab and leaves Tab to move on).
+	if c := s.control(s.focus); c != nil && s.focus != "" && c.Handle(s.focus, e) {
+		s.used(s.focus)
+		return true
+	}
 	if e.Key == flatte.KeyTab {
 		i := slices.Index(controls, s.focus)
 		switch {
@@ -180,120 +473,116 @@ func controlKey(s *State, e flatte.KeyEvent) bool {
 		default:
 			i = (i + 1) % len(controls)
 		}
-		s.focus = controls[i]
+		s.focus, s.byKey = controls[i], true
+		if s.page != pageComponents {
+			s.page, s.pending = pageComponents, s.focus
+		} else {
+			s.reveal(s.focus)
+		}
 		return true
 	}
 	if s.focus == "" {
 		return false
 	}
-	switch {
-	case s.focus == idQuery && e.Key == flatte.KeyCharacter && e.Mod&(flatte.ModCtrl|flatte.ModAlt) == 0:
-		s.query += string(e.Rune)
-	case s.focus == idQuery && e.Key == flatte.KeyBackspace:
-		if r := []rune(s.query); len(r) > 0 {
-			s.query = string(r[:len(r)-1])
-		}
-	case e.Key == flatte.KeyEnter, e.Key == flatte.KeyCharacter && e.Rune == ' ':
-		click(s, s.focus)
-	case e.Key == flatte.KeyLeft || e.Key == flatte.KeyRight:
-		step := 1
-		if e.Key == flatte.KeyLeft {
-			step = -1
-		}
-		switch {
-		case s.focus == idVolume:
-			s.volume = min(max(s.volume+0.05*float64(step), 0), 1)
-		case s.focus == idChoice:
-			s.choice = min(max(s.choice+step, 0), 2)
-		case strings.HasPrefix(s.focus, idRadio):
-			s.radio = min(max(s.radio+step, 0), 2)
-			s.focus = idRadio + strconv.Itoa(s.radio)
-		default:
+	if in := s.textInput(s.focus); in != nil {
+		// Ctrl+C quits unless there is a selection to copy.
+		if e.Key == flatte.KeyCtrlC && in.SelectedText() == "" {
 			return false
 		}
-	default:
+		if in.Handle(s.focus, e, fx) {
+			return true
+		}
+		if e.Key == flatte.KeyUp || e.Key == flatte.KeyDown {
+			return true // a field has no rows: ↑/↓ leave the page where it is
+		}
 		return false
 	}
-	return true
+	if s.control(s.focus) == nil && (e.Key == flatte.KeyEnter || e.Key == flatte.KeyCharacter && e.Rune == ' ') {
+		click(s, s.focus) // a button
+		return true
+	}
+	return false
 }
 
 func click(s *State, target string) {
 	for i := range pageCount {
 		if target == pageID(i) {
-			s.page = i
+			s.setPage(i)
 		}
 	}
-	dial := func(id string, n int, set *int) {
-		for i := range n {
-			if target == kit.OptionID(id, i) {
-				*set = i
-				s.restyle()
-			}
-		}
-	}
-	dial(idDensity, len(densities), &s.density)
-	dial(idShape, len(shapes), &s.shape)
-	dial(idAccent, len(accents), &s.accent)
-	dial(idMode, len(modeNames), &s.mode)
-	for i := range 3 {
-		if target == kit.OptionID(idChoice, i) {
-			s.choice, s.focus = i, idChoice
+	for _, sec := range sections {
+		if target == navPrefix+sec.id {
+			s.showSection(sec.id)
 		}
 	}
 	if slices.Contains(controls, target) {
-		s.focus = target
+		s.focus, s.byKey = target, false
 	}
 	switch {
 	case strings.HasPrefix(target, rowPrefix):
 		s.row, _ = strconv.Atoi(target[len(rowPrefix):])
-	case strings.HasPrefix(target, tabPrefix):
-		s.tab, _ = strconv.Atoi(target[len(tabPrefix):])
-	case target == idWrap:
-		s.wrap = !s.wrap
-	case target == "check:format":
-		s.format = !s.format
-	case target == "check:trim":
-		s.trim = !s.trim
-	case strings.HasPrefix(target, idRadio):
-		s.radio, _ = strconv.Atoi(target[len(idRadio):])
-	case target == "switch:autosave":
-		s.autosave = !s.autosave
-	case target == idOpen:
-		s.popover = !s.popover
 	}
+}
+
+// setPage clears component focus and closes open popups when the page
+// containing those controls is left, so input cannot keep going to a
+// hidden control.
+func (s *State) setPage(page int) {
+	if s.page == page {
+		return
+	}
+	s.page = page
+	s.focus, s.byKey = "", false
+	for _, id := range popups() {
+		s.control(id).(interface{ Close() }).Close()
+	}
+}
+
+// ring reports whether control id shows its focus ring: it has focus, and
+// the keyboard put it there or it takes text.
+func (s *State) ring(id string) bool {
+	return s.focus == id && (s.byKey || s.textInput(id) != nil)
 }
 
 func pageID(i int) string { return fmt.Sprintf("%s%d", pagePrefix, i) }
 
-// View is the sidebar, the dials and the page, in the theme the dials
-// make (Frame.Theme: the host restyles to it).
+// Frame geometry, in cells: the sidebar's width and the page's margins.
+const (
+	sidebarW = 24
+	pagePadX = 3
+)
+
+// View is the toolbar over the sidebar and the scrolled page, in the theme
+// the dials make (Frame.Theme: the host restyles to it).
 func View(s *State, ctx flatte.RenderContext) flatte.Frame {
 	t := &s.theme
+	// The page's width inside its margins and the scroll bar: the specimen
+	// grids fill it.
+	w := max(ctx.Width-sidebarW-1-1-2*pagePadX, 20)
 	var page layout.Node
 	switch s.page {
 	case pageType:
-		page = typePage(t, ctx.Graphical)
+		page = typePage(t)
 	case pageShape:
-		page = shapePage(t, ctx.Graphical)
+		page = shapePage(t, w, ctx.Graphical)
+	case pageIcons:
+		page = iconsPage(w)
 	case pageComponents:
-		page = componentsPage(s)
+		page = componentsPage(s, w)
 	case pageShell:
-		page = shellPage(s)
+		page = shellPage(s, w)
 	default:
 		page = colorsPage(t, ctx.Graphical)
 	}
-	root := layout.Row{
+	root := layout.Col{
 		NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1)},
 		Children: []layout.Node{
-			sidebar(s),
-			divider(true),
-			layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1)}, Children: []layout.Node{
-				dials(s),
-				divider(false),
-				layout.Scroll{
-					NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillContent}},
-					Child:    page,
-				},
+			toolbar(s),
+			divider(false),
+			layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1)}, Children: []layout.Node{
+				sidebar(s),
+				divider(true),
+				s.scrolled(page),
 			}},
 		},
 	}
@@ -309,304 +598,63 @@ func divider(vertical bool) layout.Node {
 	return layout.Col{NodeBase: nb}
 }
 
+// sidebar is the site's navigation: the foundations' pages, the
+// Components page's sections (the one at the top of the page selected),
+// and the patterns.
 func sidebar(s *State) layout.Node {
-	rows := make([]layout.Node, pageCount)
-	for i, name := range pageNames {
-		rows[i] = kit.ListRow{ID: pageID(i), Icon: pageIcons[i], Title: name, Selected: i == s.page, Active: true}.Layout()
+	row := func(id string, icon layout.IconName, title string, selected bool) layout.Node {
+		return kit.ListRow{ID: id, Icon: icon, Title: title, Selected: selected, Active: true}.Layout()
 	}
-	return layout.Col{NodeBase: layout.NodeBase{ID: idSidebar, W: layout.Fixed(24), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillChrome}}, Children: []layout.Node{
-		kit.PaneHeader{Title: "Flatte", Meta: "design system"}.Layout(),
-		layout.Col{NodeBase: layout.NodeBase{PadLeft: 1, PadRight: 1}, Children: rows},
+	var foundations, components []layout.Node
+	for i := pageColors; i <= pageIcons; i++ {
+		foundations = append(foundations, row(pageID(i), pageGlyphs[i], pageNames[i], s.page == i))
+	}
+	current := s.currentSection()
+	for i, sec := range sections {
+		components = append(components, row(navPrefix+sec.id, sec.icon, sec.title, i == current))
+	}
+	patterns := []layout.Node{row(pageID(pageShell), pageGlyphs[pageShell], pageNames[pageShell], s.page == pageShell)}
+	group := func(title string, rows []layout.Node) layout.Node {
+		return kit.Section{Title: title, Children: []layout.Node{layout.Col{Children: rows}}}.Layout()
+	}
+	return layout.Col{NodeBase: layout.NodeBase{ID: idSidebar, W: layout.Fixed(sidebarW), H: layout.Grow(1), Gap: 1, PadLeft: 1, PadRight: 1, Box: layout.Box{Fill: layout.FillChrome}}, Children: []layout.Node{
+		group("Foundations", foundations), group("Components", components), group("Patterns", patterns),
 	}}
 }
 
-// dials are the three seeds — density, shape, accent — as segmented
-// choices (named in their tooltips): the whole showcase restyles as they
-// turn.
-func dials(s *State) layout.Node {
-	dial := func(name, id string, options []string, selected int) layout.Node {
-		seg := kit.Segmented{ID: id, Options: options, Selected: selected}.Layout().(layout.Row)
-		seg.Tooltip = name
-		return seg
-	}
-	names := make([]string, len(accents))
-	for i, a := range accents {
-		names[i] = a.name
+// toolbar is the site's name and the dials — theme, density, shape,
+// accent, appearance — each a labelled menu: the whole showcase restyles as
+// they turn.
+func toolbar(s *State) layout.Node {
+	// Each dial is held to its menu button's width (the chosen name and
+	// the button's ends), so it is always a menu, never a row of choices.
+	dials := make([]layout.Node, dialCount)
+	for k, id := range dialIDs {
+		d := s.dials[k]
+		dials[k] = layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
+			layout.Label{Text: dialNames[k], Style: layout.TextStyle{Role: layout.TextMeta}},
+			layout.Row{NodeBase: layout.NodeBase{W: layout.Fixed(len([]rune(d.Value())) + 6)}, Children: []layout.Node{
+				d.LayoutSegmented(kit.Segmented{ID: id, Tooltip: dialNames[k]}),
+			}},
+		}}
 	}
 	return layout.Row{
-		NodeBase: layout.NodeBase{H: layout.BarSize(), Gap: 2, PadLeft: 2, PadRight: 2, Box: layout.Box{Fill: layout.FillChrome}},
+		NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.BarSize(), Gap: 3, PadLeft: 2, PadRight: 2, Box: layout.Box{Fill: layout.FillChrome}},
 		Align:    layout.AlignCenter,
 		Children: []layout.Node{
-			dial("Density", idDensity, densityNames, s.density),
-			dial("Shape", idShape, shapeNames, s.shape),
-			dial("Accent", idAccent, names, s.accent),
-			dial("Appearance", idMode, modeNames, s.mode),
+			layout.Label{Text: "Flatte", Style: layout.TextStyle{Role: layout.TextStrong}},
+			layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Align: layout.AlignCenter, Children: dials},
 		},
 	}
 }
 
-// componentsPage shows every kit component and the controls in the theme.
-func componentsPage(s *State) layout.Node {
-	files := []string{"main.go", "theme.go", "kit.go", "README.md"}
-	rows := make([]layout.Node, len(files))
-	for i, f := range files {
-		var trailing []layout.Node
-		if i == 1 {
-			trailing = []layout.Node{kit.Badge{Text: "M", Tone: kit.ToneWarning}.Layout()}
-		}
-		rows[i] = kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: layout.IconFile, Title: f, Meta: "cmd/flat-design", Selected: i == s.row, Active: true, Trailing: trailing}.Layout()
+// builtinNames are the built-in themes' names, capitalized for the dial.
+func builtinNames() []string {
+	var out []string
+	for _, n := range theme.Builtin() {
+		out = append(out, strings.ToUpper(n.Name[:1])+n.Name[1:])
 	}
-	inactive := kit.ListRow{Title: "selected, list not focused", Selected: true}.Layout()
-	tabs := []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}, {ID: tabPrefix + "2", Label: "kit.go"}}
-	f := func(id string) bool { return s.focus == id }
-	button := func(id, label string, primary, quiet, disabled bool) layout.Node {
-		return layout.Button{NodeBase: layout.NodeBase{ID: id}, Label: label, Default: primary, Plain: quiet, Disabled: disabled, Focused: f(id)}
-	}
-	buttons := layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-		layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-			button("primary", "Commit", true, false, false),
-			button("secondary", "Discard", false, false, false),
-			button("quiet", "Later", false, true, false),
-			layout.Button{NodeBase: layout.NodeBase{ID: "danger"}, Label: "Delete branch", Style: layout.TextStyle{Color: layout.ColorDanger}, Focused: f("danger")},
-			layout.Button{NodeBase: layout.NodeBase{ID: "icon", Tooltip: "Search"}, Icon: layout.IconSearch, Label: "search", Focused: f("icon")},
-		}},
-		layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-			button("", "Commit", true, false, true),
-			button("", "Discard", false, false, true),
-			button("", "Later", false, true, true),
-			layout.Label{Text: "disabled", Style: layout.TextStyle{Role: layout.TextMeta, Color: layout.ColorMuted}},
-		}},
-	}}
-	fields := layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-		layout.Input{NodeBase: layout.NodeBase{ID: idQuery, W: layout.Fixed(28)}, Value: s.query, Caret: len([]rune(s.query)), Placeholder: "Go to file…", Focused: f(idQuery)},
-		layout.Input{NodeBase: layout.NodeBase{W: layout.Fixed(16)}, Value: "read only"},
-	}}
-	toggle := func(id, label string, kind layout.ToggleKind, on, disabled bool) layout.Node {
-		return layout.Toggle{NodeBase: layout.NodeBase{ID: id}, Kind: kind, Label: label, Checked: on, Disabled: disabled, Focused: f(id)}
-	}
-	radios := make([]layout.Node, 3)
-	for i, name := range []string{"Light", "Dark", "System"} {
-		radios[i] = toggle(idRadio+strconv.Itoa(i), name, layout.ToggleRadio, s.radio == i, false)
-	}
-	toggles := layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-		layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: []layout.Node{
-			toggle("check:format", "Format on save", layout.ToggleCheckbox, s.format, false),
-			toggle("check:trim", "Trim whitespace", layout.ToggleCheckbox, s.trim, false),
-			toggle("", "Disabled", layout.ToggleCheckbox, true, true),
-		}},
-		layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: radios},
-		layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: []layout.Node{
-			toggle("switch:autosave", "Autosave", layout.ToggleSwitch, s.autosave, false),
-			toggle("", "Disabled", layout.ToggleSwitch, false, true),
-		}},
-		layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Align: layout.AlignCenter, Children: []layout.Node{
-			layout.Label{Text: "Volume", Style: layout.TextStyle{Color: layout.ColorSecondary}},
-			layout.Slider{NodeBase: layout.NodeBase{ID: idVolume, W: layout.Fixed(24)}, Value: s.volume, Focused: f(idVolume)},
-		}},
-	}}
-	badges := layout.Row{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-		kit.Badge{Text: "idle"}.Layout(), kit.Badge{Text: "working", Tone: kit.ToneInfo}.Layout(),
-		kit.Badge{Text: "ready", Tone: kit.ToneSuccess}.Layout(), kit.Badge{Text: "needs you", Tone: kit.ToneWarning}.Layout(),
-		kit.Badge{Text: "failed", Tone: kit.ToneDanger}.Layout(), kit.Badge{Text: "3", Tone: kit.ToneAccent}.Layout(),
-	}}
-	settings := kit.Section{Title: "Editor", Children: []layout.Node{
-		kit.Setting{ID: "set:wrap", Name: "Wrap lines", Description: "Soft-wrap lines longer than the pane.", Control: layout.Toggle{NodeBase: layout.NodeBase{ID: idWrap}, Kind: layout.ToggleSwitch, Checked: s.wrap, Focused: f(idWrap)}}.Layout(),
-		kit.Setting{ID: "set:tabs", Name: "Indent with", Control: kit.Segmented{ID: idChoice, Options: []string{"Tabs", "2 spaces", "4 spaces"}, Selected: s.choice, Focused: f(idChoice)}.Layout()}.Layout(),
-		kit.Setting{ID: "set:font", Name: "Font", Control: layout.Input{NodeBase: layout.NodeBase{ID: idFont, W: layout.Fixed(20)}, Value: "Menlo", Focused: f(idFont)}}.Layout(),
-	}}
-	body := layout.Col{NodeBase: layout.NodeBase{Gap: 1}, Children: []layout.Node{
-		group("Pane header", kit.PaneHeader{Title: "Changes", Meta: "4 files", Actions: []layout.Node{
-			layout.Button{NodeBase: layout.NodeBase{ID: "refresh"}, Icon: layout.IconRepeat, Label: "↻", Plain: true},
-		}}.Layout()),
-		group("Tabs", kit.Tabs{Tabs: tabs, Active: s.tab}.Layout()),
-		group("List rows", layout.Col{Children: append(rows, inactive)}),
-		group("Buttons — primary, secondary, quiet, danger, icon", buttons),
-		group("Fields", fields),
-		group("Checkboxes, radios, switches, slider", toggles),
-		group("Badges", badges),
-		group("Settings", settings.Layout()),
-		group("Popover", layout.Row{Children: []layout.Node{
-			layout.Button{NodeBase: layout.NodeBase{ID: idOpen}, Label: "Open popover"},
-		}}),
-		group("Empty state", layout.Col{NodeBase: layout.NodeBase{H: layout.Fixed(8), Box: layout.Box{Fill: layout.FillCanvas, Round: true}}, Children: []layout.Node{
-			kit.EmptyState{Icon: layout.IconFolder, Title: "No folder open", Hint: "Open a folder to browse its files.", Actions: []layout.Node{
-				layout.Button{NodeBase: layout.NodeBase{ID: "openFolder"}, Label: "Open Folder…", Default: true},
-			}}.Layout(),
-		}}),
-	}}
-	kids := []layout.Node{body}
-	if s.popover {
-		kids = append(kids, kit.Popover{ID: idPopover, Anchor: idOpen, Width: layout.Fixed(36), Children: []layout.Node{
-			kit.ListRow{Icon: layout.IconFile, Title: "main.go", Meta: "cmd/flat-design", Selected: true, Active: true}.Layout(),
-			kit.ListRow{Icon: layout.IconFile, Title: "theme.go", Meta: "theme"}.Layout(),
-			kit.ListRow{Icon: layout.IconFile, Title: "kit.go", Meta: "flatui/kit"}.Layout(),
-		}}.Layout())
-	}
-	return page("Components", "flatui/kit and the controls: built from the theme's roles, sizes and radii — turn the dials above; Tab moves focus.",
-		layout.Col{Children: kids})
-}
-
-// group is a component's caption over its sample.
-func group(title string, sample layout.Node) layout.Node {
-	return layout.Col{Children: []layout.Node{
-		layout.Label{NodeBase: layout.NodeBase{PadBottom: 1}, Text: title, Style: layout.TextStyle{Role: layout.TextCaption}},
-		sample,
-	}}
-}
-
-// shellPage is an app's frame from the kit alone: a files sidebar, an
-// editor with tabs, and a sessions sidebar, as an IDE lays them out.
-func shellPage(s *State) layout.Node {
-	files := []struct {
-		name  string
-		depth int
-		icon  layout.IconName
-	}{{"cmd", 0, layout.IconFolder}, {"flat-design", 1, layout.IconFolder}, {"main.go", 2, layout.IconFile}, {"main_test.go", 2, layout.IconFile},
-		{"theme", 0, layout.IconFolder}, {"theme.go", 1, layout.IconFile}, {"seeds.go", 1, layout.IconFile}}
-	tree := []layout.Node{kit.PaneHeader{Title: "Files", Actions: []layout.Node{layout.Button{NodeBase: layout.NodeBase{ID: "newFile"}, Icon: layout.IconPlus, Label: "+", Plain: true}}}.Layout()}
-	for i, f := range files {
-		tree = append(tree, kit.ListRow{ID: rowPrefix + strconv.Itoa(i), Icon: f.icon, Title: f.name, Indent: f.depth, Selected: i == s.row, Active: true}.Layout())
-	}
-	code := []string{"package main", "", "import \"github.com/lunguini/flatte/flatui/kit\"", "", "func row(name string) layout.Node {", "\treturn kit.ListRow{Title: name}.Layout()", "}"}
-	lines := make([]layout.Node, len(code))
-	for i, l := range code {
-		lines[i] = layout.Row{NodeBase: layout.NodeBase{Gap: 2}, Children: []layout.Node{
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(3)}, Text: strconv.Itoa(i + 1), Style: layout.TextStyle{Color: layout.ColorMuted}},
-			layout.Label{Text: strings.ReplaceAll(l, "\t", "    "), Style: layout.TextStyle{Fg: nil}},
-		}}
-	}
-	editor := layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1)}, Children: []layout.Node{
-		kit.Tabs{Tabs: []kit.Tab{{ID: tabPrefix + "0", Label: "main.go"}, {ID: tabPrefix + "1", Label: "theme.go", Modified: true}}, Active: s.tab}.Layout(),
-		layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1), PadLeft: 1, PadTop: 1, Box: layout.Box{Fill: layout.FillContent}}, Children: lines},
-	}}
-	sessions := layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(28), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillChrome}}, Children: []layout.Node{
-		kit.PaneHeader{Title: "Agents", Meta: "2"}.Layout(),
-		kit.ListRow{Title: "Design system", Trailing: []layout.Node{kit.Badge{Text: "working", Tone: kit.ToneInfo}.Layout()}}.Layout(),
-		kit.ListRow{Title: "Fix the tree", Trailing: []layout.Node{kit.Badge{Text: "needs you", Tone: kit.ToneWarning}.Layout()}}.Layout(),
-	}}
-	shell := layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Fixed(16), Box: layout.Box{Border: layout.BorderRounded}}, Children: []layout.Node{
-		layout.Col{NodeBase: layout.NodeBase{W: layout.Fixed(26), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillChrome}}, Children: tree},
-		divider(true), editor, divider(true), sessions,
-	}}
-	return page("App shell", "An IDE's frame from the kit alone: no colors or sizes of its own.", shell)
-}
-
-// swatch is a named palette color, with what it is for (the design docs
-// carry the usage; the page shows the name, value and contrast).
-type swatch struct {
-	name  string
-	c     color.NRGBA
-	about string
-}
-
-func swatches(p *theme.Palette) []swatch {
-	return []swatch{
-		{"Canvas", p.Canvas, "window ground"}, {"Chrome", p.Chrome, "headers, sidebars"}, {"Content", p.Content, "where work is read"},
-		{"Field", p.Field, "inputs"}, {"Raised", p.Raised, "popovers"},
-		{"Text", p.Text, "body"}, {"TextSecondary", p.TextSecondary, "paths, metadata"}, {"TextMuted", p.TextMuted, "captions, gutters"},
-		{"Accent", p.Accent, "the action color"}, {"Focus", p.Focus, "focus ring"},
-		{"SelectionActive", p.SelectionActive, "selected row, focused"}, {"SelectionInactive", p.SelectionInactive, "selected row"},
-		{"Divider", p.Divider, "separators"}, {"ControlBorder", p.ControlBorder, "field outlines"},
-		{"Info", p.Info, "working"}, {"Success", p.Success, "ready, added"}, {"Warning", p.Warning, "needs you"}, {"Danger", p.Danger, "error, removed"},
-		{"Diff.Add", p.Diff.Add, "added line"}, {"Diff.Del", p.Diff.Del, "removed line"},
-		{"Syntax.Keyword", p.Syntax.Keyword, "code"}, {"Syntax.String", p.Syntax.String, "code"}, {"Syntax.Func", p.Syntax.Func, "code"},
-	}
-}
-
-// colorsPage shows both palettes side by side, each on its own content
-// surface with its own text colors, whichever appearance the host is in.
-func colorsPage(t *theme.Theme, g bool) layout.Node {
-	col := func(name string, p *theme.Palette) layout.Node {
-		ink := func(c color.NRGBA) layout.TextStyle { return layout.TextStyle{Fg: c} }
-		rows := []layout.Node{layout.Label{NodeBase: layout.NodeBase{PadBottom: 1}, Text: name, Style: layout.TextStyle{Role: layout.TextCaption, Fg: p.TextMuted}}}
-		for _, s := range swatches(p) {
-			chip := layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(4), Box: layout.Box{Background: s.c, Round: true}}, Text: "    "}
-			if g {
-				chip.W = layout.Points(28)
-			}
-			ratio := ""
-			if s.c.A == 0xff {
-				ratio = fmt.Sprintf("%4.1f:1", theme.Contrast(s.c, p.Content))
-			}
-			rows = append(rows, layout.Row{NodeBase: layout.NodeBase{H: layout.Fixed(1), Gap: 1}, Children: []layout.Node{
-				chip,
-				layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(18)}, Text: s.name, Style: ink(p.Text), Truncate: true},
-				layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(8)}, Text: hex(s.c), Style: ink(p.TextSecondary)},
-				layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: ratio, Style: ink(p.TextMuted)},
-			}})
-		}
-		return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), Pad: 1, Box: layout.Box{Background: p.Content, Round: true}}, Children: rows}
-	}
-	return page("Colors", "Each palette on its own content surface. The ratio is each color's contrast with that surface; text roles need 4.5:1.",
-		layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), Gap: 2}, Children: []layout.Node{col("Light", &t.Light), col("Dark", &t.Dark)}})
-}
-
-func hex(c color.NRGBA) string {
-	if c.A == 0xff {
-		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-	}
-	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A)
-}
-
-func typePage(t *theme.Theme, _ bool) layout.Node {
-	sample := func(role layout.TextRole, name string, spec theme.TextSpec, text string) layout.Node {
-		return layout.Row{NodeBase: layout.NodeBase{Gap: 2, PadBottom: 1}, Children: []layout.Node{
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(26)}, Text: fmt.Sprintf("%s  %g/%g · %d", name, spec.Size, spec.Line, spec.Weight), Style: layout.TextStyle{Role: layout.TextMeta}},
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: text, Style: layout.TextStyle{Role: role}, Truncate: true},
-		}}
-	}
-	ts := t.Type
-	return page("Type", "One scale for every app. A terminal keeps one size and shows the scale by weight, case and color.",
-		layout.Col{Children: []layout.Node{
-			sample(layout.TextPageTitle, "page-title", ts.PageTitle, "Settings"),
-			sample(layout.TextTitle, "title", ts.Title, "No agent sessions"),
-			sample(layout.TextStrong, "body-strong", theme.TextSpec{Size: ts.Body.Size, Line: ts.Body.Line, Weight: 600}, "changes.go"),
-			sample(layout.TextBody, "body", ts.Body, "Run claude in a terminal to see its sessions here."),
-			sample(layout.TextMeta, "meta", ts.Meta, "internal/app · 2 files changed"),
-			sample(layout.TextCaption, "caption", ts.Caption, "Files"),
-		}})
-}
-
-func shapePage(t *theme.Theme, g bool) layout.Node {
-	bar := func(name string, pts float64, about string) layout.Node {
-		w := layout.Fixed(max(int(pts/4), 1))
-		if g {
-			w = layout.Points(int(pts))
-		}
-		return layout.Row{NodeBase: layout.NodeBase{H: layout.Fixed(1), Gap: 2}, Children: []layout.Node{
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(14)}, Text: name, Style: layout.TextStyle{Role: layout.TextStrong}},
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(6)}, Text: fmt.Sprintf("%gpt", pts), Style: layout.TextStyle{Role: layout.TextMeta}},
-			layout.Col{NodeBase: layout.NodeBase{W: w, H: layout.Fixed(1), Box: layout.Box{Fill: layout.FillAccent}}},
-			layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: about, Style: layout.TextStyle{Role: layout.TextMeta}, Truncate: true},
-		}}
-	}
-	section := func(title string, rows ...layout.Node) layout.Node {
-		return layout.Col{NodeBase: layout.NodeBase{PadBottom: 1}, Children: append([]layout.Node{
-			layout.Label{NodeBase: layout.NodeBase{PadBottom: 1}, Text: title, Style: layout.TextStyle{Role: layout.TextCaption}},
-		}, rows...)}
-	}
-	sp, sz, r, st := t.Space, t.Size, t.Radius, t.Stroke
-	return page("Space & shape", "Every gap, inset, height and corner comes from these steps; a terminal reads them as whole cells.",
-		layout.Col{Children: []layout.Node{
-			section("Spacing",
-				bar("space-1", sp[0], "icon to label"), bar("space-2", sp[1], "items in a row"), bar("space-3", sp[2], "pane inset"),
-				bar("space-4", sp[3], "groups in a pane"), bar("space-5", sp[4], "sections"), bar("space-6", sp[5], "page margins")),
-			section("Sizes",
-				bar("row", sz.Row, "list, tree and tab rows"), bar("control", sz.Control, "buttons, fields"), bar("bar", sz.Bar, "pane headers, tab strips"),
-				bar("header", sz.Header, "the window header"), bar("icon", sz.Icon, "icons in rows")),
-			section("Radius and strokes",
-				bar("radius-sm", r.Sm, "rows, tabs, badges"), bar("radius-md", r.Md, "controls"), bar("radius-lg", r.Lg, "popovers"),
-				bar("divider", st.Divider, "separators"), bar("focus", st.Focus, "the focus ring")),
-		}})
-}
-
-// page is a page's title, one line about it, and its body.
-func page(title, about string, body layout.Node) layout.Node {
-	return layout.Col{NodeBase: layout.NodeBase{W: layout.Grow(1), PadLeft: 2, PadRight: 2, PadTop: 1}, Children: []layout.Node{
-		layout.Label{Text: title, Style: layout.TextStyle{Role: layout.TextPageTitle}},
-		layout.Label{NodeBase: layout.NodeBase{PadBottom: 1}, Text: about, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true},
-		body,
-	}}
+	return out
 }
 
 func main() {
@@ -614,9 +662,13 @@ func main() {
 	if window.Supported() && !gui {
 		flag.BoolVar(&gui, "gui", false, "run in a native window instead of the terminal")
 	}
+	edge := flag.Bool("selection-edge", true, "show a leading edge on selected rows")
 	flag.Parse()
-	app := flatte.App[State]{State: NewState(), Handle: Handle, View: View}
-	opts := []flatte.Option{flatte.WithTheme(theme.Default()), flatte.WithMouse(flatte.MouseModeCellMotion), flatte.WithoutDefaultQuit()}
+	s := NewState()
+	s.selectionEdge.Checked = *edge
+	s.restyle()
+	app := flatte.App[State]{State: s, Handle: Handle, View: View, ContextMenu: ContextMenu}
+	opts := []flatte.Option{flatte.WithTheme(theme.Default()), flatte.WithMouse(flatte.MouseModeCellMotion), flatte.WithoutDefaultQuit(), flatte.WithPreciseScrolling()}
 	if gui {
 		opts = append(opts, window.Options{Title: "Flatte design system", Width: 120, Height: 40})
 	}

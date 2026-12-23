@@ -86,6 +86,18 @@ func (c Composition) CaretAt(x, y int) (offset int, ok bool) {
 	return pi.in.caretAt(pi.r, x, y), true
 }
 
+// CaretIn is CaretAt for the ID'd Input id wherever (x, y) is, over it
+// or not, with the Input's own solved rect: for a drag that began on it
+// and left it, the caret reaches into the text scrolled out of view on
+// that side. ok is false when id is no painted Input.
+func (c Composition) CaretIn(id string, x, y int) (offset int, rect Rect, ok bool) {
+	pi, ok := c.inputs[id]
+	if id == "" || !ok {
+		return 0, Rect{}, false
+	}
+	return pi.in.caretAt(pi.r, x, y), pi.r, true
+}
+
 // caretPos is a hardware-cursor cell.
 type caretPos struct{ x, y int }
 
@@ -205,7 +217,7 @@ type orderedRect struct {
 	order int
 }
 
-func (p *cellPainter) leaf(n Node, rr, cc rect[int]) {
+func (p *cellPainter) leaf(n Node, rr, cc rect[int]) []hitOf[int] {
 	r, clip := Rect(rr), Rect(cc)
 	p.order++
 	// A Box's background is behind its content: leaf cells with no
@@ -241,6 +253,17 @@ func (p *cellPainter) leaf(n Node, rr, cc rect[int]) {
 			p.caret = &caretPos{x, y}
 		}
 	}
+	if l, ok := n.(Label); ok {
+		var hits []hitOf[int]
+		for _, h := range l.runCellHits(r, l.Align) {
+			area := h.rect.Intersect(clip)
+			if h.id != "" && area.W > 0 && area.H > 0 {
+				hits = append(hits, hitOf[int]{id: h.id, rect: rect[int](h.rect), area: rect[int](area)})
+			}
+		}
+		return hits
+	}
+	return nil
 }
 
 // backgrounds returns the background of each cell of r in row order, or nil
@@ -290,8 +313,13 @@ func (p *cellPainter) chrome(n Node, r, clip rect[int]) {
 	paintChrome(n, Rect(r), p.buf, Rect(clip))
 }
 
-func (p *cellPainter) layer(r rect[int]) {
+func (p *cellPainter) exit(Node) {}
+
+func (p *cellPainter) layer(r rect[int], seeThrough bool) {
 	p.order++
+	if seeThrough {
+		return // the page's cells (and pictures) stay under it
+	}
 	visible := Rect(r).Intersect(Rect{W: p.buf.Width(), H: p.buf.Height()})
 	if visible.W > 0 && visible.H > 0 {
 		p.layers = append(p.layers, orderedRect{rect: visible, order: p.order})

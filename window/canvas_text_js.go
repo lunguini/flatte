@@ -25,9 +25,14 @@ type canvasFont struct {
 
 func (t canvasTextLayout) font(style layout.TextStyle) canvasFont {
 	th := t.theme
-	style = resolveStyle(style, th.palette(), th.typeScale())
-	size := th.FontSize
-	family := th.Font
+	style = style.Look(th.palette(), th.typeScale()).Style
+	size, family := th.FontSize, th.Font
+	if style.Role == layout.TextCode { // the code font at the code size
+		size, family = th.monoSize(), th.MonoFont
+		if family == "" {
+			family = canvasMonoFamily
+		}
+	}
 	if style.Role == layout.TextTitle {
 		size, style.Bold = th.TitleSize, true
 	}
@@ -39,6 +44,9 @@ func (t canvasTextLayout) font(style layout.TextStyle) canvasFont {
 	}
 	if family == "" {
 		family = "system-ui, sans-serif"
+	}
+	if style.Font != "" { // the theme's family where the browser lacks it
+		family = canvasCSSFamily(style.Font) + ", " + canvasCSSFamily(family)
 	}
 	return t.fontFamily(style, size, family)
 }
@@ -90,12 +98,28 @@ func canvasCSSFamily(family string) string {
 	return `"` + strings.ReplaceAll(family, `"`, `\"`) + `"`
 }
 
+// canvasMonoFamily is the code font where a theme names none.
+const canvasMonoFamily = "ui-monospace, SFMono-Regular, Menlo, monospace"
+
 func (t canvasTextLayout) monoFont() canvasFont {
-	family := t.theme.MonoFont
-	if family == "" {
-		family = "ui-monospace, SFMono-Regular, Menlo, monospace"
+	return t.faceFont(layout.FaceCode, layout.TextStyle{Role: layout.TextBody}, 1)
+}
+
+// faceFont is a grid face's font in style's emphasis: code's, or the
+// terminal's family at its size, times scale (a line's zoom).
+func (t canvasTextLayout) faceFont(f layout.Face, style layout.TextStyle, scale float64) canvasFont {
+	family, size := t.theme.MonoFont, t.theme.monoSize()
+	if f == layout.FaceTerminal {
+		size = t.theme.terminalSize()
+		if t.theme.TerminalFont != "" {
+			family = t.theme.TerminalFont
+		}
 	}
-	return t.fontFamily(layout.TextStyle{Role: layout.TextBody}, t.theme.FontSize, family)
+	size *= scale
+	if family == "" {
+		family = canvasMonoFamily
+	}
+	return t.fontFamily(style, size, family)
 }
 
 func (t canvasTextLayout) width(font canvasFont, text string) float64 {
@@ -109,19 +133,22 @@ func (t canvasTextLayout) measure(style layout.TextStyle, text string) (float64,
 }
 
 func (t canvasTextLayout) metrics() layout.Metrics {
-	body := t.font(layout.TextStyle{Role: layout.TextBody})
+	// The grid is set in the code size: columns its fixed-pitch advance,
+	// lines the body font's pitch at that size.
+	body := t.font(layout.TextStyle{Role: layout.TextBody, Size: t.theme.monoSize()})
 	mono := t.monoFont()
 	column := t.width(mono, "0")
 	if column <= 0 {
-		column = t.theme.FontSize * 0.6
+		column = t.theme.monoSize() * 0.6
 	}
 	line := body.pitch
 	if line <= 0 {
-		line = t.theme.FontSize * 1.25
+		line = t.theme.monoSize() * 1.25
 	}
 	step, insets, sizes := t.theme.spacing()
 	return layout.Metrics{
-		Column: column, Line: line, Step: step, Border: borderBand, Insets: insets, Sizes: sizes,
+		Column: column, Line: line, Step: step, Border: 0, Insets: insets, Sizes: sizes,
+		Faces:          map[layout.Face]layout.CellSize{layout.FaceTerminal: t.terminalCell()},
 		DefaultPadding: true, ControlHeight: t.theme.ControlHeight,
 		MeasureText: func(text string, style layout.TextStyle, maxWidth float64) (float64, float64) {
 			font := t.font(style)
@@ -141,7 +168,40 @@ func (t canvasTextLayout) metrics() layout.Metrics {
 			}
 			return width, height
 		},
+		RunRects:     t.runRects,
+		MeasureProse: t.measureProse,
 	}
+}
+
+// proseFont is the font a grid's prose line (layout.Text.Prose) sets text
+// in: the UI font, or the code font for code, at the code size times scale.
+func (t canvasTextLayout) proseFont(bold, italic, code bool, scale float64) canvasFont {
+	if !(scale > 0) || math.IsInf(scale, 0) {
+		scale = 1
+	}
+	role := layout.TextBody
+	if code {
+		role = layout.TextCode
+	}
+	return t.font(layout.TextStyle{Role: role, Bold: bold, Italic: italic, Size: t.theme.monoSize() * scale})
+}
+
+// measureProse is the canvas's layout.ProseMeasure.
+func (t canvasTextLayout) measureProse(runs []layout.Run, scale float64) []float64 {
+	var out []float64
+	x := 0.0
+	for _, r := range runs {
+		f := t.proseFont(r.Style.Bold, r.Style.Italic, r.Style.Role == layout.TextCode, scale)
+		at := 0.0
+		for i := range len(r.Text) {
+			if utf8.RuneStart(r.Text[i]) && i > 0 {
+				at = max(at, t.width(f, r.Text[:i]))
+			}
+			out = append(out, x+at)
+		}
+		x += max(at, t.width(f, r.Text))
+	}
+	return append(out, x)
 }
 
 type canvasRichText struct {
@@ -157,7 +217,27 @@ type canvasLineMetrics struct{ pitch, ascent, height float64 }
 type canvasLine struct {
 	span
 	y float64
+	x float64
 	canvasLineMetrics
+}
+
+// terminalCell is the terminal face's cell: its fixed-pitch advance at
+// its size by its line (TerminalLine, else the body font's pitch at the
+// size, as code's).
+func (t canvasTextLayout) terminalCell() layout.CellSize {
+	size := t.theme.terminalSize()
+	column := t.width(t.faceFont(layout.FaceTerminal, layout.TextStyle{Role: layout.TextBody}, 1), "0")
+	if column <= 0 {
+		column = size * 0.6
+	}
+	line := t.theme.terminalLine()
+	if line <= 0 {
+		line = t.font(layout.TextStyle{Role: layout.TextBody, Size: size}).pitch
+	}
+	if line <= 0 {
+		line = size * 1.25
+	}
+	return layout.CellSize{Column: column, Line: line}
 }
 
 func (t canvasTextLayout) richText(runs []layout.Run, fallback layout.TextStyle) canvasRichText {
@@ -234,10 +314,53 @@ func (rt canvasRichText) layout(op layout.TextOp) []canvasLine {
 	lines := make([]canvasLine, len(spans))
 	y := op.Rect.Y
 	for i, line := range spans {
-		lines[i] = canvasLine{span: line.span, y: y, canvasLineMetrics: line.metrics}
+		x := op.Rect.X + canvasAlignOffset(op.Align, op.Rect.W, rt.width(line.start, line.end))
+		lines[i] = canvasLine{span: line.span, y: y, x: x, canvasLineMetrics: line.metrics}
 		y += line.metrics.pitch
 	}
 	return lines
+}
+
+func (t canvasTextLayout) runRects(runs []layout.Run, width float64, wrap bool, align layout.Align) map[string][]layout.PointRect {
+	rt := t.richText(runs, layout.TextStyle{})
+	maxWidth := 0.0
+	if wrap {
+		maxWidth = width
+	}
+	areas := map[string][]layout.PointRect{}
+	y := 0.0
+	for _, line := range rt.lines(maxWidth) {
+		sp := line.span
+		pitch := line.metrics.pitch
+		xOffset := canvasAlignOffset(align, width, rt.width(sp.start, sp.end))
+		rt.pieces(sp.start, sp.end, func(i, a, b int) {
+			id := rt.runs[i].ID
+			if id == "" {
+				return
+			}
+			x := xOffset + rt.width(sp.start, a)
+			w := rt.width(a, b)
+			if w > 0 && pitch > 0 {
+				areas[id] = append(areas[id], layout.PointRect{X: x, Y: y, W: w, H: pitch})
+			}
+		})
+		y += pitch
+	}
+	return areas
+}
+
+func canvasAlignOffset(align layout.Align, width, textWidth float64) float64 {
+	if textWidth >= width {
+		return 0
+	}
+	switch align {
+	case layout.AlignCenter:
+		return (width - textWidth) / 2
+	case layout.AlignEnd:
+		return width - textWidth
+	default:
+		return 0
+	}
 }
 
 func (rt canvasRichText) nearest(line span, x float64) int {
@@ -251,6 +374,20 @@ func (rt canvasRichText) nearest(line span, x float64) int {
 		prev, i = next, i+n
 	}
 	return line.end
+}
+
+// truncatedKeeping is truncated, keeping the last keep bytes of the line
+// after the ellipsis where there is room for them: they begin at tail.
+func (rt canvasRichText) truncatedKeeping(line span, width float64, keep int) (end, run, tail int) {
+	if t := layout.TruncatedTail(rt.text[line.start:line.end], keep); t != "" {
+		at := line.end - len(t)
+		if w := rt.width(at, line.end); w+rt.textLayout.width(rt.fonts[len(rt.fonts)-1], "…")*2 <= width {
+			end, run = rt.truncated(span{start: line.start, end: at}, width-w)
+			return end, run, at
+		}
+	}
+	end, run = rt.truncated(line, width)
+	return end, run, line.end
 }
 
 func (rt canvasRichText) truncated(line span, width float64) (int, int) {
@@ -312,7 +449,7 @@ func (p canvasTextLayout) textOffset(op layout.TextOp, x, y float64) int {
 	lines := rt.layout(op)
 	for i, line := range lines {
 		if y < line.y+line.pitch || i == len(lines)-1 {
-			return rt.nearest(line.span, x-op.Rect.X)
+			return rt.nearest(line.span, x-line.x)
 		}
 	}
 	return 0

@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"github.com/charmbracelet/colorprofile"
+
 	"github.com/lunguini/flatte/flatui/layout"
 	"github.com/lunguini/flatte/internal/sessionaccess"
 	"github.com/lunguini/flatte/theme"
@@ -20,8 +21,14 @@ type Frame struct {
 	// holds a focused layout.Input, whose caret then places it.
 	Cursor *Cursor
 	// CursorStyle styles the cursor a focused layout.Input's caret places
-	// (when Cursor is nil); nil is the terminal's default.
+	// (when Cursor is nil); nil is the terminal's default. A macOS window
+	// shapes and colors a Text's carets by it (nil: blinking bars), and
+	// blinks every caret only when it is nil or says Blink.
 	CursorStyle *CursorStyle
+	// Pointer requests a native pointer shape: a pointing hand, or an open
+	// or closed hand for dragging. The default leaves the host's control
+	// and text-field pointer behavior in charge.
+	Pointer PointerShape
 	// Title sets the terminal window title when non-empty. It is emitted
 	// only when it changes, and reset on exit if it was ever set.
 	Title string
@@ -32,8 +39,23 @@ type Frame struct {
 	// Translucent, in a native window, shows what is behind the window,
 	// blurred, wherever the frame draws no background — as the window's
 	// Options.Translucent does (either turns it on), but changeable frame
-	// by frame: a setting can switch it live. Terminals ignore it.
+	// by frame: a setting can switch it live. It is shorthand for
+	// Translucency at DefaultTranslucency. Terminals ignore it.
 	Translucent bool
+	// Translucency, above 0, is how much of the blur a native window
+	// shows through where the frame draws no background, up to 1 (and
+	// turns translucency on, as Translucent does): the window lays its
+	// background over the blur at an opacity that falls as Translucency
+	// rises, from opaque at 0 to the most see-through tint at which the
+	// theme's text still reads over any desktop at 1 (see
+	// TranslucencyLevel). Terminals and pages ignore it.
+	Translucency float64
+	// Appearance, in a native macOS window, fixes it light or dark from
+	// this frame on, its title bar and menus included (AppearanceUnknown:
+	// it follows the system), so a setting can switch it live. A window
+	// whose Options fix its appearance or theme keeps it; other hosts
+	// ignore it.
+	Appearance Appearance
 	// Theme, when set, is the design system the host draws this frame and
 	// the next in (nil: the app's WithTheme, else the host's default), so
 	// a setting can restyle the app live: View returns the theme its state
@@ -44,6 +66,25 @@ type Frame struct {
 	// and MouseEvent.Target names the ID'd node under the pointer. Frames
 	// whose Root holds a container (Row, Col) are not comparable with ==.
 	Root layout.Node
+}
+
+// DefaultTranslucency is the Translucency that Translucent (a frame's or a
+// window's Options) stands for: the most see-through readable tint.
+const DefaultTranslucency = 1.0
+
+// TranslucencyLevel is how translucent f asks a native window to be, 0
+// (opaque) to 1: its Translucency, clamped, or DefaultTranslucency when
+// only Translucent is set (a NaN Translucency counts as unset).
+func (f Frame) TranslucencyLevel() float64 {
+	switch t := f.Translucency; {
+	case t > 1:
+		return 1
+	case t > 0:
+		return t
+	case f.Translucent:
+		return DefaultTranslucency
+	}
+	return 0
 }
 
 // Cursor is a hardware-cursor position in frame cell coordinates.
@@ -68,6 +109,22 @@ type CursorStyle struct {
 	Blink bool
 	Color color.Color
 }
+
+// PointerShape is the native window's pointer cursor. Terminals ignore it.
+// A window applies it while the pointer moves and during button drags.
+type PointerShape int
+
+const (
+	// PointerShapeDefault leaves the host's own shape: an arrow, a text
+	// beam over a field, a hand over a control.
+	PointerShapeDefault PointerShape = iota
+	// PointerShapeHand is the pointing hand of a link.
+	PointerShapeHand
+	// PointerShapeGrab is an open hand: something that can be dragged.
+	PointerShapeGrab
+	// PointerShapeGrabbing is a closed hand: something being dragged.
+	PointerShapeGrabbing
+)
 
 // ComposeFrame resolves frame.Root, when set, into frame.Content at
 // width×height and returns the composition for hit-testing. A nil Cursor
@@ -122,24 +179,19 @@ func settleFrameWithProfile(view func() Frame, handle func(LayoutEvent), last ma
 	return settleFrameWithHeightProfile(view, handle, last, width, func(layout.Node) int { return height }, profile)
 }
 
-// settleFrameWithHeight supports inline frames, whose height comes from the
-// root's measured content.
-func settleFrameWithHeight(view func() Frame, handle func(LayoutEvent), last map[string]layout.Rect, width int, heightFor func(layout.Node) int) (Frame, layout.Composition, map[string]layout.Rect) {
-	return settleFrameWithHeightProfile(view, handle, last, width, heightFor, colorprofile.Unknown)
-}
-
 func settleFrameWithHeightProfile(view func() Frame, handle func(LayoutEvent), last map[string]layout.Rect, width int, heightFor func(layout.Node) int, profile colorprofile.Profile) (Frame, layout.Composition, map[string]layout.Rect) {
 	for pass := 0; ; pass++ {
 		frame := view()
 		if frame.Root == nil {
 			return frame, layout.Composition{}, last
 		}
-		frame, comp := composeFrameWithColorProfile(frame, width, heightFor(frame.Root), profile)
+		height := heightFor(frame.Root)
+		frame, comp := composeFrameWithColorProfile(frame, width, height, profile)
 		if handle == nil || pass == maxLayoutPasses || maps.Equal(comp.Rects, last) {
 			return frame, comp, last
 		}
 		last = comp.Rects
-		handle(LayoutEvent{Rects: maps.Clone(last)})
+		handle(LayoutEvent{Frame: layout.Rect{W: width, H: height}, Rects: maps.Clone(last)})
 	}
 }
 

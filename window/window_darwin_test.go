@@ -31,7 +31,7 @@ func TestViewImplementsTextInputClientAndEvents(t *testing.T) {
 		"unmarkText", "validAttributesForMarkedText", "attributedSubstringForProposedRange:actualRange:",
 		"insertText:replacementRange:", "characterIndexForPoint:", "firstRectForCharacterRange:actualRange:",
 		"doCommandBySelector:", "keyDown:", "mouseDown:", "mouseUp:", "mouseDragged:", "scrollWheel:",
-		"rightMouseDown:", "otherMouseDown:", "drawRect:", "isFlipped", "acceptsFirstResponder",
+		"rightMouseDown:", "otherMouseDown:", "otherMouseUp:", "swipeWithEvent:", "drawRect:", "isFlipped", "acceptsFirstResponder",
 	} {
 		if !objc.Send[bool](view, sel("respondsToSelector:"), sel(name)) {
 			t.Errorf("view does not respond to %s", name)
@@ -46,12 +46,27 @@ func TestViewImplementsTextInputClientAndEvents(t *testing.T) {
 	}
 }
 
+// The buttons past the right one are told apart by AppKit's number: a
+// mouse's side buttons go back and forward, as a trackpad's page swipe does.
+func TestOtherButtonsAndSwipesMapToMouseButtons(t *testing.T) {
+	for n, want := range map[int]flatte.MouseButton{0: flatte.MouseNone, 1: flatte.MouseNone, 2: flatte.MouseMiddle, 3: flatte.MouseBack, 4: flatte.MouseForward, 5: flatte.MouseNone} {
+		if got := otherButton(n); got != want {
+			t.Errorf("buttonNumber %d = %v, want %v", n, got, want)
+		}
+	}
+	for dx, want := range map[float64]flatte.MouseButton{1: flatte.MouseBack, -1: flatte.MouseForward, 0: flatte.MouseNone} {
+		if got := swipeButton(dx); got != want {
+			t.Errorf("swipe deltaX %v = %v, want %v", dx, got, want)
+		}
+	}
+}
+
 func TestMetricsFromFonts(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
 	}
 	m := metrics()
-	if !(m.Column > 4 && m.Column < 12) || !(m.Line > 12 && m.Line < 28) || m.Step != 8 || m.Border != borderBand {
+	if !(m.Column > 4 && m.Column < 12) || !(m.Line > 12 && m.Line < 28) || m.Step != 8 || m.Border != 0 {
 		t.Fatalf("metrics = %+v", m)
 	}
 	// A line is the body font's height with room around it, on whole points.
@@ -169,17 +184,15 @@ func TestSnapshotDrawsScene(t *testing.T) {
 		}
 		scene := layout.LayoutScene(root(), 40*m.Column, 10*m.Line, m)
 		card, title, in, cells := scene.Rects["card"], scene.Rects["title"], scene.Rects["in"], scene.Rects["cells"]
-		// The border is a stroke in the middle of its band, as a
-		// box-drawing character sits mid-cell: nothing at the card's outer
-		// edge, red half a band in.
-		if !region(img, layout.PointRect{X: card.X + borderBand/2 - 1, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 40) {
-			t.Errorf("scale %v: no red border in the middle of the card's left band", scale)
+		// The box border is a thin stroke on the rect's edge.
+		if !region(img, layout.PointRect{X: card.X, Y: card.Y + 20, W: strokeWidth, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 40) {
+			t.Errorf("scale %v: no red border at the card's left edge", scale)
 		}
-		if region(img, layout.PointRect{X: card.X, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 80) {
-			t.Errorf("scale %v: border drawn at the card's outer edge", scale)
+		if region(img, layout.PointRect{X: card.X + strokeWidth + 1, Y: card.Y + 20, W: 2, H: 10}, scale, color.RGBA{255, 0, 0, 255}, 80) {
+			t.Errorf("scale %v: border drawn away from the card's edge", scale)
 		}
 		// The focused input is outlined in the focus color.
-		if !region(img, layout.PointRect{X: in.X + in.W/2, Y: in.Y, W: 1, H: 2}, scale, toColor(darkTheme.caret), 40) {
+		if !region(img, layout.PointRect{X: in.X + in.W/2, Y: in.Y, W: 1, H: 2}, scale, toColor(darkTheme.lk.focus), 40) {
 			t.Errorf("scale %v: focused input has no focus outline", scale)
 		}
 		// Glyphs: the title draws something other than background.
@@ -334,8 +347,14 @@ func TestSnapshotOverlayIsRaised(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := layout.LayoutScene(root(), 40*m.Column, 12*m.Line, m).Rects["modal"]
-	if c := img.At(int((r.X+r.W-borderBand-2)*2), int((r.Y+r.H-borderBand-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
+	if c := img.At(int((r.X+r.W/2)*2), int((r.Y+r.H-strokeWidth-2)*2)); !near(c, toColor(darkTheme.surface), 2) {
 		t.Errorf("inside the modal: %v, want the surface color", c)
+	}
+	// Its edge is a faint hairline, not the control border: the shadow is
+	// the elevation.
+	hairline := toColor(darkTheme.lk.edge.over(darkTheme.surface))
+	if c := img.At(int((r.X+r.W/2)*2), int((math.Floor(r.Y+strokeWidth/2)+0.5)*2)); !near(c, hairline, 8) {
+		t.Errorf("the modal's edge: %v, want the hairline %v", c, hairline)
 	}
 	if c := img.At(int((r.X+1)*2), int((r.Y+1)*2)); !near(c, toColor(darkTheme.bg), 2) {
 		t.Errorf("outside the modal's stroke: %v, want the window background", c)
@@ -607,7 +626,7 @@ func TestSnapshotTitledBox(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := layout.LayoutScene(root(), 30*m.Column, 4*m.Line, m).Rects["box"]
-	in := strokeRect(r, borderBand)
+	in := strokeRect(r, strokeWidth)
 	rad := darkTheme.radiusOf(layout.BorderRounded)
 	gap0 := in.Origin.X + max(rad, titleGap) + titleGap
 	stroke := func(x0, x1 float64) layout.PointRect {

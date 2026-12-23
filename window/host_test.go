@@ -55,13 +55,15 @@ func (b *fakeBackend) drain(t *testing.T, want int) {
 }
 
 type testState struct {
-	events  []flatte.Event
-	layouts int
-	count   int
-	quitOn  rune
-	root    func(*testState) layout.Node
-	content string
-	exited  bool
+	events    []flatte.Event
+	menuPress flatte.MouseEvent
+	layouts   int
+	count     int
+	quitOn    rune
+	pointer   flatte.PointerShape
+	root      func(*testState) layout.Node
+	content   string
+	exited    bool
 }
 
 func testApp(s *testState) flatte.App[testState] {
@@ -85,7 +87,7 @@ func testApp(s *testState) flatte.App[testState] {
 			if s.root == nil {
 				return flatte.Frame{Content: s.content, Title: "plain", Cursor: &flatte.Cursor{X: 1, Y: 0}}
 			}
-			return flatte.Frame{Root: s.root(s), Title: "tree"}
+			return flatte.Frame{Root: s.root(s), Title: "tree", Pointer: s.pointer}
 		},
 		OnExit: func(s *testState) { s.exited = true },
 	}
@@ -205,6 +207,32 @@ func TestHostMouseIsExactInsideTarget(t *testing.T) {
 	}
 }
 
+func TestHostMouseAndHoverTargetRichTextRun(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Row{
+			Align: layout.AlignStart,
+			Children: []layout.Node{layout.Label{
+				NodeBase: layout.NodeBase{ID: "label", W: layout.Fixed(5)},
+				Wrap:     true,
+				Runs:     []layout.Run{{Text: "abc "}, {Text: "link", ID: "link"}},
+			}},
+		}
+	}}
+	h, _ := newTestHost(t, s)
+	h.start(160, 80)
+	h.render()
+
+	shape, _ := h.hover(1, 17)
+	if shape != pointerHand || h.pres.hovered != "link" {
+		t.Fatalf("hover = %v on %q, want a hand on link", shape, h.pres.hovered)
+	}
+	h.mouse(1, 17, flatte.MouseLeft, flatte.MousePress, 0)
+	ev := s.events[len(s.events)-1].(flatte.MouseEvent)
+	if ev.Target != "link" || ev.TargetRect != (layout.Rect{Y: 1, W: 4, H: 1}) {
+		t.Fatalf("mouse = %+v, want the link's visible run rectangle", ev)
+	}
+}
+
 func TestPageHostRoutesMenuKeysAsMenuEvents(t *testing.T) {
 	s := &testState{content: "ready"}
 	app := testApp(s)
@@ -214,7 +242,7 @@ func TestPageHostRoutesMenuKeysAsMenuEvents(t *testing.T) {
 	h, _ := newTestHostWithApp(t, app)
 	h.page = true
 	h.start(160, 80)
-	h.surface.key(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'x'})
+	h.key(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'x'})
 	if len(s.events) == 0 {
 		t.Fatal("key did not reach the app")
 	}
@@ -509,6 +537,83 @@ func TestHostPreciseScrolling(t *testing.T) {
 	got = s.events[n:]
 	if len(got) != 1 || got[0].(flatte.MouseEvent).Scroll != 1 || got[0].(flatte.MouseEvent).Button != flatte.MouseWheelDown {
 		t.Fatalf("whole-notch events %#v, want one notch down", got)
+	}
+}
+
+// A box that asks is reported left, once, when the pointer goes elsewhere.
+func TestLeaveEvent(t *testing.T) {
+	report := false
+	s := &testState{}
+	s.root = func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{
+			layout.Row{NodeBase: layout.NodeBase{ID: "strip", H: layout.Fixed(1), Box: layout.Box{ReportLeave: report}}, Children: []layout.Node{
+				layout.Label{NodeBase: layout.NodeBase{ID: "tab"}, Text: "tab"}, layout.NewSpacer(),
+			}},
+			layout.Label{NodeBase: layout.NodeBase{ID: "below"}, Text: "below"},
+		}}
+	}
+	h, _ := newTestHost(t, s)
+	h.start(160, 64)
+	h.render()
+	strip, below := h.scene.Rects["strip"], h.scene.Rects["below"]
+	leaves := func() (out []flatte.LeaveEvent) {
+		for _, ev := range s.events {
+			if l, ok := ev.(flatte.LeaveEvent); ok {
+				out = append(out, l)
+			}
+		}
+		return
+	}
+	h.hover(strip.X+1, strip.Y+1)
+	h.hover(below.X+1, below.Y+1)
+	if n := leaves(); len(n) != 0 {
+		t.Fatalf("not asked for: %v", n)
+	}
+	h.hover(strip.X+1, strip.Y+1)
+	report = true // asked for with the pointer already there
+	h.handle(flatte.PasteEvent{})
+	h.render()
+	h.hover(strip.X+strip.W-1, strip.Y+1) // still on the strip
+	if n := leaves(); len(n) != 0 {
+		t.Fatalf("within the strip: %v", n)
+	}
+	h.hover(-1, -1) // out of the window
+	h.hover(below.X+1, below.Y+1)
+	if n := leaves(); len(n) != 1 || n[0].ID != "strip" {
+		t.Fatalf("leaves %v", n)
+	}
+}
+
+// A sideways swipe arrives as wheel-left and wheel-right, in columns.
+func TestScrollAcross(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{layout.Label{NodeBase: layout.NodeBase{ID: "list"}, Text: "rows"}}}
+	}}
+	h, _ := newTestHost(t, s)
+	sessionaccess.SetPreciseScrolling(h.session, true)
+	h.start(160, 64)
+	h.render()
+	var acc wheelAccumulator
+	n := len(s.events)
+	h.scrollAcross(1, 1, -cellMetrics.Column/2, &acc, 0)
+	h.scrollAcross(1, 1, -cellMetrics.Column, &acc, 0)
+	h.scrollAcross(1, 1, cellMetrics.Column*2, &acc, 0)
+	h.scrollAcross(1, 1, math.NaN(), &acc, 0)
+	h.render()
+	got := s.events[n:]
+	if len(got) != 2 {
+		t.Fatalf("events %#v", got)
+	}
+	r, l := got[0].(flatte.MouseEvent), got[1].(flatte.MouseEvent)
+	if r.Button != flatte.MouseWheelRight || r.Scroll != 1.5 || l.Button != flatte.MouseWheelLeft || l.Scroll != -2 {
+		t.Fatalf("%#v %#v", r, l)
+	}
+	sessionaccess.SetPreciseScrolling(h.session, false)
+	n = len(s.events)
+	h.scrollAcross(1, 1, -cellMetrics.Column*2, &acc, 0)
+	h.render()
+	if got = s.events[n:]; len(got) != 2 || got[0].(flatte.MouseEvent).Button != flatte.MouseWheelRight {
+		t.Fatalf("notches %#v", got)
 	}
 }
 

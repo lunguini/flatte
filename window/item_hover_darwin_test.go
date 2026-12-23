@@ -2,11 +2,12 @@ package window
 
 import (
 	"bytes"
-	"github.com/lunguini/flatte/flatui/layout"
 	"image"
 	"image/color"
 	"image/draw"
 	"testing"
+
+	"github.com/lunguini/flatte/flatui/layout"
 )
 
 func TestInteractiveHoverUsesThemeAndExplicitOverrides(t *testing.T) {
@@ -140,5 +141,34 @@ func TestExplicitDecorativeHoverKeepsBoxAndPictureRadii(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSelectionEdgePixels(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	for _, dark := range []bool{false, true} {
+		d := defaultDesign
+		pal := d.Palette(dark)
+		root := layout.Row{NodeBase: layout.NodeBase{ID: "row", Box: layout.Box{Round: true, Interactive: true, Selected: true}}, Children: []layout.Node{layout.NewSpacer()}}
+		draw := func(hidden bool) *image.RGBA {
+			d.HideSelectionEdge = hidden
+			th := newTheme(fromDesign(&d, dark))
+			m := th.metrics()
+			sc := layout.LayoutScene(root, 160, 26, m)
+			return renderImage(sc, th, m, 160, 26, 2, nil, presentation{})
+		}
+		on, off := draw(false), draw(true)
+		if !near(on.At(1, 26), pal.RowEdge, 2) || near(on.At(1, 26), off.At(1, 26), 2) {
+			t.Errorf("dark=%v edge %v off %v want %v", dark, on.At(1, 26), off.At(1, 26), pal.RowEdge)
+		}
+		for y := range on.Bounds().Dy() {
+			for x := 4; x < on.Bounds().Dx(); x++ {
+				if on.RGBAAt(x, y) != off.RGBAAt(x, y) {
+					t.Fatalf("toggle moved pixels outside edge at %d,%d", x, y)
+				}
+			}
+		}
 	}
 }

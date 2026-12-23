@@ -77,14 +77,21 @@
 //
 // Windows: App.Windows declares secondary windows, each opened as its own
 // native window drawn by View (RenderContext.Window); the close button sends
-// a WindowCloseRequest, and key changes a WindowFocused. Options.MinWidth,
+// a WindowCloseRequest, and key changes a WindowFocused. Windows sharing a
+// TabGroup tab together (macOS window tabbing; the tab bar's "+" sends a
+// WindowNewTab, TabWith opens one as a tab); File and Edited show the
+// proxy icon and the unsaved dot. Declaring the main window (ID "") lets
+// the app close and reopen it like the others (WindowReopen: the Dock
+// icon with no window showing). Options.MinWidth,
 // MinHeight, and Autosave set the main window's minimum size and saved
 // frame; the Window menu minimizes, zooms, and enters full screen.
 // The browser canvas does not open secondary windows.
 //
 // Dialogs: OpenFile, SaveFile, and Alert show the system panels and alerts,
 // run after the handler that asked returns. Files or text dropped on the
-// window arrive as a DropEvent.
+// window arrive as a DropEvent. Files the system asks the app to open
+// (Finder, the Dock, `open -a`; the app bundle declares the document types)
+// arrive as an OpenFilesEvent, a launch's with Init's first events.
 // In a browser, Alert uses alert/confirm, file panels report ErrNoDialogs,
 // and drops include file names and plain text.
 //

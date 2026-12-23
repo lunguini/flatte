@@ -49,6 +49,48 @@ func TestRichTextMeasure(t *testing.T) {
 	}
 }
 
+func TestRunHitRectsUseTheWindowTextLayout(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	runs := []layout.Run{{Text: "x "}, {Text: "link", ID: "link"}}
+	m := darkTheme.metrics()
+	areas := m.RunRects(runs, 24, true, layout.AlignStart)["link"]
+	if len(areas) != 1 {
+		t.Fatalf("run rects = %+v, want one wrapped fragment", areas)
+	}
+	body := darkTheme.styleFont(layout.TextStyle{})
+	if areas[0].Y <= 0 || math.Abs(areas[0].W-body.width("link")) > 0.01 {
+		t.Fatalf("run rect = %+v, want the shaped second line (%vpt wide)", areas[0], body.width("link"))
+	}
+	root := layout.Row{
+		Align: layout.AlignStart,
+		Children: []layout.Node{layout.Label{
+			NodeBase: layout.NodeBase{ID: "label", W: layout.Points(24)},
+			Wrap:     true,
+			Runs:     runs,
+		}},
+	}
+	scene := layout.LayoutScene(root, 100, 100, m)
+	r := areas[0]
+	id, hit := scene.HitTest(r.X+r.W/2, r.Y+r.H/2)
+	if id != "link" || hit.W != r.W || hit.Y != r.Y {
+		t.Fatalf("scene hit = %q %+v, want the measured run rect %+v; label rect=%+v ids=%v ops=%#v", id, hit, r, scene.Rects["label"], scene.IDsAt(r.X+r.W/2, r.Y+r.H/2), scene.Ops)
+	}
+	aligned := layout.Row{Align: layout.AlignStart, Children: []layout.Node{layout.Label{
+		NodeBase: layout.NodeBase{ID: "label", W: layout.Points(24)},
+		Wrap:     true,
+		Align:    layout.AlignEnd,
+		Runs:     runs,
+	}}}
+	scene = layout.LayoutScene(aligned, 100, 100, m)
+	r = m.RunRects(runs, 24, true, layout.AlignEnd)["link"][0]
+	id, hit = scene.HitTest(r.X+r.W/2, r.Y+r.H/2)
+	if id != "link" || math.Abs(hit.X-r.X) > 0.01 {
+		t.Fatalf("right-aligned run hit = %q %+v, want %+v", id, hit, r)
+	}
+}
+
 func TestSnapshotRichText(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
@@ -82,6 +124,53 @@ func TestSnapshotRichText(t *testing.T) {
 	}
 }
 
+func TestSnapshotLabelAlignmentUsesEachLineOrigin(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	red := color.RGBA{R: 255, A: 255}
+	root := func() layout.Node {
+		return layout.Row{Children: []layout.Node{layout.Label{
+			NodeBase: layout.NodeBase{W: layout.Points(160), H: layout.Points(60)},
+			Text:     "left\ncenter\nright",
+			Style:    layout.TextStyle{Fg: red},
+			Align:    layout.AlignCenter,
+		}}}
+	}
+	img, err := Snapshot(snapApp(root), Options{Width: 20, Height: 5}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := darkTheme.metrics()
+	scene := layout.LayoutScene(root(), 20*m.Column, 5*m.Line, m)
+	var op layout.TextOp
+	for _, candidate := range scene.Ops {
+		if text, ok := candidate.(layout.TextOp); ok {
+			op = text
+			break
+		}
+	}
+	lines := darkTheme.opText(op).layout(op)
+	if len(lines) != 3 {
+		t.Fatalf("text lines = %d, want 3", len(lines))
+	}
+	for i, line := range lines {
+		minX := img.Bounds().Max.X
+		for y := int(math.Floor(line.y * 2)); y < int(math.Ceil((line.y+line.pitch)*2)); y++ {
+			for x := int(math.Floor(op.Rect.X * 2)); x < int(math.Ceil((op.Rect.X+op.Rect.W)*2)); x++ {
+				r, g, b, _ := img.At(x, y).RGBA()
+				if r > 5000 && r > g*2 && r > b*2 {
+					minX = min(minX, x)
+				}
+			}
+		}
+		want := int(math.Round(line.x * 2))
+		if minX == img.Bounds().Max.X || math.Abs(float64(minX-want)) > 4 {
+			t.Errorf("line %d begins at pixel %d, want near %d", i, minX, want)
+		}
+	}
+}
+
 func TestTextOffsetAndSelection(t *testing.T) {
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
@@ -104,6 +193,12 @@ func TestTextOffsetAndSelection(t *testing.T) {
 				t.Errorf("offset at byte %d's x = %d", i, got)
 			}
 		}
+	}
+	op.Align = layout.AlignEnd
+	line := rt.layout(op)[0]
+	point := line.x + rt.width(line.start, 3) + 0.5
+	if got := wt.textOffset(op, point, line.y+line.pitch/2); got != 3 {
+		t.Errorf("aligned text offset = %d, want byte 3", got)
 	}
 	if got := wt.textOffset(op, 0, -50); got != 0 {
 		t.Errorf("above the text: %d", got)
@@ -156,6 +251,15 @@ func TestTruncatedFitsWithItsEllipsis(t *testing.T) {
 		if rt.width(0, end+n)+rt.fonts[run].width("…") <= width && rt.fonts[run] == rt.fonts[0] {
 			t.Errorf("width %v: cut at %q, but the next rune fits", width, rt.text[:end])
 		}
+	}
+	for _, width := range []float64{whole * 0.4, whole * 0.9} {
+		end, run, tail := rt.truncatedKeeping(sp, width, len("Hotel)"))
+		if rt.text[tail:] != "Hotel)" || end <= 0 || rt.width(0, end)+rt.fonts[run].width("…")+rt.width(tail, len(rt.text)) > width {
+			t.Errorf("width %v: kept %q and %q", width, rt.text[:end], rt.text[tail:])
+		}
+	}
+	if _, _, tail := rt.truncatedKeeping(sp, 20, len("Hotel)")); tail != len(rt.text) {
+		t.Error("an end kept without room for it")
 	}
 	if end, _ := rt.truncated(sp, 1); end != 0 {
 		t.Fatalf("a 1pt box keeps %q", rt.text[:end])

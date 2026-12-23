@@ -1,6 +1,10 @@
 package layout
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestRowAlignPlacesChildrenVertically(t *testing.T) {
 	row := func(a Align) Row {
@@ -52,5 +56,59 @@ func TestAlignCentersInPoints(t *testing.T) {
 	}
 	if b := s.Rects["b"]; b.Y != 0 || b.H != 32 {
 		t.Fatalf("button %+v", b)
+	}
+}
+
+func TestLabelAlignsEveryWrappedLineAndRichRun(t *testing.T) {
+	label := Label{Text: "one two", Wrap: true, Align: AlignCenter}
+	eqLines(t, frameLines(label, 6, 2), " one", " two")
+	label.Align = AlignEnd
+	eqLines(t, frameLines(label, 6, 2), "   one", "   two")
+
+	label = Label{Wrap: true, Align: AlignCenter, Runs: []Run{{Text: "one "}, {Text: "two", Style: TextStyle{Bold: true}}}}
+	eqLines(t, frameLines(label, 6, 2), " one", " two")
+}
+
+func TestLabelAlignmentTerminalGolden(t *testing.T) {
+	root := Col{Children: []Node{
+		Label{Text: "one two", Wrap: true, Align: AlignCenter},
+		Label{Text: "one two", Wrap: true, Align: AlignEnd},
+	}}
+	got := strings.Join(frameLines(root, 6, 4), "\n") + "\n"
+	want, err := os.ReadFile("testdata/label-alignment.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != string(want) {
+		t.Fatalf("terminal frame:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestRunHitRectFollowsLabelAlignment(t *testing.T) {
+	label := Label{
+		NodeBase: NodeBase{ID: "label", W: Fixed(5)},
+		Wrap:     true,
+		Align:    AlignEnd,
+		Runs:     []Run{{Text: "x "}, {Text: "link", ID: "link"}},
+	}
+	c := Compose(Row{Align: AlignStart, Children: []Node{label}}, 5, 2)
+	if id, rect := c.HitTest(1, 1); id != "link" || rect != (Rect{X: 1, Y: 1, W: 4, H: 1}) {
+		t.Fatalf("aligned run hit = %q %+v, want the right-aligned link", id, rect)
+	}
+}
+
+func TestPointSceneAlignsTextAndRunHit(t *testing.T) {
+	label := Label{
+		NodeBase: NodeBase{ID: "label"},
+		Align:    AlignEnd,
+		Runs:     []Run{{Text: "x", ID: "run"}},
+	}
+	s := LayoutScene(label, 40, 16, testMetrics)
+	op := s.Ops[0].(TextOp)
+	if op.Align != AlignEnd {
+		t.Fatalf("TextOp.Align = %v, want AlignEnd", op.Align)
+	}
+	if id, rect := s.HitTest(35, 8); id != "run" || rect != (PointRect{X: 32, W: 8, H: 16}) {
+		t.Fatalf("right-aligned run hit = %q %+v, want its point glyph bounds", id, rect)
 	}
 }

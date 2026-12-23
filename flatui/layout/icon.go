@@ -76,6 +76,50 @@ const (
 	IconSidebarRight
 	// A four-point sparkle (✦): an assistant or agent.
 	IconSparkle
+	// A line of commits with one branching off (⎇): a repository, a branch.
+	IconBranch
+	// An arrow turning back counter-clockwise (↺): reset to the default,
+	// revert.
+	IconReset
+	// File-type marks, monochrome, for a file's row or tab; IconFile stays
+	// the mark of any other file. IconMarkdown is M↓ in a box; IconGo,
+	// IconJavaScript, IconTypeScript, IconPython and IconRust are the
+	// monograms GO, JS, TS, PY and RS.
+	IconMarkdown
+	IconGo
+	IconJavaScript
+	IconTypeScript
+	IconPython
+	IconRust
+	IconBraces      // { }: JSON and other data
+	IconSliders     // three sliders: configuration
+	IconImage       // a framed landscape
+	IconContainers  // stacked containers on a hull: a container recipe
+	IconHammer      // a build recipe
+	IconCertificate // a page with a seal: a license, a lock or checksum file
+	IconBook        // an open book: a README
+	IconGit         // a branch in a diamond: git's own files
+	IconText        // a page of lines
+	// IconOutline is a short indented list: a document's outline, or a
+	// file's definitions.
+	IconOutline
+	// IconAsterisk is an eight-pointed asterisk (✻): an assistant or agent,
+	// beside IconSparkle's four points.
+	IconAsterisk
+	// IconLightBulb is a light bulb: a hint, a suggestion, a quick fix.
+	IconLightBulb
+	// IconReplaceAll is two lines of text with an arrow down from them to
+	// a bar: replace every match.
+	IconReplaceAll
+	// IconHexagon is a hexagon's outline: a mark with no direction (an
+	// agent's, beside a row's actions).
+	IconHexagon
+	// IconPuzzle is a puzzle piece with a knob on top and one at the right:
+	// an extension or plugin.
+	IconPuzzle
+	// IconFolders is two folders, one behind the other: a group of
+	// folders (a workspace).
+	IconFolders
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

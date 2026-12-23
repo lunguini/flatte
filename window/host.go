@@ -3,12 +3,8 @@ package window
 import (
 	"context"
 	"maps"
-	"math"
-	"reflect"
 	"slices"
 	"time"
-
-	"github.com/charmbracelet/colorprofile"
 
 	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
@@ -26,8 +22,18 @@ type host struct {
 	session *flatte.Session
 	state   flatte.HostState
 	metrics layout.Metrics
+	// access builds every scene's accessibility tree: set once an
+	// assistive app asked a window for it (access_darwin.go).
+	access  bool
 	cancel  context.CancelFunc
 	page    bool // a browser page has no process quit or native file panels
+	started bool
+	// broken are the parts of showing a frame (survive) that panicked and
+	// have not run cleanly since.
+	broken map[string]bool
+	// launchFiles are files the system asked to open before the app
+	// started; Init's first step delivers them.
+	launchFiles []string
 
 	// stop ends the platform run loop. It is called on the UI thread.
 	stop     func()
@@ -56,6 +62,11 @@ type host struct {
 	// main window).
 	windows windowBackend
 	open    map[string]*surface
+	// declared is each window the backend shows, as last declared ("" the
+	// main window, once the app declares it); manageMain reports the app
+	// declared the main window, which it then opens and closes.
+	declared   map[string]flatte.Window
+	manageMain bool
 	// restyle switches the backend to a design system a frame chose
 	// (Frame.Theme) and returns its metrics; nil: the backend keeps its
 	// style. themeVersion is the session's ThemeVersion it styled for.
@@ -78,12 +89,25 @@ type surface struct {
 	width, height float64 // view size in points
 	scene         layout.Scene
 	title         string
-	translucent   bool // the last frame's Translucent
+	translucency  float64             // the last frame's TranslucencyLevel
+	asked         flatte.Appearance   // the last frame's Appearance
+	cursorStyle   *flatte.CursorStyle // the last frame's CursorStyle
 	// cursor is a string frame's Frame.Cursor, in cells; Root frames show the
 	// focused Input's caret instead.
-	cursor          *flatte.Cursor
+	cursor       *flatte.Cursor
+	pointer      flatte.PointerShape
+	mods         flatte.Mod
+	pointerX     float64
+	pointerY     float64
+	pointerKnown bool
+	// dragPointer is a frame's Pointer shown during the current button
+	// drag (see pointerAfter).
+	dragPointer     bool
 	delivered       map[string]layout.Rect
 	deliveredPoints map[string]layout.PointRect
+	deliveredFaces  map[layout.Face]layout.CellSize
+	deliveredSize   layout.PointRect // the frame size the last LayoutEvent carried
+	deliveredTheme  uint64           // the theme version the last LayoutEvent measured prose in
 	// dirty marks the scene stale: the app changed since it was rendered,
 	// so carets must be read from a fresh one.
 	dirty bool
@@ -94,6 +118,8 @@ type surface struct {
 	// drag is the ID of the Input a left-button drag began on: pointer
 	// events report carets for it until the button is released.
 	drag string
+	// slide is the slider a left-button drag began on (see sliderMouse).
+	slide *sliderDrag
 	// goal is the x a run of vertical caret moves keeps, for the Input goalID
 	// whose caret the last move left at goalCaret.
 	goal      float64
@@ -111,6 +137,8 @@ type surface struct {
 	hovers, presses *fader
 	clock           func() time.Time
 	selecting       bool
+	// tip is the tooltip under the pointer and since when it rests there.
+	tip tipState
 }
 
 // desktopBackend performs native background-utility operations.
@@ -126,6 +154,7 @@ type mediaBackend interface {
 // notifier posts system notifications, fire and forget.
 type notifier interface {
 	notify(n flatte.Notification)
+	beep()
 }
 
 type dialogBackend interface {
@@ -149,33 +178,57 @@ type ui interface {
 	resize(width, height float64)
 	key(flatte.KeyEvent)
 	paste()
+	modifiers(flatte.Mod)
 	hover(x, y float64) (pointer, string)
+	refreshPointer() (pointer, string)
+	// pointerAfter is the pointer to show after a button event (false:
+	// leave it); see surface.pointerAfter.
+	pointerAfter(x, y float64, action flatte.MouseAction) (pointer, bool)
 	presentation() presentation
+	// withTip is a scene with the presentation's tooltip drawn over it.
+	withTip(layout.Scene, presentation) layout.Scene
 	drop(x, y float64, paths []string, text string)
 	mouse(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod)
 	mouseClicks(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod, clicks int)
 	// hit is the ID of the node at (x, y) in a fresh scene ("": none).
 	hit(x, y float64) string
+	// bare reports whether nothing of the app's is at (x, y) but, at most,
+	// a node filling the whole frame (a root with an ID): the press is the
+	// window's own, as on a title strip (see surface.bare).
+	bare(x, y float64) bool
+	// press clicks the node id itself, as assistive technology presses
+	// an element (false: no such node).
+	press(id string) bool
 	wheel(x, y float64, button flatte.MouseButton, notches int, mod flatte.Mod)
 	// scrollPoints is a scroll of delta points at (x, y), positive toward
 	// the start (a wheel turned up): fractional lines for an app run
 	// WithPreciseScrolling, else whole notches through acc.
 	scrollPoints(x, y, delta float64, acc *wheelAccumulator, mod flatte.Mod)
+	// scrollAcross is the same sideways, in columns: positive toward the
+	// start of the lines.
+	scrollAcross(x, y, delta float64, acc *wheelAccumulator, mod flatte.Mod)
 	render() layout.Scene
+	// survive draws a frame in f: a panic goes to App.Panic (host.survive).
+	survive(in string, f func()) bool
 	// setAppearance is the active theme's, reported to View from the next
 	// render on.
 	setAppearance(flatte.Appearance)
 	frameTitle() string
-	frameTranslucent() bool
+	frameTranslucency() float64
+	frameAppearance() flatte.Appearance
+	frameCursorStyle() *flatte.CursorStyle
 	frameCursor() *flatte.Cursor
 }
 
-// windowBackend opens and closes a backend's secondary windows.
+// windowBackend opens and closes a backend's windows.
 type windowBackend interface {
 	// openWindow shows w, drawn from s, and returns the function that
-	// redraws it.
+	// redraws it. For the main window (ID "") it shows the main window
+	// again, configured as w.
 	openWindow(w flatte.Window, s ui) (invalidate func())
-	// closeWindow closes window id.
+	// updateWindow applies w's changed declaration to its open window.
+	updateWindow(w flatte.Window)
+	// closeWindow closes window id; the main window ("") it hides.
 	closeWindow(id string)
 }
 
@@ -183,6 +236,7 @@ type windowBackend interface {
 type presentation struct {
 	hovered, pressed string
 	sel              textSel
+	scroll           textScroll
 	// hovers and presses are the nodes under the pointer and under a
 	// pressed left button, by ID, as levels fading in and out (0..1);
 	// moving reports a fade still under way (the view draws again soon).
@@ -190,6 +244,12 @@ type presentation struct {
 	hovers, presses map[string]float64
 	moving          bool
 	now             time.Time
+	// tip is the tooltip to draw at (tipX, tipY), the pointer; tipWait,
+	// when positive, is how long until a resting pointer's tooltip shows
+	// (the view draws again then).
+	tip        string
+	tipX, tipY float64
+	tipWait    time.Duration
 }
 
 // textSel is the bytes from..to (either order) selected in the text of the
@@ -220,6 +280,8 @@ const (
 	pointerText                  // over a text field
 	pointerResizeColumns         // over a vertical splitter (Box.Resize)
 	pointerResizeRows            // over a horizontal splitter
+	pointerGrab                  // Frame.Pointer: an open hand
+	pointerGrabbing              // Frame.Pointer: a closed hand
 )
 
 // textLayout is where a backend puts carets in the text fields it draws.
@@ -253,7 +315,7 @@ type asyncClipboard interface {
 // redraws the main window.
 func newSessionHost(ctx context.Context, session *flatte.Session, m layout.Metrics, post func(func()), stop, invalidate func()) *host {
 	ctx, cancel := context.WithCancel(ctx)
-	h := &host{session: session, metrics: m, cancel: cancel, stop: stop, post: post, open: map[string]*surface{}}
+	h := &host{session: session, metrics: m, cancel: cancel, stop: stop, post: post, open: map[string]*surface{}, declared: map[string]flatte.Window{}}
 	h.surface = &surface{h: h, invalidate: invalidate}
 	go func() {
 		for {
@@ -310,6 +372,11 @@ func (h *host) services() flatte.HostServices {
 				h.notes.notify(n)
 			}
 		},
+		Beep: func() {
+			if h.notes != nil {
+				h.notes.beep()
+			}
+		},
 		Desktop: func(c flatte.DesktopCommand) {
 			h.post(func() {
 				if h.quitting || h.desktop == nil {
@@ -341,10 +408,19 @@ func (h *host) capabilities() flatte.Capabilities {
 
 // start installs services, then runs Init and delivers the first resize.
 func (h *host) start(width, height float64) {
-	h.surface.width, h.surface.height = width, height
+	h.width, h.height = width, height
 	h.session.UseHostServices(h.services())
 	resize := flatte.ResizeEvent{Width: h.cols(width), Height: h.lines(height)}
-	step := h.session.Step(flatte.StepInput{Start: &resize})
+	var events []flatte.Event
+	if h.appearance != flatte.AppearanceUnknown {
+		events = append(events, flatte.AppearanceEvent{Appearance: h.appearance})
+	}
+	if len(h.launchFiles) > 0 {
+		events = append(events, flatte.OpenFilesEvent{Paths: h.launchFiles})
+		h.launchFiles = nil
+	}
+	step := h.session.Step(flatte.StepInput{Start: &resize, Events: events})
+	h.started = true
 	h.after(step)
 }
 
@@ -364,6 +440,7 @@ func (h *host) close() {
 			h.windows.closeWindow(id)
 		}
 		delete(h.open, id)
+		delete(h.declared, id)
 	}
 	h.cancel()
 }
@@ -395,7 +472,9 @@ func (h *host) after(step flatte.StepResult) {
 	}
 	for _, s := range h.surfaces() {
 		s.dirty = true
-		s.invalidate()
+		if s != h.surface || !h.mainHidden() {
+			s.invalidate()
+		}
 	}
 }
 
@@ -428,34 +507,52 @@ func (h *host) surfaces() []*surface {
 	return out
 }
 
-// syncWindows opens the windows the app declares that are not open, and
-// closes the open ones it no longer declares.
+// syncWindows opens the windows the app declares that are not open,
+// updates the open ones whose declaration changed, and closes the open
+// ones it no longer declares. The main window takes part once declared.
 func (h *host) syncWindows(declared []flatte.Window) {
 	if h.windows == nil {
 		return
 	}
 	keep := map[string]bool{}
 	for _, w := range declared {
-		if w.ID == "" || keep[w.ID] {
+		if keep[w.ID] {
 			continue
 		}
 		keep[w.ID] = true
-		if _, ok := h.open[w.ID]; ok {
+		prev, open := h.declared[w.ID]
+		h.declared[w.ID] = w
+		switch {
+		case open && prev != w:
+			h.windows.updateWindow(w)
+		case open:
+		case w.ID == "":
+			h.manageMain = true
+			h.windows.openWindow(w, h.surface)
+		default:
+			s := &surface{h: h, id: w.ID, dirty: true, invalidate: func() {}}
+			h.open[w.ID] = s
+			s.invalidate = h.windows.openWindow(w, s)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(h.declared)) {
+		if keep[id] {
 			continue
 		}
-		s := &surface{h: h, id: w.ID, dirty: true, invalidate: func() {}}
-		h.open[w.ID] = s
-		s.invalidate = h.windows.openWindow(w, s)
-	}
-	for id := range h.open {
-		if !keep[id] {
-			delete(h.open, id)
-			h.windows.closeWindow(id)
-			if h.focus == id {
-				h.focus = "" // the backend reports the next key window
-			}
+		delete(h.declared, id)
+		delete(h.open, id)
+		h.windows.closeWindow(id)
+		if h.focus == id {
+			h.focus = "" // the backend reports the next key window
 		}
 	}
+}
+
+// mainHidden reports the app closed its main window (it declared it, and
+// no longer does).
+func (h *host) mainHidden() bool {
+	_, shown := h.declared[""]
+	return h.manageMain && !shown
 }
 
 // focused reports that window id ("" the main window) became the key
@@ -481,6 +578,20 @@ func (h *host) activated(on bool) {
 	h.handle(flatte.FocusEvent{Focused: on})
 }
 
+// openFiles reports the system asking the app to open paths (Finder,
+// the Dock, `open -a`). Before the app starts they wait for its first
+// step, so a launch's files are never lost.
+func (h *host) openFiles(paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	if !h.started {
+		h.launchFiles = append(h.launchFiles, paths...)
+		return
+	}
+	h.handle(flatte.OpenFilesEvent{Paths: paths})
+}
+
 // closeRequested reports the user asking to close window id.
 func (h *host) closeRequested(id string) {
 	if id == "" && h.desktop != nil {
@@ -489,9 +600,40 @@ func (h *host) closeRequested(id string) {
 		h.clearDesktopPresentation()
 		return
 	}
-	if _, ok := h.open[id]; ok {
+	if _, ok := h.declared[id]; ok {
 		h.handle(flatte.WindowEvent{Window: id, Kind: flatte.WindowCloseRequest})
 	}
+}
+
+// closeMain answers the main window's close button: true when the app
+// does (the window stays until the app closes it) — a desktop panel, a
+// main window the app declares, or an app that asks before quitting;
+// false when the window closes, ending Run.
+func (h *host) closeMain() bool {
+	switch {
+	case h.desktop != nil || h.manageMain:
+		h.closeRequested("")
+	case h.session.QuitRequests():
+		h.quitRequested()
+	default:
+		return false
+	}
+	return true
+}
+
+// newTab reports the user pressing the "+" of window id's tab bar.
+func (h *host) newTab(id string) {
+	if _, ok := h.declared[id]; ok || id == "" {
+		h.handle(flatte.WindowEvent{Window: id, Kind: flatte.WindowNewTab})
+	}
+}
+
+// reopen reports the user asking for the app while it shows no window
+// (its Dock icon). It returns whether the app handles it: true when it
+// declares its main window; otherwise the backend shows the main window.
+func (h *host) reopen() bool {
+	h.handle(flatte.WindowEvent{Kind: flatte.WindowReopen})
+	return h.manageMain
 }
 
 // clearDesktopPresentation releases text retained only for host rendering.
@@ -517,719 +659,6 @@ func (h *host) lines(points float64) int { return cellsIn(points, h.metrics.Line
 func cellsIn(points, unit float64) int {
 	return layout.PointRect{W: points}.Cells(layout.Metrics{Column: unit}).W
 }
-
-// resize records the view size; the main window tells the app its size in
-// cells (secondary windows' sizes reach it as LayoutEvents).
-func (s *surface) resize(width, height float64) {
-	if width == s.width && height == s.height {
-		return
-	}
-	s.width, s.height = width, height
-	if s.id == "" {
-		s.h.handle(flatte.ResizeEvent{Width: s.h.cols(width), Height: s.h.lines(height)})
-		return
-	}
-	s.dirty = true
-	s.invalidate()
-}
-
-// key delivers a key event. Up and Down (plain or with Shift) over a
-// focused multi-line Input carry the caret one visual row away in the
-// backend's layout, keeping the x a run of vertical moves started at.
-func (s *surface) key(ev flatte.KeyEvent) {
-	h := s.h
-	// ⌘C copies selected label text; with none it is the app's.
-	if ev == copyKey && s.copySelection() {
-		return
-	}
-	if h.page {
-		if menu, ok := menuEventForKey(h.state.Menus, ev); ok {
-			h.handle(menu)
-			return
-		}
-	}
-	vertical := (ev.Key == flatte.KeyUp || ev.Key == flatte.KeyDown) && ev.Mod&^flatte.ModShift == 0
-	if op, ok := s.focusedArea(); vertical && ok && h.text != nil {
-		if op.ID != s.goalID || op.Caret != s.goalCaret {
-			s.goal = h.text.caretX(op, op.Caret)
-		}
-		dir := 1
-		if ev.Key == flatte.KeyUp {
-			dir = -1
-		}
-		ev.Caret, ev.HasCaret = h.text.caretStep(op, op.Caret, dir, s.goal), true
-		s.goalID, s.goalCaret = op.ID, ev.Caret
-	}
-	h.handle(ev)
-}
-
-func menuEventForKey(menus []flatte.Menu, key flatte.KeyEvent) (flatte.MenuEvent, bool) {
-	item, ok := flatte.MenuShortcut(menus, key)
-	if !ok || item.ID == "" || item.Disabled {
-		return flatte.MenuEvent{}, false
-	}
-	return flatte.MenuEvent{ID: item.ID}, true
-}
-
-// control is the control with id in the scene; ok is false when there is
-// none or it is disabled.
-func (s *surface) control(id string) (layout.ControlOp, bool) {
-	if id == "" {
-		return layout.ControlOp{}, false
-	}
-	for i := len(s.scene.Ops) - 1; i >= 0; i-- {
-		if c, ok := s.scene.Ops[i].(layout.ControlOp); ok && c.ID == id {
-			return c, !c.Disabled
-		}
-	}
-	return layout.ControlOp{}, false
-}
-
-// resizeBox is the axis of the splitter named id (ResizeNone when id is no
-// splitter).
-func (s *surface) resizeBox(id string) layout.Resize {
-	if id == "" {
-		return layout.ResizeNone
-	}
-	for i := len(s.scene.Ops) - 1; i >= 0; i-- {
-		if box, ok := s.scene.Ops[i].(layout.BoxOp); ok && box.ID == id {
-			return box.Box.Resize
-		}
-	}
-	return layout.ResizeNone
-}
-
-// interactiveBox reports a named custom item that requests native hover.
-func (s *surface) interactiveBox(id string) bool {
-	if id == "" {
-		return false
-	}
-	for i := len(s.scene.Ops) - 1; i >= 0; i-- {
-		if box, ok := s.scene.Ops[i].(layout.BoxOp); ok && box.ID == id {
-			return box.Box.Interactive
-		}
-	}
-	return false
-}
-
-// hover tracks the pointer at (x, y) points (outside the view: x < 0):
-// it records the control under it, redrawing when that changes, and
-// reports the pointer shape and tooltip to show there.
-func (s *surface) hover(x, y float64) (pointer, string) {
-	scene := s.fresh()
-	id, tooltip, shape := "", "", pointerArrow
-	inputHovered := false
-	if x >= 0 && y >= 0 {
-		id, _ = scene.HitTest(x, y)
-		tooltip = scene.TooltipAt(x, y)
-		if input, ok := s.input(id); ok {
-			inputHovered = true
-			shape = pointerText
-			if inputClearAt(input, x, y) {
-				id, shape, tooltip = clearHoverID(id), pointerHand, "Clear text"
-			}
-		}
-	}
-	if !inputHovered {
-		switch r := s.resizeBox(id); {
-		case r == layout.ResizeColumns:
-			shape, id = pointerResizeColumns, ""
-		case r == layout.ResizeRows:
-			shape, id = pointerResizeRows, ""
-		default:
-			if _, ok := s.control(id); ok || s.interactiveBox(id) {
-				shape = pointerHand
-			} else {
-				id = ""
-			}
-		}
-	}
-	if shape == pointerArrow {
-		if _, _, ok := s.selectableAt(x, y); ok {
-			shape = pointerText
-		}
-	}
-	changed := id != s.pres.hovered
-	s.pres.hovered = id
-	if over := s.idsAt(x, y); !maps.Equal(over, s.over) {
-		s.over, changed = over, true
-		s.faders()
-		s.hovers.only(over, s.now())
-	}
-	if changed {
-		s.invalidate()
-	}
-	return shape, tooltip
-}
-
-// idsAt is the visible ID'd nodes under the pointer, above the topmost overlay.
-func (s *surface) idsAt(x, y float64) map[string]bool {
-	out := map[string]bool{}
-	for _, id := range s.scene.IDsAt(x, y) {
-		out[id] = true
-	}
-	return out
-}
-
-func (s *surface) faders() {
-	if s.hovers == nil {
-		s.hovers, s.presses = newFader(hoverFade), newFader(pressFade)
-	}
-}
-
-func (s *surface) now() time.Time {
-	if s.clock != nil {
-		return s.clock()
-	}
-	return time.Now()
-}
-
-// syncMenus shows the app's menu bar when it changed.
-func (h *host) syncMenus() {
-	if h.menus == nil {
-		return
-	}
-	state := h.session.State()
-	h.state.Menus = state.Menus
-	var bar []flatte.Menu
-	if h.state.Menus != nil {
-		bar = h.state.Menus
-	}
-	if !reflect.DeepEqual(bar, h.bar) {
-		h.bar = bar
-		h.menus.setBar(bar)
-	}
-}
-
-// copyKey is ⌘C.
-var copyKey = flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: 'c', Mod: flatte.ModSuper}
-
-// copySelection copies the selected label text, reporting whether there
-// was any.
-func (s *surface) copySelection() bool {
-	if s.h.clip == nil {
-		return false
-	}
-	text := s.selectedText()
-	if text != "" {
-		s.h.clip.set(text)
-	}
-	return text != ""
-}
-
-// menuChosen delivers the menu bar's choice of the item with id — except
-// that the app's Copy (an item with the ⌘C shortcut) copies selected label
-// text in the focused window when there is some, as Copy acts on the
-// selection in native apps.
-func (h *host) menuChosen(id string) {
-	if it, ok := findMenuItem(h.bar, id); ok && slices.Contains(it.Keys, copyKey) && h.focusedSurface().copySelection() {
-		return
-	}
-	h.handle(flatte.MenuEvent{ID: id})
-}
-
-// findMenuItem is the command with id in menus.
-func findMenuItem(menus []flatte.Menu, id string) (flatte.MenuItem, bool) {
-	var find func(items []flatte.MenuItem) (flatte.MenuItem, bool)
-	find = func(items []flatte.MenuItem) (flatte.MenuItem, bool) {
-		for _, it := range items {
-			if len(it.Items) > 0 {
-				if sub, ok := find(it.Items); ok {
-					return sub, true
-				}
-			} else if !it.Separator && it.ID == id {
-				return it, true
-			}
-		}
-		return flatte.MenuItem{}, false
-	}
-	for _, m := range menus {
-		if it, ok := find(m.Items); ok {
-			return it, true
-		}
-	}
-	return flatte.MenuItem{}, false
-}
-
-// drop delivers files or text dropped at (x, y) points as a DropEvent,
-// located as mouse events are.
-func (s *surface) drop(x, y float64, paths []string, text string) {
-	h := s.h
-	scene := s.fresh()
-	ev := flatte.DropEvent{X: h.cols(x), Y: h.lines(y), Paths: paths, Text: text, Window: s.id}
-	if id, r := scene.HitTest(x, y); id != "" {
-		ev.Target, ev.TargetRect = id, r.Cells(h.metrics)
-		ev.X = ev.TargetRect.X + h.cols(x-r.X)
-		ev.Y = ev.TargetRect.Y + h.lines(y-r.Y)
-	}
-	h.handle(ev)
-}
-
-// presentation is what to draw over the scene, with the hover and press
-// levels of now.
-func (s *surface) presentation() presentation {
-	p := s.pres
-	s.faders()
-	p.now = s.now()
-	var moved bool
-	p.hovers, p.moving = s.hovers.levels(p.now)
-	p.presses, moved = s.presses.levels(p.now)
-	p.moving = p.moving || moved
-	return p
-}
-
-// selectableAt is the topmost Selectable TextOp at (x, y) points, and its
-// index in the scene; none under an overlay layer above it, or over an
-// Input or a control.
-func (s *surface) selectableAt(x, y float64) (int, layout.TextOp, bool) {
-	if x < 0 || y < 0 {
-		return 0, layout.TextOp{}, false
-	}
-	id, _ := s.scene.HitTest(x, y)
-	if _, ok := s.input(id); ok {
-		return 0, layout.TextOp{}, false
-	}
-	if _, ok := s.control(id); ok {
-		return 0, layout.TextOp{}, false
-	}
-	in := func(r layout.PointRect) bool { return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H }
-	for i := len(s.scene.Ops) - 1; i >= 0; i-- {
-		switch op := s.scene.Ops[i].(type) {
-		case layout.TextOp:
-			if op.Selectable && in(op.Rect) && in(op.Clip) {
-				return i, op, true
-			}
-		case layout.LayerOp:
-			if in(op.Rect) {
-				return 0, layout.TextOp{}, false
-			}
-		}
-	}
-	return 0, layout.TextOp{}, false
-}
-
-// opAt is the scene's op at index i, if it is an O.
-func opAt[O layout.Op](s layout.Scene, i int) (O, bool) {
-	var zero O
-	if i < 0 || i >= len(s.Ops) {
-		return zero, false
-	}
-	op, ok := s.Ops[i].(O)
-	return op, ok
-}
-
-// selectedText is the text selected in a label, or "".
-func (s *surface) selectedText() string {
-	sel := s.pres.sel
-	op, ok := opAt[layout.TextOp](s.scene, sel.op)
-	if !ok {
-		return ""
-	}
-	a, b := sel.in(sel.op, op)
-	return op.Text[a:b]
-}
-
-// selectText tracks a left-button press, drag, or release at (x, y) for
-// label selection: a press on selectable text starts a selection there (and
-// one anywhere else clears it); a drag extends it, clamped to its label.
-func (s *surface) selectText(x, y float64, action flatte.MouseAction) {
-	text := s.h.text
-	before := s.pres.sel
-	switch action {
-	case flatte.MousePress:
-		s.pres.sel, s.selecting = textSel{}, false
-		if i, op, ok := s.selectableAt(x, y); ok && text != nil {
-			at := text.textOffset(op, x, y)
-			s.pres.sel = textSel{op: i, text: op.Text, from: at, to: at, ok: true}
-			s.selecting = true
-		}
-	case flatte.MouseMotion:
-		if op, ok := opAt[layout.TextOp](s.scene, s.pres.sel.op); s.selecting && ok && op.Text == s.pres.sel.text {
-			s.pres.sel.to = text.textOffset(op, x, y)
-		}
-	case flatte.MouseRelease:
-		s.selecting = false
-	}
-	if s.pres.sel != before {
-		s.invalidate()
-	}
-}
-
-// paste delivers text as a PasteEvent, as a terminal delivers a paste.
-func (s *surface) paste() {
-	if s.h.clip != nil {
-		s.h.handle(flatte.PasteEvent{Text: s.h.clip.get()})
-	}
-}
-
-// fresh returns the scene as the app now stands, rendering again when the
-// app changed since the last one.
-func (s *surface) fresh() layout.Scene {
-	s.flushWheel()
-	if s.dirty {
-		s.render()
-	}
-	return s.scene
-}
-
-// focusedArea is the topmost focused multi-line Input of a fresh scene.
-func (s *surface) focusedArea() (layout.InputOp, bool) {
-	ops := s.fresh().Ops
-	for i := len(ops) - 1; i >= 0; i-- {
-		if in, ok := ops[i].(layout.InputOp); ok && in.Focused && in.Multiline {
-			return in, true
-		}
-	}
-	return layout.InputOp{}, false
-}
-
-// input is the topmost Input with id in the scene.
-func (s *surface) input(id string) (layout.InputOp, bool) {
-	if id == "" {
-		return layout.InputOp{}, false
-	}
-	for i := len(s.scene.Ops) - 1; i >= 0; i-- {
-		if in, ok := s.scene.Ops[i].(layout.InputOp); ok && in.ID == id {
-			return in, true
-		}
-	}
-	return layout.InputOp{}, false
-}
-
-// inputClearRect is the affordance area inside a nonempty single-line field.
-// Its reserved text area is shared by painting and native caret layout.
-func inputClearRect(op layout.InputOp) (layout.PointRect, bool) {
-	r := op.Rect
-	if !op.Clearable || op.Multiline || op.Value == "" || r.W < 24 || r.H < 12 {
-		return layout.PointRect{}, false
-	}
-	return layout.PointRect{X: r.X + r.W - 20, Y: r.Y, W: 20, H: r.H}, true
-}
-func inputClearAt(op layout.InputOp, x, y float64) bool {
-	r, ok := inputClearRect(op)
-	return ok && x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H && x >= op.Clip.X && x < op.Clip.X+op.Clip.W && y >= op.Clip.Y && y < op.Clip.Y+op.Clip.H
-}
-func inputTextRect(op layout.InputOp) layout.PointRect {
-	r := op.Rect
-	if clear, ok := inputClearRect(op); ok {
-		r.W = max(clear.X-r.X-2, 0)
-	}
-	return r
-}
-func clearHoverID(id string) string { return id + "\x00clear" }
-
-// mouse delivers a pointer event at (x, y) points (see pointerAt).
-//
-// Over an ID'd Input the event carries the caret nearest the pointer; a
-// left-button drag that began on one keeps targeting it, with carets
-// clamped to it, until the button is released.
-func (s *surface) mouse(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod) {
-	s.mouseClicks(x, y, button, action, mod, 1)
-}
-
-func (s *surface) mouseClicks(x, y float64, button flatte.MouseButton, action flatte.MouseAction, mod flatte.Mod, clicks int) {
-	h := s.h
-	scene := s.fresh()
-	id, r := scene.HitTest(x, y)
-	dragging := s.drag != "" && button == flatte.MouseLeft && action != flatte.MousePress
-	if dragging {
-		id, r = s.drag, scene.Rects[s.drag]
-	}
-	ev := s.pointerAt(x, y, id, r)
-	ev.Button, ev.Action, ev.Mod, ev.Clicks = button, action, mod, max(clicks, 1)
-	// A right press (or a Control-click, as on macOS) with a context menu
-	// shows it instead of being delivered; the choice arrives as a
-	// MenuEvent.
-	secondary := button == flatte.MouseRight || button == flatte.MouseLeft && mod.Contains(flatte.ModCtrl)
-	if secondary && action == flatte.MousePress && h.menus != nil {
-		items := h.session.ContextMenu(id)
-		if len(items) > 0 {
-			if chosen := h.menus.popUp(s.id, items, x, y); chosen != "" {
-				h.handle(flatte.MenuEvent{ID: chosen, Target: id})
-			}
-			return
-		}
-	}
-	if op, ok := s.input(id); ok && h.text != nil {
-		if !dragging && inputClearAt(op, x, y) && button == flatte.MouseLeft && action == flatte.MousePress {
-			ev.Clear = true
-			s.drag = ""
-		} else {
-			ev.Caret, ev.HasCaret = h.text.caretAt(op, x, y), true
-			if button == flatte.MouseLeft && action == flatte.MousePress {
-				s.drag = id
-			}
-		}
-	}
-	if button == flatte.MouseLeft && action == flatte.MouseRelease {
-		s.drag = ""
-	}
-	// A control shows pressed while the left button is down on it.
-	if button == flatte.MouseLeft {
-		s.selectText(x, y, action)
-		pressed := s.pres.pressed
-		switch action {
-		case flatte.MousePress:
-			if _, ok := s.control(id); ok {
-				pressed = id
-			}
-		case flatte.MouseRelease:
-			pressed = ""
-		}
-		if pressed != s.pres.pressed {
-			s.pres.pressed = pressed
-			s.invalidate()
-		}
-		// What is under the press shows pressed, fading in and out.
-		s.faders()
-		switch action {
-		case flatte.MousePress:
-			s.presses.only(s.idsAt(x, y), s.now())
-			s.invalidate()
-		case flatte.MouseRelease:
-			s.presses.only(nil, s.now())
-			s.invalidate()
-		}
-	}
-	h.handle(ev)
-}
-
-func (s *surface) hit(x, y float64) string {
-	id, _ := s.fresh().HitTest(x, y)
-	return id
-}
-
-// wheel delivers notches wheel presses at (x, y), all hit-tested against
-// one scene: a fast scroll brings many notches at once, and laying the
-// frame out again between them made scrolling stutter.
-// A trackpad sends scroll events faster than a frame can be rendered, so
-// the turns are gathered and delivered once per frame: handling (and
-// redrawing) each one on arrival backs the events up, which caps the
-// scrolling speed and keeps it going after the gesture ends.
-func (s *surface) wheel(x, y float64, button flatte.MouseButton, notches int, mod flatte.Mod) {
-	if notches <= 0 {
-		return
-	}
-	s.gatherWheel(x, y, button, mod, false).n += notches
-}
-
-func (s *surface) scrollPoints(x, y, delta float64, acc *wheelAccumulator, mod flatte.Mod) {
-	line := s.h.metrics.Line
-	if line <= 0 || math.IsNaN(delta) || math.IsInf(delta, 0) || delta == 0 {
-		return
-	}
-	if s.h.session.PreciseScrolling() {
-		lines := -delta / line
-		button := flatte.MouseWheelDown
-		if lines < 0 {
-			button = flatte.MouseWheelUp
-		}
-		s.gatherWheel(x, y, button, mod, true).lines += lines
-		return
-	}
-	n := acc.notches(delta, line)
-	button := flatte.MouseWheelUp
-	if n < 0 {
-		button, n = flatte.MouseWheelDown, -n
-	}
-	s.wheel(x, y, button, n, mod)
-}
-
-// gatherWheel is the scrolling pending for the next frame, for an event at
-// (x, y) of button: what was gathered for another button, target or kind
-// is delivered first.
-func (s *surface) gatherWheel(x, y float64, button flatte.MouseButton, mod flatte.Mod, precise bool) *pendingWheel {
-	var scene layout.Scene
-	if s.scroll != nil {
-		scene = s.scene // targets do not move under a gathered scroll
-	} else {
-		scene = s.fresh()
-	}
-	id, r := scene.HitTest(x, y)
-	ev := s.pointerAt(x, y, id, r)
-	ev.Button, ev.Action, ev.Mod = button, flatte.MousePress, mod
-	if op, ok := s.input(id); ok && s.h.text != nil {
-		ev.Caret, ev.HasCaret = s.h.text.caretAt(op, x, y), true
-	}
-	if p := s.scroll; p != nil && (p.ev.Button != ev.Button || p.ev.Mod != ev.Mod || p.ev.Target != ev.Target || p.precise != precise) {
-		s.flushWheel()
-	}
-	if s.scroll == nil {
-		s.scroll = &pendingWheel{precise: precise}
-	}
-	s.scroll.ev = ev
-	s.invalidate()
-	return s.scroll
-}
-
-// pendingWheel is the scrolling gathered for the next frame: n turns of
-// ev's button, at its latest position.
-type pendingWheel struct {
-	ev flatte.MouseEvent
-	n  int
-	// precise: lines of fractional scrolling, delivered as one event.
-	precise bool
-	lines   float64
-}
-
-// flushWheel delivers the gathered scrolling: one event per turn, as a
-// wheel reports them, and one redraw for all of them.
-func (s *surface) flushWheel() {
-	p := s.scroll
-	if p == nil {
-		return
-	}
-	s.scroll = nil
-	h := s.h
-	var events []flatte.Event
-	if p.precise {
-		ev := p.ev
-		ev.Scroll = p.lines
-		events = []flatte.Event{ev}
-	} else {
-		ev := p.ev
-		ev.Scroll = ev.ScrollLines() // ±1, the notch
-		events = make([]flatte.Event, p.n)
-		for i := range events {
-			events[i] = ev
-		}
-	}
-	step := h.session.Step(flatte.StepInput{Events: events})
-	h.after(step)
-}
-
-// pointerAt is a pointer event at (x, y) points over target id with rect r
-// ("": none). The cell coordinates are chosen so that X-TargetRect.X and
-// Y-TargetRect.Y are the exact column and line inside the target, even
-// though the target is not aligned to the cell grid.
-func (s *surface) pointerAt(x, y float64, id string, r layout.PointRect) flatte.MouseEvent {
-	h := s.h
-	ev := flatte.MouseEvent{X: h.cols(x), Y: h.lines(y), Window: s.id}
-	col, line := h.metrics.Column, h.metrics.Line
-	if col > 0 && line > 0 {
-		ev.PreciseX, ev.PreciseY, ev.HasPrecise = x/col, y/line, true
-	}
-	if id != "" {
-		ev.Target, ev.TargetRect = id, r.Cells(h.metrics)
-		ev.X = ev.TargetRect.X + h.cols(x-r.X)
-		ev.Y = ev.TargetRect.Y + h.lines(y-r.Y)
-		if ev.HasPrecise {
-			// In the target's cells, as X and Y are.
-			ev.PreciseX = float64(ev.TargetRect.X) + (x-r.X)/col
-			ev.PreciseY = float64(ev.TargetRect.Y) + (y-r.Y)/line
-		}
-	}
-	return ev
-}
-
-// followTheme restyles the backend when the theme in effect changed (a
-// frame set Frame.Theme). New cell sizes reach the app as a ResizeEvent
-// after this render, as a window resize would.
-func (h *host) followTheme() {
-	v := h.session.ThemeVersion()
-	if v == h.themeVersion {
-		return
-	}
-	h.themeVersion = v
-	if h.restyle == nil {
-		return
-	}
-	old := h.metrics
-	h.metrics = h.restyle(h.session.Theme(true))
-	if old.Column == h.metrics.Column && old.Line == h.metrics.Line {
-		return
-	}
-	h.post(func() {
-		for _, s := range append([]*surface{h.surface}, slices.Collect(maps.Values(h.open))...) {
-			s.width = -1 // the next resize delivers the new cell size
-			s.invalidate()
-		}
-	})
-}
-
-// render produces the scene to draw, settling layout first: while the
-// solved rects (in cells) differ from the last delivered, deliver them as a
-// LayoutEvent and render again, at most maxLayoutPasses times.
-func (s *surface) render() layout.Scene {
-	h := s.h
-	s.flushWheel()
-	for pass := 0; ; pass++ {
-		frame := s.view()
-		h.followTheme()
-		s.title = frame.Title
-		s.translucent = frame.Translucent
-		s.cursor = nil
-		root := frame.Root
-		if root == nil {
-			// A string frame shows as a cell grid, with its cursor.
-			root = layout.Text{String: frame.Content}
-			s.cursor = frame.Cursor
-		}
-		s.scene = layout.LayoutScene(root, s.width, s.height, h.metrics)
-		s.dirty = false
-		h.syncMenus()
-		// A selection lasts while its label does.
-		if sel := s.pres.sel; sel.ok {
-			if op, ok := opAt[layout.TextOp](s.scene, sel.op); !ok || !op.Selectable || op.Text != sel.text {
-				s.pres.sel, s.selecting = textSel{}, false
-			}
-		}
-		if frame.Root == nil || pass == maxLayoutPasses {
-			return s.scene
-		}
-		rects := make(map[string]layout.Rect, len(s.scene.Rects))
-		for id, r := range s.scene.Rects {
-			rects[id] = r.Cells(h.metrics)
-		}
-		if maps.Equal(rects, s.delivered) && maps.Equal(s.scene.Rects, s.deliveredPoints) {
-			return s.scene
-		}
-		s.delivered = rects
-		s.deliveredPoints = maps.Clone(s.scene.Rects)
-		ev := flatte.LayoutEvent{Rects: maps.Clone(rects), PointRects: maps.Clone(s.deliveredPoints), Window: s.id}
-		step := h.session.Step(flatte.StepInput{Events: []flatte.Event{ev}})
-		h.state = h.session.State()
-		if step.Quit {
-			h.quitting = true
-			h.stop()
-			return s.scene
-		}
-	}
-}
-
-func (s *surface) view() flatte.Frame {
-	return s.h.session.Step(flatte.StepInput{FrameDue: true, RenderContext: flatte.RenderContext{
-		Width: s.h.cols(s.width), Height: s.h.lines(s.height), ColorProfile: colorprofile.TrueColor,
-		Window: s.id, Graphical: true, Capabilities: s.h.state.Capabilities, Appearance: s.appearance,
-	}}).Frame
-}
-
-// wheelAccumulator turns precise scroll deltas (trackpads, in points) into
-// whole wheel notches of one line each, keeping the remainder.
-type wheelAccumulator struct{ rest float64 }
-
-// notches adds delta points (positive scrolls content down, i.e. wheel up)
-// and returns how many whole lines to report, signed.
-func (w *wheelAccumulator) notches(delta, line float64) int {
-	if line <= 0 || math.IsNaN(delta) || math.IsInf(delta, 0) {
-		return 0
-	}
-	w.rest += delta / line
-	n := math.Trunc(w.rest)
-	w.rest -= n
-	return int(n)
-}
-
-// frameTitle is the last rendered frame's title.
-func (s *surface) setAppearance(a flatte.Appearance) { s.appearance = a }
-
-func (s *surface) frameTitle() string { return s.title }
-
-// frameTranslucent reports the last frame's Translucent.
-func (s *surface) frameTranslucent() bool { return s.translucent }
-
-// frameCursor is the last rendered string frame's cursor, in cells.
-func (s *surface) frameCursor() *flatte.Cursor { return s.cursor }
 
 // quitRequested is the user asking to quit (⌘Q, the main window's close
 // button): the app answers it when it opted in with WithQuitRequests (and

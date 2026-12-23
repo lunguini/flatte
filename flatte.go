@@ -1,22 +1,19 @@
 package flatte
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"strings"
-	"sync"
+	"time"
 
 	"github.com/charmbracelet/colorprofile"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/lunguini/flatte/flatui/layout"
+
 	"github.com/lunguini/flatte/theme"
-	"golang.org/x/term"
 )
 
 type App[S any] struct {
@@ -40,11 +37,18 @@ type App[S any] struct {
 	// is then delivered as usual); a shown menu consumes the click, and the
 	// choice arrives as a MenuEvent with Target set.
 	ContextMenu func(s *S, target string) []MenuItem
+	// ContextMenuAt is ContextMenu with the press that opens the menu
+	// (position, modifiers, and for an input the caret under it), for a
+	// menu that depends on where inside the node the click landed. It takes
+	// precedence over ContextMenu when both are set.
+	ContextMenuAt func(s *S, target string, press MouseEvent) []MenuItem
 	// Windows, when set, declares the app's secondary windows for the
 	// state, read like View after every change: a window appears when
 	// declared and closes when no longer declared. View draws each (see
-	// RenderContext.Window). A desktop host opens real windows; a terminal
-	// draws them over the main frame.
+	// RenderContext.Window). A desktop host opens real windows (tabbed,
+	// when they share a Window.TabGroup); a terminal draws them over the
+	// main frame. Declaring the main window (ID "") lets a desktop app
+	// close it too (see Window). All windows share the one state and loop.
 	Windows func(*S) []Window
 	// NowPlaying reports the current media item and the commands available
 	// for it. A native host publishes it to the system media controls; nil
@@ -85,11 +89,16 @@ type Effects[S any] struct {
 	// in-memory queue. Production effects always use updates; keeping this
 	// seam private prevents applications from replacing the loop transport.
 	sendUpdate func(context.Context, StateUpdate[S]) bool
-	quit       func()
-	enqueue    func(action)
-	latest     *latestRegistry
-	dispatch   func(func())
-	clock      Clock
+	// trySendUpdate is sendUpdate's form that must not wait (a Sub's, over
+	// a parent whose queue may be full); nil: sendUpdate never waits.
+	trySendUpdate func(StateUpdate[S]) bool
+	// stop cancels a Sub's own context (nil on other Effects).
+	stop     context.CancelFunc
+	quit     func()
+	enqueue  func(action)
+	latest   *latestRegistry
+	dispatch func(func())
+	clock    Clock
 	// setClipboard and readClipboard replace the terminal's OSC52 clipboard
 	// for a host with its own clipboard service.
 	setClipboard  func(string)
@@ -99,6 +108,8 @@ type Effects[S any] struct {
 	// notify posts notifications; nil: terminal
 	// escape sequences.
 	notify func(Notification)
+	// beep plays the alert sound; nil: the terminal's bell.
+	beep func()
 	// desktop routes background utility commands to a native host.
 	desktop func(DesktopCommand)
 	// caps is what the host supports.
@@ -422,13 +433,6 @@ func WithReportFocus() Option { return optionFunc(func(c *runConfig) { c.reportF
 // ErrInlineMouseUnsupported for that combination.
 func WithInline() Option { return optionFunc(func(c *runConfig) { c.inline = true }) }
 
-// runTerminal owns the native terminal loop. Run delegates here on non-WASM
-// builds; keeping the proven terminal implementation intact limits the
-// platform-host change to backend selection.
-func runTerminal[S any](ctx context.Context, app App[S], opts ...Option) (runErr error) {
-	return runTerminalConfig(ctx, app, applyRunOptions(nativeRunConfig(), opts...).config)
-}
-
 func runTerminalConfig[S any](ctx context.Context, app App[S], cfg runConfig) (runErr error) {
 	if app.State == nil {
 		panic("flat: App.State is nil")
@@ -436,721 +440,26 @@ func runTerminalConfig[S any](ctx context.Context, app App[S], cfg runConfig) (r
 	if app.View == nil {
 		panic("flat: App.View is nil")
 	}
-	var inputCloseErr error
-	// Input cleanup happens before renderer cleanup, but a close failure is a
-	// cleanup error. Let an earlier run or output error win, and only expose it
-	// when the run otherwise completed successfully.
-	defer func() {
-		if runErr == nil && inputCloseErr != nil {
-			runErr = inputCloseErr
-		}
-	}()
-
 	if cfg.inline && cfg.mouse != MouseModeNone {
 		return ErrInlineMouseUnsupported
 	}
+
+	run := &terminalRuntime{cfg: cfg}
+	defer func() {
+		if runErr == nil && run.inputCloseErr != nil {
+			runErr = run.inputCloseErr
+		}
+	}()
 	if cfg.publishMedia != nil {
 		defer cfg.publishMedia(nil)
 	}
-	in, out := cfg.input, cfg.output
-	sink := &outputSink{w: out}
-	terminalEnv := os.Environ()
+	defer func() { runErr = run.teardown(runErr) }()
 
-	// Raw mode enter/restore are reusable: suspend and exec hand the
-	// terminal back to the shell or a subprocess and re-enter afterwards.
-	// The state captured by the FIRST MakeRaw is the terminal's original
-	// state and is what every restore returns to.
-	var rawFile *os.File
-	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
-		rawFile = file
-	}
-	var originalTermState *term.State
-	enterRaw := func() error {
-		if rawFile == nil {
-			return nil
-		}
-		state, err := term.MakeRaw(int(rawFile.Fd()))
-		if err != nil {
-			return err
-		}
-		if originalTermState == nil {
-			originalTermState = state
-		}
-		return nil
-	}
-	restoreRaw := func() {
-		if rawFile != nil && originalTermState != nil {
-			_ = term.Restore(int(rawFile.Fd()), originalTermState)
-		}
-	}
-	if err := enterRaw(); err != nil {
+	if err := setupTerminalOptions(run, ctx, app); err != nil {
 		return err
 	}
-	defer restoreRaw()
-
-	renderOut := &bytes.Buffer{}
-	newRenderer := func() *uv.TerminalRenderer {
-		return newTerminalRenderer(renderOut, out, terminalEnv, cfg.inline)
-	}
-	renderer := newRenderer()
-	kittyImages := newKittyImageState(kittyImagesEnabled(terminalEnv) && terminalOutputIsTTY(out))
-	flushRenderer := func() error {
-		err := renderer.Flush()
-		sink.record(err)
-		return err
-	}
-	var lastFrame Frame
-	drew := false
-	cursorShown := false
-	currentCursorShape := -1
-	currentCursorColor := ""
-	var screen uv.ScreenBuffer
-	var screenWidth, screenHeight int
-	forceRepaint := false
-	var pending []action
-	applyCursorStyle := func(style *CursorStyle) {
-		if code, ok := cursorShapeCode(style); ok {
-			if currentCursorShape != code {
-				_, _ = renderer.WriteString(fmt.Sprintf("\x1b[%d q", code))
-				currentCursorShape = code
-			}
-		} else if currentCursorShape != -1 {
-			_, _ = renderer.WriteString("\x1b[0 q")
-			currentCursorShape = -1
-		}
-		if token := cursorColorToken(style); token != "" {
-			if currentCursorColor != token {
-				_, _ = renderer.WriteString("\x1b]12;" + token + "\x07")
-				currentCursorColor = token
-			}
-		} else if currentCursorColor != "" {
-			_, _ = renderer.WriteString("\x1b]112\x07")
-			currentCursorColor = ""
-		}
-	}
-	resetCursorStyle := func() {
-		applyCursorStyle(nil)
-	}
-
-	// enterRenderer applies the renderer-side entry state: alt screen
-	// (unless inline), cursor hidden, terminal modes. Alt-screen entry must
-	// go through the renderer, not a raw write: EnterAltScreen also flips
-	// the renderer's fullscreen + absolute-cursor flags, or its inline-mode
-	// cursor/scroll optimizations desync the screen (frames drift one row
-	// off). Inline renderers explicitly enable relative cursor movement so
-	// fresh paints start at the current terminal row instead of absolute home.
-	// Reused at startup and after a suspend/exec hands the terminal back.
-	enterRenderer := func() {
-		if !cfg.inline {
-			renderer.EnterAltScreen()
-		}
-		currentCursorShape = -1
-		currentCursorColor = ""
-		_, _ = renderer.WriteString("\x1b[?25l") // hide cursor (terminals may reset it on alt-screen entry)
-		_, _ = renderer.WriteString(setModes(cfg))
-		cursorShown = false
-	}
-	enterRenderer()
-	// drainActions emits only the write-type actions (clipboard OSC52). It
-	// runs in the cleanup defer so a write enqueued on the quit iteration
-	// still reaches the terminal. Suspend/exec actions are NOT run here —
-	// they re-enter the loop machinery (input restart, repaint) and only
-	// make sense while the loop is live; processActions handles those.
-	drainActions := func() {
-		for _, a := range pending {
-			if a.write != "" {
-				_, _ = renderer.WriteString(a.write)
-			}
-		}
-		pending = pending[:0]
-	}
-	defer func() {
-		drainActions() // actions enqueued on the quit iteration still emit
-		kittyImages.clear(renderer)
-		if lastFrame.Title != "" {
-			_, _ = renderer.WriteString(ansi.SetWindowTitle(""))
-		}
-		resetCursorStyle()
-		_, _ = renderer.WriteString(resetModes(cfg))
-		_, _ = renderer.WriteString("\x1b[?25h")
-		if cfg.inline {
-			// The final frame stays in the terminal; park the cursor below
-			// it so the shell prompt does not overwrite the last line.
-			if drew && screenHeight > 0 {
-				renderer.MoveTo(0, screenHeight-1)
-			}
-			_, _ = renderer.WriteString("\r\n")
-		} else {
-			renderer.ExitAltScreen()
-		}
-		if err := flushRenderer(); err != nil && runErr == nil {
-			runErr = err
-		}
-		if renderOut.Len() > 0 {
-			data := append([]byte(nil), renderOut.Bytes()...)
-			renderOut.Reset()
-			_ = sink.write(data)
-		}
-		if runErr == nil {
-			runErr = sink.err
-		}
-	}()
-
-	runCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	session := newSession(runCtx, app)
-	if cfg.theme != nil {
-		session.UseTheme(*cfg.theme)
-		layout.UseCellTheme(&session.theme.Dark)
-	}
-	defer func() {
-		if cfg.theme != nil || session.cellThemed { // a frame's Theme installs one too
-			layout.UseCellTheme(nil)
-		}
-	}()
-	session.setActionSink(func(a action) { pending = append(pending, a) })
-	session.cell.dialogs.home, _ = os.UserHomeDir()
-	session.UseHostServices(HostServices{
-		Capabilities: terminalCapabilities(cfg),
-		ShowDialog:   session.cell.dialogs.show,
-		CellSurface:  true,
-		PublishMedia: cfg.publishMedia,
-	})
-	session.useCellPolicy(sessionPolicy{defaultQuit: cfg.defaultQuit, quitRequests: cfg.quitRequests, inline: cfg.inline})
-
-	// The input pipeline is restartable: suspend and exec stop it before
-	// handing the terminal away (the subprocess must own stdin) and start
-	// a fresh incarnation afterwards. stop blocks until no goroutine can
-	// touch the input source anymore (a Close racing a blocked read is a
-	// data race) — but only when the read was actually interrupted.
-	//
-	// Not every input source has an interruptible read. The substrate falls
-	// back to an uncancelable reader when it cannot do better (a pipe on
-	// Windows, notably, which is what the tests and any piped stdin use),
-	// and there Cancel reports false and leaves the pending Read parked in
-	// the syscall until the source sends or closes. Such a pipeline cannot
-	// be torn down at all: cancelling its context would stop event delivery
-	// while the goroutine stayed parked on the source, and a replacement
-	// pipeline would then race the parked one for the same bytes — input
-	// after a resume would go to a reader nobody is listening to.
-	//
-	// So stop reports whether it actually tore the pipeline down, and the
-	// caller restarts only what really stopped. An uncancelable pipeline is
-	// left running across the release/restore cycle and keeps delivering to
-	// the same channel. The cost is that a subprocess does not exclusively
-	// own stdin during exec/suspend on such a source — unavoidable without
-	// hanging, and not reachable on a real console, where the substrate has
-	// a cancelable reader and Cancel reports true.
-	type inputPipeline struct {
-		events   <-chan inputResult
-		stop     func() bool
-		finish   func()
-		finalize func()
-	}
-	startInput := func() inputPipeline {
-		inputCtx, cancelCtx := context.WithCancel(runCtx)
-		eventSource := io.Reader(in)
-		cancelRead := func() bool { return false }
-		var cancelable cancelReader
-		if candidate, err := cancelReaderFactory(in); err == nil {
-			cancelable = candidate
-			eventSource = cancelable
-			cancelRead = cancelable.Cancel
-		}
-		events, done := readInput(inputCtx, eventSource)
-		stopped := false
-		var closeOnce sync.Once
-		var closeErr error
-		closeCancelable := func() error {
-			closeOnce.Do(func() {
-				if cancelable != nil {
-					closeErr = cancelable.Close()
-				}
-			})
-			return closeErr
-		}
-		recordClose := func() {
-			if err := closeCancelable(); err != nil && inputCloseErr == nil {
-				inputCloseErr = err
-			}
-		}
-		finish := func() {
-			if stopped {
-				return
-			}
-			cancelCtx()
-			<-done
-			recordClose()
-			stopped = true
-		}
-		var stop func() bool
-		stop = func() bool {
-			if stopped {
-				return true
-			}
-			// A reader that reached EOF on its own is already safe to close;
-			// Cancel may legitimately return false once no read is pending.
-			select {
-			case <-done:
-				cancelCtx()
-				recordClose()
-				stopped = true
-				return true
-			default:
-			}
-			// Cancel first: it is the only way to learn whether this
-			// pipeline can be stopped, and the answer decides whether the
-			// context may be cancelled at all. The interrupted read makes
-			// the stream fail, and cancelCtx releases the goroutine if it
-			// is mid-send with that error.
-			if !cancelRead() {
-				return false
-			}
-			cancelCtx()
-			<-done
-			recordClose()
-			stopped = true
-			return true
-		}
-		finalize := func() {
-			if stop() {
-				return
-			}
-			// Final Run shutdown differs from suspend/exec: this pipeline will
-			// never be reused. Stop delivering events now, then release the
-			// CancelReader asynchronously once its uncancelable read eventually
-			// completes. A late close error cannot be returned after Run exits.
-			cancelCtx()
-			go func() {
-				<-done
-				_ = closeCancelable()
-			}()
-		}
-		return inputPipeline{events: events, stop: stop, finish: finish, finalize: finalize}
-	}
-	pipe := startInput()
-	// inputStopped tracks whether the last stop actually tore the pipeline
-	// down, so restoreTerminal knows whether to start a fresh one or keep
-	// using the surviving one.
-	inputStopped := false
-	defer func() {
-		cancel()
-		pipe.finalize()
-	}()
-	resize, stopResize := notifyResize()
-	defer stopResize()
-	defer session.close()
-
-	width, height := terminalSize(out)
-	initialResize := ResizeEvent{Width: width, Height: height}
-	started := session.Step(StepInput{Start: &initialResize})
-	if started.Quit {
-		return nil
-	}
-
-	writePendingOutput := func(synchronized bool) error {
-		if renderOut.Len() == 0 {
-			return nil // nothing to write, not even markers
-		}
-		prefix, suffix := "", ""
-		if synchronized {
-			prefix, suffix = "\x1b[?2026h", "\x1b[?2026l"
-		}
-		data := make([]byte, 0, len(prefix)+renderOut.Len()+len(suffix))
-		data = append(data, prefix...)
-		data = append(data, renderOut.Bytes()...)
-		data = append(data, suffix...)
-		renderOut.Reset()
-		return sink.write(data)
-	}
-	writeFrameOutput := func() {
-		_ = writePendingOutput(true)
-	}
-	terminalRenderContext := func() RenderContext {
-		ctx := renderContextFor(out)
-		_, ctx.Height = terminalSize(out)
-		ctx.Capabilities = session.caps()
-		return ctx
-	}
-	eventRenderContext := func() RenderContext {
-		ctx := terminalRenderContext()
-		if drew {
-			ctx.Width, ctx.Height = screenWidth, screenHeight
-		}
-		return ctx
-	}
-	kittyPlacements := func(frame Frame, width, height int) []layout.TerminalImagePlacement {
-		if !kittyImages.enabled || frame.CellImages {
-			return nil
-		}
-		return kittyPlacementsForRuntime(
-			session.cell.lastComp,
-			&session.cell.windows,
-			&session.cell.menus,
-			&session.cell.dialogs,
-			width,
-			height,
-		)
-	}
-	syncKittyImages := func(frame Frame, width, height int) {
-		kittyImages.update(kittyPlacements(frame, width, height), renderer)
-	}
-
-	draw := func() {
-		if sink.err != nil {
-			return // terminal output failed; defer handles best-effort cleanup
-		}
-		renderCtx := terminalRenderContext()
-		step := session.Step(StepInput{FrameDue: true, RenderContext: renderCtx})
-		if step.Quit || !step.Paint {
-			return
-		}
-		frame := step.Frame
-		if drew && !forceRepaint && framesEqual(frame, lastFrame) && screenWidth == renderCtx.Width {
-			// Identical frame: only queued one-shot actions (if any) go out.
-			syncKittyImages(frame, renderCtx.Width, renderCtx.Height)
-			if err := flushRenderer(); err == nil {
-				writeFrameOutput()
-			}
-			return
-		}
-		if frame.Title != lastFrame.Title {
-			_, _ = renderer.WriteString(ansi.SetWindowTitle(frame.Title))
-		}
-		styled := uv.NewStyledString(frame.Content)
-		// Alt-screen frames fill the terminal (so a shrunk frame clears the
-		// rows it vacated); inline frames own exactly their own lines and
-		// must not pad to the terminal height, or they would scroll the
-		// shell's scrollback away.
-		height := styled.Height()
-		if !cfg.inline {
-			_, terminalHeight := terminalSize(out)
-			height = max(height, terminalHeight)
-		}
-		if screenWidth != renderCtx.Width || screenHeight != height {
-			screen = uv.NewScreenBuffer(renderCtx.Width, height)
-			renderer.Resize(renderCtx.Width, height)
-			screenWidth, screenHeight = renderCtx.Width, height
-		}
-		if forceRepaint {
-			// Terminals can scroll or clobber alt-screen content during a
-			// resize, voiding the renderer's belief about what is on screen:
-			// repaint everything from home.
-			renderer.Erase()
-			forceRepaint = false
-		}
-		if cursorShown && frame.Cursor == nil {
-			// Hide before the diff writes so the cursor never lingers on
-			// stale cells.
-			resetCursorStyle()
-			_, _ = renderer.WriteString("\x1b[?25l")
-			cursorShown = false
-		}
-		screen.Clear()
-		styled.Draw(screen, screen.Bounds())
-		images := kittyPlacements(frame, renderCtx.Width, renderCtx.Height)
-		clearUnderKittyImages(screen, images)
-		renderer.Render(screen.RenderBuffer)
-		if frame.Cursor != nil {
-			applyCursorStyle(frame.Cursor.Style)
-			// MoveTo must come after Render: rendering moves the cursor.
-			renderer.MoveTo(frame.Cursor.X, frame.Cursor.Y)
-			if !cursorShown {
-				_, _ = renderer.WriteString("\x1b[?25h")
-				cursorShown = true
-			}
-		}
-		kittyImages.update(images, renderer)
-		if err := flushRenderer(); err != nil {
-			return
-		}
-		lastFrame, drew = frame, true
-		writeFrameOutput()
-	}
-
-	// releaseTerminal hands the terminal back (cooked mode, main screen or
-	// below the inline frame, cursor visible) and fully stops the input
-	// pipeline so a subprocess or the shell owns stdin. restoreTerminal is
-	// its inverse plus a forced repaint and a fresh ResizeEvent — the
-	// terminal may have been resized while we were away, and no SIGWINCH
-	// was delivered to us.
-	releaseTerminal := func() {
-		inputStopped = pipe.stop()
-		kittyImages.clear(renderer)
-		resetCursorStyle()
-		_, _ = renderer.WriteString(resetModes(cfg))
-		_, _ = renderer.WriteString("\x1b[?25h")
-		if cfg.inline {
-			// Leave the frame in place; park the cursor below it so the
-			// shell or subprocess starts on a fresh line.
-			if drew && screenHeight > 0 {
-				renderer.MoveTo(0, screenHeight-1)
-			}
-			_, _ = renderer.WriteString("\r\n")
-		} else {
-			renderer.ExitAltScreen()
-		}
-		if err := flushRenderer(); err == nil {
-			_ = writePendingOutput(false)
-		}
-		restoreRaw()
-	}
-	restoreTerminal := func() {
-		_ = enterRaw()
-		if cfg.inline {
-			// Foreign output (a subprocess, or the shell during suspend) has
-			// moved the real cursor, so the renderer's screen model is now
-			// stale. Recreate it: a fresh inline renderer draws the frame at
-			// the current cursor, below whatever was printed. forceRepaint +
-			// the zeroed buffer dimensions rebuild everything from scratch.
-			renderer = newRenderer()
-			screenWidth, screenHeight = 0, 0
-		}
-		enterRenderer()
-		// Only a pipeline that really stopped needs replacing. A surviving
-		// one is still reading the same source into the same channel; a
-		// second reader on top of it would steal the bytes.
-		if inputStopped {
-			pipe = startInput()
-			inputStopped = false
-		}
-		forceRepaint = true
-		width, height := terminalSize(out)
-		resizeEvent := ResizeEvent{Width: width, Height: height}
-		session.Step(StepInput{Resize: &resizeEvent})
-	}
-
-	// insertAbove emits unmanaged lines into the terminal's scrollback above the
-	// inline frame — the mechanism behind fx.Print. It is deliberately
-	// position-independent: it does NOT assume the frame sits at the bottom of the
-	// viewport. (It usually does not — a freshly-started inline app renders below
-	// the shell prompt with empty rows beneath it. The earlier scroll-and-insert
-	// approaches — uv's PrependString and Bubble Tea v2's cursedRenderer.insertAbove
-	// — both rely on a line feed at the frame's bottom row actually scrolling the
-	// screen, which only happens when that row IS the screen's bottom; otherwise
-	// the frame just walks down the screen on every print, corrupting it.)
-	//
-	// Instead, mirror Bubble Tea v1's standard renderer and flat's own
-	// exec/suspend recovery: move to the frame's top-left, erase it (and anything
-	// below) from the screen, write the unmanaged lines there as plain output, then
-	// rebuild the frame fresh below them. Earlier scrollback above the frame is
-	// untouched; the lines flow up into history naturally as the frame is repainted
-	// lower each time and the viewport eventually scrolls. Recreating the renderer
-	// with zeroed dimensions follows the same fresh-render principle as
-	// restoreTerminal, and it is the position-independent way to keep print correct
-	// wherever the frame sits — uv's diff model cannot relocate the frame on its own.
-	insertAbove := func(str string) {
-		if str == "" {
-			return
-		}
-		kittyImages.clear(renderer)
-		// Flush any buffered renderer output first so the inserted lines land in
-		// order relative to a pending frame.
-		if err := flushRenderer(); err != nil {
-			return
-		}
-		if err := writePendingOutput(false); err != nil {
-			return
-		}
-		_, y := renderer.Position()
-		var sb strings.Builder
-		sb.WriteByte('\r')
-		if y > 0 {
-			sb.WriteString(ansi.CursorUp(y)) // to the frame's top row
-		}
-		sb.WriteString(ansi.EraseScreenBelow) // wipe the old frame and rows below it
-		for _, line := range strings.Split(str, "\n") {
-			sb.WriteString(line)
-			sb.WriteString(ansi.EraseLineRight)
-			sb.WriteString("\r\n")
-		}
-		_ = sink.write([]byte(sb.String()))
-		// Rebuild the frame fresh starting at the current cursor row (below the
-		// inserted lines). A fresh inline renderer treats that row as its origin.
-		// Zero dimensions force the next draw through the full render path; do not
-		// set forceRepaint, because renderer.Erase would erase the line we just
-		// emitted before repainting the frame.
-		renderer = newRenderer()
-		screenWidth, screenHeight = 0, 0
-		forceRepaint = false
-	}
-
-	// processActions drains the one-shot queue before each draw. Suspend
-	// runs here, not in drainActions: it re-enters the loop machinery
-	// (input restart, repaint) and must never run mid-render. The outer
-	// loop re-checks because the post-restore resize Handle may enqueue.
-	processActions := func() {
-		for len(pending) > 0 {
-			if sink.err != nil {
-				return
-			}
-			queued := pending
-			pending = nil
-			for _, a := range queued {
-				if sink.err != nil {
-					return
-				}
-				switch {
-				case a.suspend:
-					releaseTerminal()
-					if sink.err != nil {
-						return
-					}
-					cfg.suspendProcess()
-					restoreTerminal()
-				case a.exec != nil:
-					releaseTerminal()
-					if sink.err != nil {
-						return
-					}
-					cmd := a.exec.cmd
-					if cmd.Stdin == nil {
-						cmd.Stdin = in
-					}
-					if cmd.Stdout == nil {
-						cmd.Stdout = out
-					}
-					if cmd.Stderr == nil {
-						cmd.Stderr = os.Stderr
-					}
-					err := cmd.Run() // blocking: the TUI is paused while it runs
-					restoreTerminal()
-					a.exec.done(err)
-				case a.write != "":
-					_, _ = renderer.WriteString(a.write)
-				case a.print != "":
-					// Emit into scrollback above the inline frame and repaint the
-					// frame below. insertAbove recreates the renderer and zeroes the
-					// dimensions so the next draw rebuilds the frame at its new
-					// position without erasing the printed line. Only meaningful
-					// inline and after a frame exists; in alt-screen the lines would
-					// be overwritten, so skip.
-					if cfg.inline && drew {
-						insertAbove(a.print)
-					}
-				}
-				if sink.err != nil {
-					return
-				}
-			}
-		}
-	}
-
-	// render draws, then runs any actions a LayoutEvent handler queued while
-	// the frame settled and redraws once, so they are not stranded until an
-	// unrelated later event. A further queue from that redraw waits for the
-	// next loop turn, keeping render bounded.
-	render := func() {
-		draw()
-		if sink.err != nil || session.quittingNow() || len(pending) == 0 {
-			return
-		}
-		processActions()
-		if sink.err == nil && !session.quittingNow() {
-			draw()
-		}
-	}
-
-	processActions() // Init and the initial resize Handle may have enqueued
-	if sink.err != nil {
-		return sink.err
-	}
-	if session.quittingNow() {
-		return nil
-	}
-	render()
-	if sink.err != nil {
-		return sink.err
-	}
-	if session.quittingNow() {
-		return nil
-	}
-	for {
-		select {
-		case <-runCtx.Done():
-			return nil
-		case result, ok := <-pipe.events:
-			// Input already waiting is handled before the next draw: a burst
-			// of wheel or drag events, read faster than a slow terminal
-			// takes frames, is one frame instead of a backlog that keeps
-			// scrolling after the hand stops.
-			for n := 0; ; n++ {
-				if !ok {
-					return nil
-				}
-				if result.err != nil {
-					// The terminal reader has already returned, but the dispatcher
-					// may still be unwinding after its unbuffered error send. Join it
-					// before closing the owned CancelReader.
-					pipe.finish()
-					return result.err
-				}
-				if _, ok := result.event.(ResizeEvent); ok {
-					// A resize can arrive through the input stream (notably the
-					// Windows console path), rather than SIGWINCH. Both paths
-					// invalidate the renderer's screen model and require a full
-					// repaint, even when the frame content is unchanged.
-					forceRepaint = true
-				}
-				step := session.Step(StepInput{
-					Events: []Event{result.event}, UpdatesPending: true, RenderContext: eventRenderContext(),
-				})
-				if step.Quit || session.quittingNow() {
-					return nil
-				}
-				if n+1 >= maxInputBatch || len(pending) > 0 {
-					break // queued output (a print, a clipboard write) goes out in order
-				}
-				select {
-				case result, ok = <-pipe.events:
-					continue
-				default:
-				}
-				break
-			}
-		case <-resize:
-			forceRepaint = true
-			width, height := terminalSize(out)
-			resizeEvent := ResizeEvent{Width: width, Height: height}
-			step := session.Step(StepInput{Resize: &resizeEvent, UpdatesPending: true, RenderContext: eventRenderContext()})
-			if step.Quit {
-				return nil
-			}
-		case event, ok := <-cfg.mediaCommands:
-			if !ok {
-				cfg.mediaCommands = nil
-				continue
-			}
-			step := session.Step(StepInput{
-				Events: []Event{event}, UpdatesPending: true, RenderContext: eventRenderContext(),
-			})
-			if step.Quit {
-				return nil
-			}
-		case <-session.Updates():
-			step := session.Step(StepInput{UpdatesPending: true, RenderContext: eventRenderContext()})
-			if step.Quit {
-				return nil
-			}
-		}
-		if session.quittingNow() {
-			return nil
-		}
-		processActions()
-		if sink.err != nil {
-			return sink.err
-		}
-		if session.quittingNow() {
-			return nil
-		}
-		render()
-		if sink.err != nil {
-			return sink.err
-		}
-		if session.quittingNow() {
-			return nil
-		}
-	}
+	run.startInputPipeline()
+	return run.runTerminalEventLoop()
 }
 
 // inputBuffer is how many translated input events wait for the loop.
@@ -1198,7 +507,7 @@ func resetModes(cfg runConfig) string {
 
 var detectRendererColorProfile = colorprofile.Detect
 
-func newTerminalRenderer(renderBuffer io.Writer, output io.Writer, env []string, inline bool) *uv.TerminalRenderer {
+func newTerminalRenderer(renderBuffer, output io.Writer, env []string, inline bool) *uv.TerminalRenderer {
 	renderer := uv.NewTerminalRenderer(renderBuffer, env)
 	renderer.SetColorProfile(detectRendererColorProfile(output, env))
 	if inline {
@@ -1267,6 +576,7 @@ func readInput(ctx context.Context, in io.Reader) (<-chan inputResult, <-chan st
 		// its Cancel method correctly reports that no read remains pending.
 		defer close(results)
 		defer close(done)
+		var clicks clickCounter // a terminal reports no click count
 		for {
 			select {
 			case raw := <-rawEvents:
@@ -1274,6 +584,7 @@ func readInput(ctx context.Context, in io.Reader) (<-chan inputResult, <-chan st
 				if !ok {
 					continue
 				}
+				event = clicks.countClicks(event, time.Now())
 				select {
 				case results <- inputResult{event: event}:
 				case <-ctx.Done():
@@ -1305,7 +616,7 @@ func drainStream(rawEvents <-chan uv.Event, streamErr <-chan error) {
 	for {
 		select {
 		case <-rawEvents:
-		case <-streamErr:
+		case <-streamErr: //nolint:errcheck // the stream's end is all it waits for
 			return
 		}
 	}

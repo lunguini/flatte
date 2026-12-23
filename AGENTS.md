@@ -143,7 +143,17 @@ deterministic (no wall-clock, no randomness in `View`).
   goroutine-per-component.
 - **Abstraction is found, not designed.** Extract a helper only after the
   pattern repeats across samples; record the evidence in the evaluation log.
-  Every roadmap phase is a decision gate.
+  Every roadmap phase is a decision gate. Design-system components are the
+  exception: a general UI piece an app needs (a list popup, a row with a
+  detail column, a section footer) goes into `kit` the first time, then the
+  app uses it. Only something tied to one app's domain stays in the app.
+- **Components ship with the design system in place.** A `kit` component, or
+  a layout node apps compose from, looks right with no options set: the
+  theme's text roles, colors, fills, spacing tokens, padding and selection
+  look are built in. Apps customize through fields and slots; they should
+  never need to add padding, pick colors or choose fonts by hand to make a
+  component look finished. When an app has to, the component is missing
+  something: fix it in Flatte.
 - **Healthy abstractions: slightly opinionated, not confining.** An extracted
   API should have a clear point of view but never block the caller from doing
   something it didn't anticipate. If adding padding to a title breaks the

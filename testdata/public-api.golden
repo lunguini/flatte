@@ -6,6 +6,7 @@ flatte package flatte
   const CursorShapeBlock CursorShape = 1
   const CursorShapeDefault CursorShape = 0
   const CursorShapeUnderline CursorShape = 2
+  const DefaultTranslucency untyped float = 1
   const KeyBackspace Key = 5
   const KeyCharacter Key = 6
   const KeyCtrlC Key = 4
@@ -39,6 +40,8 @@ flatte package flatte
   const MediaPlay MediaCommand = 1
   const MediaPrevious MediaCommand = 5
   const MediaTogglePlayPause MediaCommand = 3
+  const MenuRoleNone MenuRole = 0
+  const MenuRoleSettings MenuRole = 1
   const ModAlt Mod = 2
   const ModCtrl Mod = 4
   const ModShift Mod = 1
@@ -59,9 +62,16 @@ flatte package flatte
   const MouseWheelLeft MouseButton = 6
   const MouseWheelRight MouseButton = 7
   const MouseWheelUp MouseButton = 4
+  const PointerShapeDefault PointerShape = 0
+  const PointerShapeGrab PointerShape = 2
+  const PointerShapeGrabbing PointerShape = 3
+  const PointerShapeHand PointerShape = 1
   const WindowCloseRequest WindowEventKind = 1
   const WindowFocused WindowEventKind = 0
+  const WindowNewTab WindowEventKind = 2
+  const WindowReopen WindowEventKind = 3
   func Alert[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, err error))
+  func AlertChecked[S any](fx Effects[S], name string, d AlertDialog, fold func(s*S, button int, checked bool, err error))
   func ApplyUpdate[S any](s*S, tracer Tracer, update StateUpdate[S])
   func Cancel[S any](fx Effects[S], name string)
   func ComposeFrame(frame Frame, width int, height int)(Frame, layout.Composition)
@@ -84,6 +94,7 @@ flatte package flatte
   func ScopeStream[S any, T any](scope*Scope, fx Effects[S], source func(context.Context, func(T)), fold func(*S, T))
   func SelectFile[S any](fx Effects[S], name string, cmd*exec.Cmd, fold func(*S, FileSelection))
   func Stream[S any, T any](fx Effects[S], name string, source func(context.Context, func(T)), fold func(*S, T))
+  func Sub[S any, T any](fx Effects[S], at func(*S) *T) Effects[T]
   func WithInline() Option
   func WithInput(in io.Reader) Option
   func WithMouse(mode MouseMode) Option
@@ -100,6 +111,7 @@ flatte package flatte
   method *Scope.Ctx() context.Context
   method *Session.Cancel()
   method *Session.ContextMenu(target string)[]MenuItem
+  method *Session.ContextMenuAt(target string, press MouseEvent)[]MenuItem
   method *Session.PreciseScrolling() bool
   method *Session.QuitRequests() bool
   method *Session.State() HostState
@@ -112,6 +124,7 @@ flatte package flatte
   method *Session.UsesNowPlaying() bool
   method *Session.WindowFrame(id string)(Frame, bool)
   method Appearance.Dark() bool
+  method Effects[S].Beep()
   method Effects[S].Capabilities() Capabilities
   method Effects[S].Ctx() context.Context
   method Effects[S].Desktop(command DesktopCommand)
@@ -122,7 +135,9 @@ flatte package flatte
   method Effects[S].ReadClipboard()
   method Effects[S].Send(update StateUpdate[S]) bool
   method Effects[S].SetClipboard(text string)
+  method Effects[S].Stop()
   method Effects[S].Suspend()
+  method Frame.TranslucencyLevel() float64
   method Mod.Contains(mods Mod) bool
   method MouseEvent.Point()(x float64, y float64)
   method MouseEvent.ScrollLines() float64
@@ -136,7 +151,8 @@ flatte package flatte
   field AlertDialog.Title string [order=0]
   field AlertDialog.Message string [order=1]
   field AlertDialog.Buttons []string [order=2]
-  struct AlertDialog fields=3 comparable=false
+  field AlertDialog.Check string [order=3]
+  struct AlertDialog fields=4 comparable=false
   type App[S any] struct
   field App.State *S [order=0]
   field App.Init func(*S, Effects[S]) [order=1]
@@ -146,11 +162,15 @@ flatte package flatte
   field App.OnExit func(*S) [order=5]
   field App.Menus func(*S)[]Menu [order=6]
   field App.ContextMenu func(s*S, target string)[]MenuItem [order=7]
-  field App.Windows func(*S)[]Window [order=8]
-  field App.NowPlaying func(*S) *NowPlaying [order=9]
-  field App.Panic func(*S, Panic, Effects[S]) [order=10]
-  struct App fields=11 comparable=false
+  field App.ContextMenuAt func(s*S, target string, press MouseEvent)[]MenuItem [order=8]
+  field App.Windows func(*S)[]Window [order=9]
+  field App.NowPlaying func(*S) *NowPlaying [order=10]
+  field App.Panic func(*S, Panic, Effects[S]) [order=11]
+  struct App fields=12 comparable=false
   type Appearance int
+  type AppearanceEvent struct
+  field AppearanceEvent.Appearance Appearance [order=0]
+  struct AppearanceEvent fields=1 comparable=true
   type Capabilities struct
   field Capabilities.Exec bool [order=0]
   field Capabilities.Suspend bool [order=1]
@@ -202,8 +222,9 @@ flatte package flatte
   type DialogResult struct
   field DialogResult.Paths []string [order=0]
   field DialogResult.Button int [order=1]
-  field DialogResult.Err error [order=2]
-  struct DialogResult fields=3 comparable=false
+  field DialogResult.Checked bool [order=2]
+  field DialogResult.Err error [order=3]
+  struct DialogResult fields=4 comparable=false
   type DropEvent struct
   field DropEvent.X int [order=0]
   field DropEvent.Y int [order=1]
@@ -217,19 +238,22 @@ flatte package flatte
   field Effects.<unexported> context.Context [order=0]
   field Effects.<unexported> chan<-StateUpdate[S] [order=1]
   field Effects.<unexported> func(context.Context, StateUpdate[S]) bool [order=2]
-  field Effects.<unexported> func() [order=3]
-  field Effects.<unexported> func(action) [order=4]
-  field Effects.<unexported> *latestRegistry [order=5]
-  field Effects.<unexported> func(func()) [order=6]
-  field Effects.<unexported> Clock [order=7]
-  field Effects.<unexported> func(string) [order=8]
-  field Effects.<unexported> func() [order=9]
-  field Effects.<unexported> func(Dialog, func(DialogResult)) [order=10]
-  field Effects.<unexported> func(Notification) [order=11]
-  field Effects.<unexported> func(DesktopCommand) [order=12]
-  field Effects.<unexported> Capabilities [order=13]
-  field Effects.<unexported> *catcher [order=14]
-  struct Effects fields=15 comparable=false
+  field Effects.<unexported> func(StateUpdate[S]) bool [order=3]
+  field Effects.<unexported> context.CancelFunc [order=4]
+  field Effects.<unexported> func() [order=5]
+  field Effects.<unexported> func(action) [order=6]
+  field Effects.<unexported> *latestRegistry [order=7]
+  field Effects.<unexported> func(func()) [order=8]
+  field Effects.<unexported> Clock [order=9]
+  field Effects.<unexported> func(string) [order=10]
+  field Effects.<unexported> func() [order=11]
+  field Effects.<unexported> func(Dialog, func(DialogResult)) [order=12]
+  field Effects.<unexported> func(Notification) [order=13]
+  field Effects.<unexported> func() [order=14]
+  field Effects.<unexported> func(DesktopCommand) [order=15]
+  field Effects.<unexported> Capabilities [order=16]
+  field Effects.<unexported> *catcher [order=17]
+  struct Effects fields=18 comparable=false
   type Event interface
   interface Event method isEvent()
   type FileSelection struct
@@ -243,12 +267,15 @@ flatte package flatte
   field Frame.Content string [order=0]
   field Frame.Cursor *Cursor [order=1]
   field Frame.CursorStyle *CursorStyle [order=2]
-  field Frame.Title string [order=3]
-  field Frame.CellImages bool [order=4]
-  field Frame.Translucent bool [order=5]
-  field Frame.Theme *theme.Theme [order=6]
-  field Frame.Root layout.Node [order=7]
-  struct Frame fields=8 comparable=true
+  field Frame.Pointer PointerShape [order=3]
+  field Frame.Title string [order=4]
+  field Frame.CellImages bool [order=5]
+  field Frame.Translucent bool [order=6]
+  field Frame.Translucency float64 [order=7]
+  field Frame.Appearance Appearance [order=8]
+  field Frame.Theme *theme.Theme [order=9]
+  field Frame.Root layout.Node [order=10]
+  struct Frame fields=11 comparable=true
   type Host interface
   interface Host method Run(context.Context, *Session) error
   type HostServices struct
@@ -257,10 +284,11 @@ flatte package flatte
   field HostServices.ReadClipboard func() [order=2]
   field HostServices.ShowDialog func(Dialog, func(DialogResult)) [order=3]
   field HostServices.Notify func(Notification) [order=4]
-  field HostServices.Desktop func(DesktopCommand) [order=5]
-  field HostServices.CellSurface bool [order=6]
-  field HostServices.PublishMedia func(*NowPlaying) [order=7]
-  struct HostServices fields=8 comparable=false
+  field HostServices.Beep func() [order=5]
+  field HostServices.Desktop func(DesktopCommand) [order=6]
+  field HostServices.CellSurface bool [order=7]
+  field HostServices.PublishMedia func(*NowPlaying) [order=8]
+  struct HostServices fields=9 comparable=false
   type HostState struct
   field HostState.Capabilities Capabilities [order=0]
   field HostState.Menus []Menu [order=1]
@@ -277,9 +305,18 @@ flatte package flatte
   struct KeyEvent fields=5 comparable=true
   type LayoutEvent struct
   field LayoutEvent.Rects map[string] layout.Rect [order=0]
-  field LayoutEvent.PointRects map[string] layout.PointRect [order=1]
-  field LayoutEvent.Window string [order=2]
-  struct LayoutEvent fields=3 comparable=false
+  field LayoutEvent.Frame layout.Rect [order=1]
+  field LayoutEvent.FramePoints layout.PointRect [order=2]
+  field LayoutEvent.PointRects map[string] layout.PointRect [order=3]
+  field LayoutEvent.Line float64 [order=4]
+  field LayoutEvent.Window string [order=5]
+  field LayoutEvent.Faces map[layout.Face] layout.CellSize [order=6]
+  field LayoutEvent.MeasureProse layout.ProseMeasure [order=7]
+  struct LayoutEvent fields=8 comparable=false
+  type LeaveEvent struct
+  field LeaveEvent.ID string [order=0]
+  field LeaveEvent.Window string [order=1]
+  struct LeaveEvent fields=2 comparable=true
   type MediaCommand uint8
   type MediaEvent struct
   field MediaEvent.Command MediaCommand [order=0]
@@ -291,7 +328,8 @@ flatte package flatte
   type MenuEvent struct
   field MenuEvent.ID string [order=0]
   field MenuEvent.Target string [order=1]
-  struct MenuEvent fields=2 comparable=true
+  field MenuEvent.Press MouseEvent [order=2]
+  struct MenuEvent fields=3 comparable=true
   type MenuItem struct
   field MenuItem.ID string [order=0]
   field MenuItem.Label string [order=1]
@@ -300,8 +338,14 @@ flatte package flatte
   field MenuItem.Disabled bool [order=4]
   field MenuItem.Separator bool [order=5]
   field MenuItem.Items []MenuItem [order=6]
-  struct MenuItem fields=7 comparable=false
+  field MenuItem.Role MenuRole [order=7]
+  struct MenuItem fields=8 comparable=false
+  type MenuRole uint8
   type Mod int
+  type ModifiersEvent struct
+  field ModifiersEvent.Mod Mod [order=0]
+  field ModifiersEvent.Window string [order=1]
+  struct ModifiersEvent fields=2 comparable=true
   type MouseAction int
   type MouseButton int
   type MouseEvent struct
@@ -321,7 +365,10 @@ flatte package flatte
   field MouseEvent.PreciseX float64 [order=13]
   field MouseEvent.PreciseY float64 [order=14]
   field MouseEvent.HasPrecise bool [order=15]
-  struct MouseEvent fields=16 comparable=true
+  field MouseEvent.Value float64 [order=16]
+  field MouseEvent.HasValue bool [order=17]
+  field MouseEvent.Cancel bool [order=18]
+  struct MouseEvent fields=19 comparable=true
   type MouseMode int
   type NoopTracer struct
   struct NoopTracer fields=0 comparable=true
@@ -346,6 +393,9 @@ flatte package flatte
   field OpenDialog.Multiple bool [order=3]
   field OpenDialog.Folders bool [order=4]
   struct OpenDialog fields=5 comparable=false
+  type OpenFilesEvent struct
+  field OpenFilesEvent.Paths []string [order=0]
+  struct OpenFilesEvent fields=1 comparable=false
   type Option interface
   interface Option method ConfigureRun(*RunConfig)
   type Panic struct
@@ -356,6 +406,7 @@ flatte package flatte
   type PasteEvent struct
   field PasteEvent.Text string [order=0]
   struct PasteEvent fields=1 comparable=true
+  type PointerShape int
   type QuitRequest struct
   struct QuitRequest fields=0 comparable=true
   type RenderContext struct
@@ -408,7 +459,7 @@ flatte package flatte
   field Session.<unexported> func() Capabilities [order=14]
   field Session.<unexported> func() [order=15]
   field Session.<unexported> func()[]Menu [order=16]
-  field Session.<unexported> func(string)[]MenuItem [order=17]
+  field Session.<unexported> func(string, MouseEvent)[]MenuItem [order=17]
   field Session.<unexported> func()[]Window [order=18]
   field Session.<unexported> func() *NowPlaying [order=19]
   field Session.<unexported> bool [order=20]
@@ -456,7 +507,11 @@ flatte package flatte
   field Window.MinWidth int [order=3]
   field Window.MinHeight int [order=4]
   field Window.Autosave string [order=5]
-  struct Window fields=6 comparable=true
+  field Window.TabGroup string [order=6]
+  field Window.TabWith string [order=7]
+  field Window.File string [order=8]
+  field Window.Edited bool [order=9]
+  struct Window fields=10 comparable=true
   type WindowEvent struct
   field WindowEvent.Window string [order=0]
   field WindowEvent.Kind WindowEventKind [order=1]
@@ -482,6 +537,8 @@ flatest package flatest
   func StartWith[S any](app flatte.App[S], opts Options) *Driver[S]
   method *Driver[S].Advance(by time.Duration) flatte.Frame
   method *Driver[S].Answer(r flatte.DialogResult) flatte.Frame
+  method *Driver[S].Beeps() int
+  method *Driver[S].Clipboard() string
   method *Driver[S].Close()
   method *Driver[S].Dialog()(dialog flatte.Dialog, ok bool)
   method *Driver[S].Frame() flatte.Frame
@@ -489,6 +546,7 @@ flatest package flatest
   method *Driver[S].Quit() bool
   method *Driver[S].Resize(width int, height int) flatte.Frame
   method *Driver[S].Send(ev flatte.Event) flatte.Frame
+  method *Driver[S].SetClipboard(text string)
   method *Driver[S].Settle() flatte.Frame
   method *Driver[S].State() *S
   method *Driver[S].WindowFrame(id string)(frame flatte.Frame, ok bool)
@@ -509,8 +567,10 @@ flatest package flatest
   field Driver.<unexported> func() [order=9]
   field Driver.<unexported> []pendingDialog [order=10]
   field Driver.<unexported> []flatte.Notification [order=11]
-  field Driver.<unexported> bool [order=12]
-  struct Driver fields=13 comparable=false
+  field Driver.<unexported> int [order=12]
+  field Driver.<unexported> string [order=13]
+  field Driver.<unexported> bool [order=14]
+  struct Driver fields=15 comparable=false
   type Options struct
   field Options.Width int [order=0]
   field Options.Height int [order=1]
@@ -526,8 +586,18 @@ flatest package flatest
   field Step.Update string [order=1]
   struct Step fields=2 comparable=true
 flatui package flatui
+  const EditCopy untyped string = "flatui.edit.copy"
+  const EditCut untyped string = "flatui.edit.cut"
+  const EditDelete untyped string = "flatui.edit.delete"
+  const EditPaste untyped string = "flatui.edit.paste"
+  const EditRedo untyped string = "flatui.edit.redo"
+  const EditSelectAll untyped string = "flatui.edit.selectAll"
+  const EditUndo untyped string = "flatui.edit.undo"
   const KeyMapFull KeyMapMode = 1
   const KeyMapShort KeyMapMode = 0
+  const TabClose TabChangeKind = 1
+  const TabMove TabChangeKind = 2
+  const TabNone TabChangeKind = 0
   func Card(lines[]string, maxWidth int) string
   func CardBodyHeight(totalHeight int, pinnedRows int) int
   func CardBodyWidth(totalWidth int) int
@@ -535,6 +605,7 @@ flatui package flatui
   func CardOrigin()(x int, y int)
   func CardWithStyle(lines[]string, maxWidth int, style CardStyle) string
   func ContentWidth(totalWidth int) int
+  func EditCommand(key flatte.KeyEvent) string
   func FrameWidth(maxWidth int, lines[]string) int
   func NewProgress(width int) Progress
   func NewSpinner(frames[]string) Spinner
@@ -550,33 +621,49 @@ flatui package flatui
   func Title(text string) string
   func TitleWithStyle(text string, style lipgloss.Style) string
   method *FocusRing.Next()
+  method *FocusRing.Point(i int)
   method *FocusRing.Prev()
   method *FocusRing.Select(i int)
   method *FocusRing.SetCount(n int)
   method *List.Adopt(event flatte.LayoutEvent, id string)
+  method *List.Handle(id string, ev flatte.Event) bool
   method *List.MoveDown()
   method *List.MoveUp()
   method *List.Scroll(rows int)
   method *List.ScrollTo(offset int)
   method *List.Select(i int)
+  method *List.SelectAll()
   method *List.SetCount(n int)
   method *List.SetHeight(h int)
+  method *List.SetMultiple(on bool)
+  method *Paginator.Handle(ev flatte.Event) bool
   method *Paginator.NextPage()
   method *Paginator.PrevPage()
   method *Paginator.SelectPage(page int)
   method *Paginator.SetPageSize(n int)
   method *Paginator.SetTotal(n int)
+  method *Popup.Close()
+  method *Popup.Handle(id string, ev flatte.Event) bool
+  method *Popup.Open()
+  method *Popup.Toggle()
   method *Progress.SetPercent(percent float64)
   method *Progress.SetWidth(width int)
+  method *Select.ClearSelection()
   method *Select.Click(target string, id string) bool
   method *Select.Close()
   method *Select.Confirm()
+  method *Select.Edit(key flatte.KeyEvent) bool
+  method *Select.Handle(id string, ev flatte.Event) bool
   method *Select.MoveDown()
   method *Select.MoveUp()
   method *Select.Open()
   method *Select.Select(i int)
+  method *Select.SetDisabled(on bool)
+  method *Select.SetInline(on bool)
   method *Select.SetOptions(options[]string)
+  method *Select.SetSearchable(on bool)
   method *Select.Toggle()
+  method *Slider.Handle(id string, ev flatte.Event) bool
   method *Spinner.Tick()
   method *Stopwatch.Reset()
   method *Stopwatch.Start()
@@ -585,6 +672,7 @@ flatui package flatui
   method *Stopwatch.Toggle()
   method *TabBar.Active() int
   method *TabBar.ActiveID() string
+  method *TabBar.Handle(ev flatte.Event) bool
   method *TabBar.HitTest(rects map[string] layout.Rect, x int, y int)(int, bool)
   method *TabBar.Layout() layout.Node
   method *TabBar.Next()
@@ -594,20 +682,29 @@ flatui package flatui
   method *TabBar.WithColors(f color.Color, i color.Color, bg color.Color) *TabBar
   method *TabBar.WithGlyphs(g TabGlyphs) *TabBar
   method *TabBar.WithID(id string) *TabBar
+  method *TabStrip.Handle(ev flatte.Event)(TabChange, bool)
+  method *TabStrip.SetTabs(tabs[]kit.Tab)
+  method *Table.Handle(id string, ev flatte.Event) bool
   method *Table.MoveDown()
   method *Table.MoveUp()
   method *Table.Select(i int)
   method *Table.SetColumns(cols[]Column)
   method *Table.SetHeight(h int)
+  method *Table.SetMultiple(on bool)
   method *Table.SetRows(rows[][]string)
   method *TextField.Backspace()
+  method *TextField.CanRedo() bool
+  method *TextField.CanUndo() bool
   method *TextField.ClearSelection()
   method *TextField.Delete()
   method *TextField.DeleteToEnd()
   method *TextField.DeleteToStart()
   method *TextField.DeleteWordLeft()
   method *TextField.DeleteWordRight()
+  method *TextField.Do(cmd string, clip Clipboard) bool
   method *TextField.Edit(key flatte.KeyEvent) bool
+  method *TextField.EditMenu()[]flatte.MenuItem
+  method *TextField.Handle(id string, ev flatte.Event, clip Clipboard) bool
   method *TextField.HandleMouse(id string, e flatte.MouseEvent) bool
   method *TextField.Insert(r rune)
   method *TextField.InsertText(s string)
@@ -626,11 +723,17 @@ flatui package flatui
   method *TextField.SelectAll()
   method *TextField.SetCursor(cursor int)
   method *Textarea.Backspace()
+  method *Textarea.CanRedo() bool
+  method *Textarea.CanUndo() bool
   method *Textarea.ClearSelection()
   method *Textarea.Delete()
   method *Textarea.DeleteWordLeft()
   method *Textarea.DeleteWordRight()
+  method *Textarea.Do(cmd string, clip Clipboard) bool
   method *Textarea.Edit(key flatte.KeyEvent) bool
+  method *Textarea.EditMenu()[]flatte.MenuItem
+  method *Textarea.Handle(id string, ev flatte.Event, clip Clipboard) bool
+  method *Textarea.HandleMouse(id string, e flatte.MouseEvent) bool
   method *Textarea.Insert(r rune)
   method *Textarea.InsertNewline()
   method *Textarea.InsertText(s string)
@@ -658,18 +761,22 @@ flatui package flatui
   method *Textarea.SetValue(s string)
   method *Timer.Reset()
   method *Timer.Tick(delta time.Duration)
+  method *Toggle.Handle(id string, ev flatte.Event) bool
+  method *Tree.Handle(id string, ev flatte.Event) bool
   method *Tree.MoveDown()
   method *Tree.MoveUp()
   method *Tree.Scroll(rows int)
   method *Tree.SelectVisible(i int)
   method *Tree.SetHeight(h int)
   method *Tree.SetNodes(nodes[]TreeNode)
+  method *Tree.SetSticky(on bool)
   method *Tree.Toggle(id string)
   method *Viewport.Adopt(rects map[string] layout.Rect, id string)
   method *Viewport.GotoBottom()
   method *Viewport.GotoTop()
   method *Viewport.HalfPageDown()
   method *Viewport.HalfPageUp()
+  method *Viewport.Handle(id string, ev flatte.Event) bool
   method *Viewport.LineDown(n int)
   method *Viewport.LineUp(n int)
   method *Viewport.PageDown()
@@ -686,14 +793,18 @@ flatui package flatui
   method FocusRing.Count() int
   method FocusRing.Focused(i int) bool
   method FocusRing.Index() int
+  method FocusRing.Ring(i int) bool
   method KeyGroups.ViewWithOptions(opts KeyMapOptions) string
   method KeyMap.View() string
+  method List.Bar(id string) layout.ScrollBar
   method List.Count() int
   method List.Cursor() int
   method List.Height() int
+  method List.IsSelected(i int) bool
   method List.Layout() layout.Node
   method List.Offset() int
   method List.Rows(id string, row func(index int, selected bool) layout.Node) layout.Col
+  method List.Selection()[]int
   method List.View(render func(index int, selected bool) string) string
   method Paginator.Page() int
   method Paginator.PageSize() int
@@ -701,22 +812,33 @@ flatui package flatui
   method Paginator.Range()(first int, last int)
   method Paginator.Total() int
   method Paginator.View() string
+  method Popup.Captures(m flatte.MouseEvent) bool
+  method Popup.IsOpen() bool
   method Progress.Layout() layout.Node
   method Progress.Percent() float64
   method Progress.View() string
   method Progress.ViewWithStyle(style ProgressStyle) string
   method Progress.Width() int
+  method Select.Captures(m flatte.MouseEvent) bool
+  method Select.Disabled() bool
   method Select.Highlighted() int
   method Select.IsOpen() bool
   method Select.Layout(id string, focused bool) layout.Node
+  method Select.LayoutRadios(id string, focused bool, vertical bool) layout.Node
+  method Select.LayoutSegmented(seg kit.Segmented) layout.Node
   method Select.LayoutWithButton(button layout.Button) layout.Node
   method Select.Options()[]string
+  method Select.Query() string
   method Select.Selected() int
+  method Select.Shown()[]int
   method Select.Value() string
+  method Slider.Layout(id string, focused bool) layout.Slider
   method Spinner.Frame() int
   method Spinner.View() string
   method Stopwatch.Elapsed() time.Duration
   method Stopwatch.Running() bool
+  method TabStrip.Layout(strip kit.Tabs) layout.Node
+  method Table.Bar(id string) layout.ScrollBar
   method Table.Cells(cells[]string, style layout.TextStyle) layout.Row
   method Table.Cursor() int
   method Table.Header() string
@@ -724,6 +846,7 @@ flatui package flatui
   method Table.HeaderWithStyle(style TableStyle) string
   method Table.Rows(id string, row func(cells[]string, selected bool) layout.Node) layout.Col
   method Table.SelectedRow()[]string
+  method Table.Selection()[]int
   method Table.View(renderRow func(text string, selected bool) string) string
   method Table.ViewWithStyle(style TableStyle) string
   method TextField.CursorColumn() int
@@ -746,13 +869,16 @@ flatui package flatui
   method Timer.Elapsed() time.Duration
   method Timer.Percent() float64
   method Timer.Remaining() time.Duration
+  method Toggle.Layout(id string, kind layout.ToggleKind, label string, focused bool) layout.Toggle
   method Tree.CursorID() string
   method Tree.Offset() int
+  method Tree.Pinned()[]TreeRow
   method Tree.Rows(id string, row func(row TreeRow, selected bool) layout.Node) layout.Col
   method Tree.View(render func(row TreeRow, selected bool) string) string
   method Tree.VisibleRows()[]TreeRow
   method Viewport.AtBottom() bool
   method Viewport.AtTop() bool
+  method Viewport.Bar(id string) layout.ScrollBar
   method Viewport.Layout() layout.Node
   method Viewport.Offset() int
   method Viewport.ScrollPercent() float64
@@ -770,6 +896,9 @@ flatui package flatui
   field CardStyle.Container lipgloss.Style [order=0]
   field CardStyle.BorderForeground color.Color [order=1]
   struct CardStyle fields=2 comparable=false
+  type Clipboard interface
+  interface Clipboard method ReadClipboard()
+  interface Clipboard method SetClipboard(text string)
   type Column struct
   field Column.Title string [order=0]
   field Column.Width int [order=1]
@@ -777,7 +906,8 @@ flatui package flatui
   type FocusRing struct
   field FocusRing.<unexported> int [order=0]
   field FocusRing.<unexported> int [order=1]
-  struct FocusRing fields=2 comparable=true
+  field FocusRing.<unexported> bool [order=2]
+  struct FocusRing fields=3 comparable=true
   type KeyBinding struct
   field KeyBinding.Keys []string [order=0]
   field KeyBinding.Help string [order=1]
@@ -795,17 +925,30 @@ flatui package flatui
   field KeyMapOptions.Mode KeyMapMode [order=1]
   struct KeyMapOptions fields=2 comparable=true
   type List struct
-  field List.<unexported> int [order=0]
+  field List.Unfocused bool [order=0]
   field List.<unexported> int [order=1]
   field List.<unexported> int [order=2]
   field List.<unexported> int [order=3]
-  field List.RenderRow func(index int, selected bool) string [order=4]
-  struct List fields=5 comparable=false
+  field List.<unexported> int [order=4]
+  field List.<unexported> float64 [order=5]
+  field List.<unexported> typeBuffer [order=6]
+  field List.<unexported> barDrag [order=7]
+  field List.<unexported> bool [order=8]
+  field List.<unexported> map[int] bool [order=9]
+  field List.<unexported> int [order=10]
+  field List.<unexported> bool [order=11]
+  field List.Label func(i int) string [order=12]
+  field List.RenderRow func(index int, selected bool) string [order=13]
+  struct List fields=14 comparable=false
   type Paginator struct
   field Paginator.<unexported> int [order=0]
   field Paginator.<unexported> int [order=1]
   field Paginator.<unexported> int [order=2]
   struct Paginator fields=3 comparable=true
+  type Popup struct
+  field Popup.<unexported> bool [order=0]
+  field Popup.<unexported> bool [order=1]
+  struct Popup fields=2 comparable=true
   type Progress struct
   field Progress.<unexported> int [order=0]
   field Progress.<unexported> float64 [order=1]
@@ -819,9 +962,24 @@ flatui package flatui
   type Select struct
   field Select.<unexported> []string [order=0]
   field Select.<unexported> int [order=1]
-  field Select.<unexported> bool [order=2]
-  field Select.<unexported> List [order=3]
-  struct Select fields=4 comparable=false
+  field Select.<unexported> List [order=2]
+  field Select.<unexported> bool [order=3]
+  field Select.<unexported> TextField [order=4]
+  field Select.<unexported> []int [order=5]
+  field Select.<unexported> typeBuffer [order=6]
+  field Select.<unexported> Popup [order=7]
+  field Select.<unexported> float64 [order=8]
+  field Select.<unexported> bool [order=9]
+  field Select.<unexported> bool [order=10]
+  field Select.<unexported> bool [order=11]
+  struct Select fields=12 comparable=false
+  type Slider struct
+  field Slider.Value float64 [order=0]
+  field Slider.Steps int [order=1]
+  field Slider.Disabled bool [order=2]
+  field Slider.<unexported> bool [order=3]
+  field Slider.<unexported> layout.Rect [order=4]
+  struct Slider fields=5 comparable=true
   type Spinner struct
   field Spinner.<unexported> []string [order=0]
   field Spinner.<unexported> int [order=1]
@@ -848,6 +1006,12 @@ flatui package flatui
   field TabBarBorder.Bottom bool [order=4]
   field TabBarBorder.Left bool [order=5]
   struct TabBarBorder fields=6 comparable=true
+  type TabChange struct
+  field TabChange.Kind TabChangeKind [order=0]
+  field TabChange.Index int [order=1]
+  field TabChange.To int [order=2]
+  struct TabChange fields=3 comparable=true
+  type TabChangeKind int
   type TabGlyphs struct
   field TabGlyphs.Left string [order=0]
   field TabGlyphs.Right string [order=1]
@@ -856,11 +1020,22 @@ flatui package flatui
   field TabItem.ID string [order=0]
   field TabItem.Label string [order=1]
   struct TabItem fields=2 comparable=true
+  type TabStrip struct
+  field TabStrip.Active int [order=0]
+  field TabStrip.<unexported> []string [order=1]
+  field TabStrip.<unexported> []string [order=2]
+  field TabStrip.<unexported> bool [order=3]
+  field TabStrip.<unexported> int [order=4]
+  field TabStrip.<unexported> int [order=5]
+  field TabStrip.<unexported> bool [order=6]
+  field TabStrip.<unexported> int [order=7]
+  struct TabStrip fields=8 comparable=false
   type Table struct
-  field Table.<unexported> []Column [order=0]
-  field Table.<unexported> [][]string [order=1]
-  field Table.<unexported> List [order=2]
-  struct Table fields=3 comparable=false
+  field Table.Unfocused bool [order=0]
+  field Table.<unexported> []Column [order=1]
+  field Table.<unexported> [][]string [order=2]
+  field Table.<unexported> List [order=3]
+  struct Table fields=4 comparable=false
   type TableStyle struct
   field TableStyle.Header lipgloss.Style [order=0]
   field TableStyle.Row lipgloss.Style [order=1]
@@ -875,7 +1050,9 @@ flatui package flatui
   field TextField.<unexported> int [order=5]
   field TextField.<unexported> int [order=6]
   field TextField.<unexported> int [order=7]
-  struct TextField fields=8 comparable=true
+  field TextField.<unexported> editHistory [order=8]
+  field TextField.<unexported> string [order=9]
+  struct TextField fields=10 comparable=true
   type TextPosition struct
   field TextPosition.Row int [order=0]
   field TextPosition.Col int [order=1]
@@ -898,18 +1075,31 @@ flatui package flatui
   field Textarea.<unexported> bool [order=10]
   field Textarea.<unexported> int [order=11]
   field Textarea.<unexported> int [order=12]
-  struct Textarea fields=13 comparable=false
+  field Textarea.<unexported> int [order=13]
+  field Textarea.<unexported> int [order=14]
+  field Textarea.<unexported> int [order=15]
+  field Textarea.<unexported> editHistory [order=16]
+  field Textarea.<unexported> string [order=17]
+  struct Textarea fields=18 comparable=false
   type Timer struct
   field Timer.<unexported> time.Duration [order=0]
   field Timer.<unexported> time.Duration [order=1]
   struct Timer fields=2 comparable=true
+  type Toggle struct
+  field Toggle.Checked bool [order=0]
+  field Toggle.Disabled bool [order=1]
+  struct Toggle fields=2 comparable=true
   type Tree struct
-  field Tree.<unexported> []TreeNode [order=0]
-  field Tree.<unexported> map[string] bool [order=1]
-  field Tree.<unexported> int [order=2]
+  field Tree.Unfocused bool [order=0]
+  field Tree.<unexported> []TreeNode [order=1]
+  field Tree.<unexported> map[string] bool [order=2]
   field Tree.<unexported> int [order=3]
   field Tree.<unexported> int [order=4]
-  struct Tree fields=5 comparable=false
+  field Tree.<unexported> int [order=5]
+  field Tree.<unexported> bool [order=6]
+  field Tree.<unexported> typeBuffer [order=7]
+  field Tree.<unexported> float64 [order=8]
+  struct Tree fields=9 comparable=false
   type TreeNode struct
   field TreeNode.ID string [order=0]
   field TreeNode.Label string [order=1]
@@ -932,7 +1122,9 @@ flatui package flatui
   field Viewport.<unexported> string [order=6]
   field Viewport.<unexported> int [order=7]
   field Viewport.<unexported> bool [order=8]
-  struct Viewport fields=9 comparable=false
+  field Viewport.<unexported> float64 [order=9]
+  field Viewport.<unexported> barDrag [order=10]
+  struct Viewport fields=11 comparable=false
   type ZoneMap struct
   field ZoneMap.<unexported> []string [order=0]
   field ZoneMap.<unexported> map[string] Rect [order=1]
@@ -946,38 +1138,85 @@ flatui package flatui
   var TabGlyphsPowerline TabGlyphs
   var TabGlyphsSafe TabGlyphs
 flatui/kit package kit
+  const DetachedTabGap untyped int = 4
   const DisclosureClosed Disclosure = 2
   const DisclosureLeaf Disclosure = 1
   const DisclosureNone Disclosure = 0
   const DisclosureOpen Disclosure = 3
+  const InsertWidth untyped int = 2
+  const MinTabCols untyped int = 18
+  const SegmentInset untyped int = 2
+  const SettingControlW untyped int = 240
+  const TabGap untyped int = 2
   const ToneAccent Tone = 1
   const ToneDanger Tone = 5
   const ToneInfo Tone = 2
   const ToneNeutral Tone = 0
   const ToneSuccess Tone = 3
   const ToneWarning Tone = 4
+  func DetailID(id string) string
+  func HoldTabs(widths[]float64, i int, gap float64, limit float64, fill bool)[]float64
+  func Icon(name layout.IconName, c layout.TextColor) layout.Node
+  func MenuChevron(up bool, c layout.TextColor) layout.Node
+  func NameEnd(name string) int
   func OptionID(id string, i int) string
+  func ResetAction(id string, tooltip string) layout.Node
+  func WithGutter(n layout.Node) layout.Node
   method Action.Layout() layout.Node
+  method Action.LayoutReset() layout.Node
   method Badge.Layout() layout.Node
+  method CardRow.Layout() layout.Node
+  method Chip.Layout() layout.Node
+  method Divider.Layout() layout.Node
   method EmptyState.Layout() layout.Node
+  method Keys.Layout() layout.Node
   method ListRow.Layout() layout.Node
+  method ListRow.Natural() layout.Node
   method PaneHeader.Layout() layout.Node
   method Popover.Layout() layout.Node
   method Section.Layout() layout.Node
   method Segmented.Layout() layout.Node
   method Setting.Layout() layout.Node
+  method Tabs.ContentID() string
+  method Tabs.Gap() int
   method Tabs.Layout() layout.Node
+  method Tabs.ViewID() string
+  method ToggleButton.Layout() layout.Node
   type Action struct
   field Action.ID string [order=0]
   field Action.Icon layout.IconName [order=1]
   field Action.Glyph string [order=2]
   field Action.Tooltip string [order=3]
-  struct Action fields=4 comparable=true
+  field Action.Focused bool [order=4]
+  field Action.Color layout.TextColor [order=5]
+  field Action.Bleed bool [order=6]
+  struct Action fields=7 comparable=true
   type Badge struct
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
   struct Badge fields=2 comparable=true
+  type CardRow struct
+  field CardRow.ID string [order=0]
+  field CardRow.Tooltip string [order=1]
+  field CardRow.Selected bool [order=2]
+  field CardRow.Active bool [order=3]
+  field CardRow.Children []layout.Node [order=4]
+  struct CardRow fields=5 comparable=false
+  type Chip struct
+  field Chip.ID string [order=0]
+  field Chip.Text string [order=1]
+  field Chip.Icon layout.IconName [order=2]
+  field Chip.Glyph string [order=3]
+  field Chip.Tooltip string [order=4]
+  field Chip.Tone Tone [order=5]
+  struct Chip fields=6 comparable=true
   type Disclosure int
+  type Divider struct
+  field Divider.ID string [order=0]
+  field Divider.Title string [order=1]
+  field Divider.Tooltip string [order=2]
+  field Divider.First bool [order=3]
+  struct Divider fields=4 comparable=true
   type EmptyState struct
   field EmptyState.ID string [order=0]
   field EmptyState.Icon layout.IconName [order=1]
@@ -986,20 +1225,39 @@ flatui/kit package kit
   field EmptyState.Actions []layout.Node [order=4]
   field EmptyState.Inline bool [order=5]
   struct EmptyState fields=6 comparable=false
+  type Keys struct
+  field Keys.Chords []string [order=0]
+  field Keys.Disabled bool [order=1]
+  struct Keys fields=2 comparable=false
   type ListRow struct
   field ListRow.ID string [order=0]
   field ListRow.Icon layout.IconName [order=1]
-  field ListRow.Title string [order=2]
-  field ListRow.Meta string [order=3]
-  field ListRow.Trailing []layout.Node [order=4]
-  field ListRow.Selected bool [order=5]
-  field ListRow.Active bool [order=6]
-  field ListRow.Indent int [order=7]
-  field ListRow.Disabled bool [order=8]
-  field ListRow.Disclosure Disclosure [order=9]
-  field ListRow.TitleColor layout.TextColor [order=10]
-  field ListRow.Italic bool [order=11]
-  struct ListRow fields=12 comparable=false
+  field ListRow.Glyph string [order=2]
+  field ListRow.Leading []layout.Node [order=3]
+  field ListRow.Title string [order=4]
+  field ListRow.Meta string [order=5]
+  field ListRow.Trailing []layout.Node [order=6]
+  field ListRow.Selected bool [order=7]
+  field ListRow.Active bool [order=8]
+  field ListRow.Indent int [order=9]
+  field ListRow.Disabled bool [order=10]
+  field ListRow.Disclosure Disclosure [order=11]
+  field ListRow.TitleColor layout.TextColor [order=12]
+  field ListRow.Plain bool [order=13]
+  field ListRow.Strong bool [order=14]
+  field ListRow.Italic bool [order=15]
+  field ListRow.KeepEnd int [order=16]
+  field ListRow.Runs []layout.Run [order=17]
+  field ListRow.Detail string [order=18]
+  field ListRow.DetailKeepEnd int [order=19]
+  field ListRow.Code bool [order=20]
+  field ListRow.Tooltip string [order=21]
+  field ListRow.Group string [order=22]
+  field ListRow.Menu bool [order=23]
+  field ListRow.Bleed bool [order=24]
+  field ListRow.<unexported> []string [order=25]
+  field ListRow.<unexported> bool [order=26]
+  struct ListRow fields=27 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -1007,47 +1265,116 @@ flatui/kit package kit
   field PaneHeader.Actions []layout.Node [order=3]
   field PaneHeader.Active bool [order=4]
   field PaneHeader.Body layout.Node [order=5]
-  struct PaneHeader fields=6 comparable=false
+  field PaneHeader.Bare bool [order=6]
+  struct PaneHeader fields=7 comparable=false
   type Popover struct
   field Popover.ID string [order=0]
   field Popover.Anchor string [order=1]
-  field Popover.Width layout.Size [order=2]
-  field Popover.Children []layout.Node [order=3]
-  struct Popover fields=4 comparable=false
+  field Popover.Beside bool [order=2]
+  field Popover.Width layout.Size [order=3]
+  field Popover.Children []layout.Node [order=4]
+  field Popover.Inset bool [order=5]
+  field Popover.Field layout.Node [order=6]
+  field Popover.Rows []ListRow [order=7]
+  field Popover.Empty string [order=8]
+  field Popover.Footer string [order=9]
+  field Popover.Header []layout.Node [order=10]
+  field Popover.ListRows int [order=11]
+  field Popover.Preview layout.Node [order=12]
+  field Popover.Over bool [order=13]
+  field Popover.FieldIcon layout.IconName [order=14]
+  field Popover.List layout.Node [order=15]
+  field Popover.Tight bool [order=16]
+  struct Popover fields=17 comparable=false
   type Section struct
   field Section.ID string [order=0]
   field Section.Title string [order=1]
   field Section.Children []layout.Node [order=2]
-  struct Section fields=3 comparable=false
+  field Section.Card bool [order=3]
+  field Section.Gutter bool [order=4]
+  field Section.Flush bool [order=5]
+  struct Section fields=6 comparable=false
   type Segmented struct
   field Segmented.ID string [order=0]
   field Segmented.Options []string [order=1]
   field Segmented.Selected int [order=2]
   field Segmented.Focused bool [order=3]
-  struct Segmented fields=4 comparable=false
+  field Segmented.Disabled bool [order=4]
+  field Segmented.Tooltip string [order=5]
+  field Segmented.Open bool [order=6]
+  field Segmented.Highlighted int [order=7]
+  struct Segmented fields=8 comparable=false
   type Setting struct
   field Setting.ID string [order=0]
   field Setting.Name string [order=1]
   field Setting.Description string [order=2]
   field Setting.Control layout.Node [order=3]
-  struct Setting fields=4 comparable=true
+  field Setting.Stacked bool [order=4]
+  field Setting.Modified bool [order=5]
+  field Setting.NameTip string [order=6]
+  field Setting.Reset layout.Node [order=7]
+  field Setting.NoReset bool [order=8]
+  field Setting.ControlW int [order=9]
+  struct Setting fields=10 comparable=true
   type Tab struct
   field Tab.ID string [order=0]
   field Tab.Label string [order=1]
   field Tab.Icon layout.IconName [order=2]
-  field Tab.Modified bool [order=3]
-  field Tab.Italic bool [order=4]
-  field Tab.Close string [order=5]
-  struct Tab fields=6 comparable=true
+  field Tab.Leading []layout.Node [order=3]
+  field Tab.Modified bool [order=4]
+  field Tab.Italic bool [order=5]
+  field Tab.Close string [order=6]
+  field Tab.W layout.Size [order=7]
+  field Tab.KeepEnd int [order=8]
+  struct Tab fields=9 comparable=false
   type Tabs struct
   field Tabs.ID string [order=0]
   field Tabs.Tabs []Tab [order=1]
   field Tabs.Active int [order=2]
   field Tabs.Fill bool [order=3]
-  field Tabs.Trailing []layout.Node [order=4]
-  struct Tabs fields=5 comparable=false
+  field Tabs.AutoFill bool [order=4]
+  field Tabs.Trailing []layout.Node [order=5]
+  field Tabs.End []layout.Node [order=6]
+  field Tabs.Scroll bool [order=7]
+  field Tabs.Offset int [order=8]
+  field Tabs.Held int [order=9]
+  field Tabs.Surface layout.Fill [order=10]
+  field Tabs.Ground layout.Fill [order=11]
+  field Tabs.Plain bool [order=12]
+  field Tabs.Unfocused bool [order=13]
+  field Tabs.Rest layout.Node [order=14]
+  field Tabs.InsertAt *int [order=15]
+  struct Tabs fields=16 comparable=false
+  type ToggleButton struct
+  field ToggleButton.ID string [order=0]
+  field ToggleButton.Label string [order=1]
+  field ToggleButton.Icon layout.IconName [order=2]
+  field ToggleButton.Tooltip string [order=3]
+  field ToggleButton.On bool [order=4]
+  field ToggleButton.Focused bool [order=5]
+  field ToggleButton.Bleed bool [order=6]
+  struct ToggleButton fields=7 comparable=true
   type Tone int
 flatui/layout package layout
+  const AccessAuto AccessRole = 0
+  const AccessButton AccessRole = 3
+  const AccessCheckbox AccessRole = 4
+  const AccessGroup AccessRole = 2
+  const AccessHidden AccessRole = 1
+  const AccessImage AccessRole = 11
+  const AccessList AccessRole = 13
+  const AccessMenu AccessRole = 17
+  const AccessMenuItem AccessRole = 18
+  const AccessProgress AccessRole = 12
+  const AccessRadio AccessRole = 6
+  const AccessRow AccessRole = 14
+  const AccessSlider AccessRole = 7
+  const AccessSwitch AccessRole = 5
+  const AccessTab AccessRole = 16
+  const AccessTabGroup AccessRole = 15
+  const AccessText AccessRole = 10
+  const AccessTextArea AccessRole = 9
+  const AccessTextField AccessRole = 8
   const AlignCenter Align = 2
   const AlignEnd Align = 3
   const AlignStart Align = 1
@@ -1071,7 +1398,11 @@ flatui/layout package layout
   const ControlRadio ControlKind = 3
   const ControlSlider ControlKind = 4
   const ControlSwitch ControlKind = 2
+  const FaceCode Face = 0
+  const FaceTerminal Face = 1
   const FillAccent Fill = 8
+  const FillAccentMark Fill = 32
+  const FillBorder Fill = 25
   const FillCanvas Fill = 4
   const FillChrome Fill = 5
   const FillContent Fill = 6
@@ -1084,22 +1415,37 @@ flatui/layout package layout
   const FillDiffDelWord Fill = 21
   const FillDiffFold Fill = 22
   const FillField Fill = 2
+  const FillGlass Fill = 24
+  const FillInactive Fill = 27
   const FillInfoTint Fill = 12
+  const FillInset Fill = 31
+  const FillLift Fill = 30
   const FillMatch Fill = 17
   const FillNone Fill = 0
   const FillPressed Fill = 11
   const FillRaised Fill = 7
+  const FillRowEdge Fill = 33
   const FillSelection Fill = 9
   const FillSelectionInactive Fill = 10
+  const FillSelectionRaised Fill = 28
   const FillSeparator Fill = 3
+  const FillShade Fill = 26
   const FillSuccessTint Fill = 13
   const FillSurface Fill = 1
+  const FillTint Fill = 29
   const FillWarningTint Fill = 14
+  const GlassDark untyped int = 20
+  const GlassLight untyped int = 204
   const IconArrowDown IconName = 17
   const IconArrowLeft IconName = 18
   const IconArrowRight IconName = 19
   const IconArrowUp IconName = 16
+  const IconAsterisk IconName = 63
   const IconBlank IconName = 6
+  const IconBook IconName = 59
+  const IconBraces IconName = 53
+  const IconBranch IconName = 45
+  const IconCertificate IconName = 58
   const IconCheck IconName = 7
   const IconChevronDown IconName = 22
   const IconChevronLeft IconName = 20
@@ -1108,6 +1454,7 @@ flatui/layout package layout
   const IconCircle IconName = 5
   const IconClock IconName = 36
   const IconClose IconName = 8
+  const IconContainers IconName = 56
   const IconDisclosureClosed IconName = 2
   const IconDisclosureOpen IconName = 3
   const IconDot IconName = 4
@@ -1116,38 +1463,59 @@ flatui/layout package layout
   const IconError IconName = 15
   const IconFile IconName = 25
   const IconFolder IconName = 24
+  const IconFolders IconName = 68
   const IconGear IconName = 12
+  const IconGit IconName = 60
+  const IconGo IconName = 48
+  const IconHammer IconName = 57
   const IconHeart IconName = 34
   const IconHeartOutline IconName = 35
+  const IconHexagon IconName = 66
   const IconHome IconName = 33
+  const IconImage IconName = 55
   const IconInfo IconName = 13
+  const IconJavaScript IconName = 49
   const IconLibrary IconName = 38
+  const IconLightBulb IconName = 64
+  const IconMarkdown IconName = 47
   const IconMinus IconName = 10
   const IconNext IconName = 29
   const IconNone IconName = 0
+  const IconOutline IconName = 62
   const IconPanelBottom IconName = 41
   const IconPause IconName = 27
   const IconPlay IconName = 26
   const IconPlus IconName = 9
   const IconPrevious IconName = 28
+  const IconPuzzle IconName = 67
+  const IconPython IconName = 51
   const IconRepeat IconName = 31
   const IconRepeatOne IconName = 39
+  const IconReplaceAll IconName = 65
+  const IconReset IconName = 46
+  const IconRust IconName = 52
   const IconSearch IconName = 11
   const IconShuffle IconName = 30
   const IconSidebarLeft IconName = 42
   const IconSidebarRight IconName = 43
+  const IconSliders IconName = 54
   const IconSparkle IconName = 44
   const IconSpeaker IconName = 32
   const IconTerminal IconName = 40
+  const IconText IconName = 61
+  const IconTypeScript IconName = 50
   const IconWarning IconName = 14
   const ImageContain ImageFit = 0
   const ImageCover ImageFit = 1
   const ImageStretch ImageFit = 2
+  const MenuChevronPoints untyped float = 17/2
   const PointsPerColumn untyped int = 8
   const PointsPerLine untyped int = 16
   const ResizeColumns Resize = 1
   const ResizeNone Resize = 0
   const ResizeRows Resize = 2
+  const ShadeDark untyped int = 13
+  const ShadeLight untyped int = 217
   const SideBottom Side = 2
   const SideLeft Side = 3
   const SideNone Side = 0
@@ -1158,9 +1526,11 @@ flatui/layout package layout
   const SizeFixed SizeKind = 1
   const SizeGrow SizeKind = 2
   const SizePoints SizeKind = 4
+  const SizeSteps SizeKind = 6
   const SizeToken SizeKind = 5
   const TextBody TextRole = 0
   const TextCaption TextRole = 3
+  const TextCode TextRole = 7
   const TextMeta TextRole = 4
   const TextPageTitle TextRole = 6
   const TextStrong TextRole = 5
@@ -1170,36 +1540,67 @@ flatui/layout package layout
   const ToggleRadio ToggleKind = 2
   const ToggleSwitch ToggleKind = 1
   const TokenBar Token = 3
+  const TokenCardInset Token = 12
+  const TokenCardRowInset Token = 13
+  const TokenCheck Token = 9
   const TokenControl Token = 2
+  const TokenControlInset Token = 8
   const TokenHeader Token = 4
+  const TokenIcon Token = 5
+  const TokenMenuInset Token = 7
+  const TokenMenuRow Token = 6
   const TokenRow Token = 1
+  const TokenSwitchHeight Token = 11
+  const TokenSwitchWidth Token = 10
+  const TokenTab Token = 14
   func Auto() Size
   func BarSize() Size
+  func CardInsetSize() Size
+  func CardRowInsetSize() Size
   func ClampScroll(offset int, viewport int, content int) int
   func Compose(root Node, width int, height int) Composition
   func ComposeWithColorProfile(root Node, width int, height int, profile colorprofile.Profile) Composition
+  func ControlInsetSize() Size
   func ControlSize() Size
   func FillColor(p*theme.Palette, f Fill)(c color.NRGBA, ok bool)
   func Fixed(n int) Size
   func Grow(w float64) Size
   func HeaderSize() Size
+  func IconSize() Size
   func LayoutScene(root Node, width float64, height float64, m Metrics) Scene
+  func MenuInsetSize() Size
+  func MenuRowSize() Size
+  func NewLineScale(lines[]float64, from int) *LineScale
   func NewSpacer() *Spacer
   func Overlay(base string, layer string) string
   func OverlayAt(base string, layer string, x int, y int) string
   func OverlayOrigin(base string, layer string)(x int, y int)
   func Points(n int) Size
   func RowSize() Size
+  func ScrollToShow(offset int, viewport int, start int, end int) int
   func Solve(root Node, width int, height int) map[string] Rect
   func SolveAndCompose(root Node, width int, height int)(string, map[string] Rect)
   func SolveAndComposeWithDiagnostics(root Node, width int, height int)(string, map[string] Rect, []DuplicateIDDiagnostic)
   func SolveWithDiagnostics(root Node, width int, height int)(map[string] Rect, []DuplicateIDDiagnostic)
+  func Steps(n int) Size
+  func TabSize() Size
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
+  func ToggleIndicator(s theme.Sizes, k ToggleKind)(w float64, h float64)
+  func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)
+  method *LineScale.At(y int) float64
   method *Spacer.Render(r Rect) string
   method *Spacer.WithBackground(c color.Color) *Spacer
+  method AccessRole.Pressable() bool
   method Button.Render(r Rect) string
   method Button.Size()(Size, Size)
+  method CellSize.Cells(r PointRect) Rect
+  method CellsOp.Cell(x int, y int, cell CellSize)(PointRect, float64)
+  method CellsOp.InProse(x int, y int) bool
+  method CellsOp.Prose(y int) bool
+  method CellsOp.Row(y int, cell CellSize)(top float64, height float64)
+  method CellsOp.ScaleAt(y int) float64
+  method CellsOp.ScaleFrom() int
   method Col.GetAlign() Align
   method Col.GetChildren()[]Node
   method Col.GetGap() int
@@ -1207,8 +1608,11 @@ flatui/layout package layout
   method Col.Render(rect Rect) string
   method Col.Size()(Size, Size)
   method Composition.CaretAt(x int, y int)(offset int, ok bool)
+  method Composition.CaretIn(id string, x int, y int)(offset int, rect Rect, ok bool)
   method Composition.Cursor()(x int, y int, ok bool)
   method Composition.HitTest(x int, y int)(string, Rect)
+  method Fit.Render(r Rect) string
+  method Fit.Size()(Size, Size)
   method Icon.Render(r Rect) string
   method Icon.Size()(Size, Size)
   method Image.Render(r Rect) string
@@ -1219,6 +1623,7 @@ flatui/layout package layout
   method Label.Size()(Size, Size)
   method Meter.Render(r Rect) string
   method Meter.Size()(Size, Size)
+  method Metrics.Cell(f Face) CellSize
   method NodeBase.GetID() string
   method NodeBase.IsOverlay() bool
   method NodeBase.Size()(Size, Size)
@@ -1232,6 +1637,8 @@ flatui/layout package layout
   method Row.IsHorizontal() bool
   method Row.Render(rect Rect) string
   method Row.Size()(Size, Size)
+  method Rule.Render(rc Rect) string
+  method Rule.Size()(Size, Size)
   method Scene.HitTest(x float64, y float64)(string, PointRect)
   method Scene.IDsAt(x float64, y float64)[]string
   method Scene.TooltipAt(x float64, y float64) string
@@ -1243,11 +1650,15 @@ flatui/layout package layout
   method ScrollBar.Render(r Rect) string
   method ScrollBar.Size()(Size, Size)
   method ScrollBar.Thumb(height int)(pos int, size int, ok bool)
+  method Size.AtMost(points int) Size
+  method Size.Cells(n int) Size
   method Slider.Render(r Rect) string
   method Slider.Size()(Size, Size)
+  method Slider.Stop(v float64) int
   method Slider.ValueAt(x int, width int) float64
   method Text.Render(r Rect) string
   method Text.Size()(Size, Size)
+  method TextStyle.Look(p*theme.Palette, ts theme.TypeScale) TextLook
   method TextStyle.Render(text string) string
   method Toggle.Render(r Rect) string
   method Toggle.Size()(Size, Size)
@@ -1267,6 +1678,8 @@ flatui/layout package layout
   methodset *Meter.IsOverlay() bool
   methodset *Row.GetID() string
   methodset *Row.IsOverlay() bool
+  methodset *Rule.GetID() string
+  methodset *Rule.IsOverlay() bool
   methodset *Scroll.GetID() string
   methodset *Scroll.IsOverlay() bool
   methodset *ScrollBar.GetID() string
@@ -1296,6 +1709,8 @@ flatui/layout package layout
   methodset Meter.IsOverlay() bool
   methodset Row.GetID() string
   methodset Row.IsOverlay() bool
+  methodset Rule.GetID() string
+  methodset Rule.IsOverlay() bool
   methodset Scroll.GetID() string
   methodset Scroll.IsOverlay() bool
   methodset ScrollBar.GetID() string
@@ -1309,12 +1724,44 @@ flatui/layout package layout
   methodset Text.IsOverlay() bool
   methodset Toggle.GetID() string
   methodset Toggle.IsOverlay() bool
+  type Access struct
+  field Access.Role AccessRole [order=0]
+  field Access.Label string [order=1]
+  field Access.Value string [order=2]
+  field Access.Selected bool [order=3]
+  field Access.Checked bool [order=4]
+  struct Access fields=5 comparable=true
+  type AccessNode struct
+  field AccessNode.Role AccessRole [order=0]
+  field AccessNode.ID string [order=1]
+  field AccessNode.Label string [order=2]
+  field AccessNode.Value string [order=3]
+  field AccessNode.Help string [order=4]
+  field AccessNode.Rect PointRect [order=5]
+  field AccessNode.Parent int [order=6]
+  field AccessNode.Layer int [order=7]
+  field AccessNode.Checked bool [order=8]
+  field AccessNode.Selected bool [order=9]
+  field AccessNode.Disabled bool [order=10]
+  field AccessNode.Focused bool [order=11]
+  field AccessNode.Caret int [order=12]
+  field AccessNode.CaretLine int [order=13]
+  struct AccessNode fields=14 comparable=true
+  type AccessRole int
   type Align int
   type Backdrop struct
   field Backdrop.Source image.Image [order=0]
   field Backdrop.Blur float64 [order=1]
   field Backdrop.Opacity float64 [order=2]
   struct Backdrop fields=3 comparable=true
+  type Band struct
+  field Band.From int [order=0]
+  field Band.To int [order=1]
+  field Band.Col int [order=2]
+  field Band.Pad float64 [order=3]
+  field Band.Fill color.Color [order=4]
+  field Band.Rise float64 [order=5]
+  struct Band fields=6 comparable=true
   type BorderKind int
   type Box struct
   field Box.Border BorderKind [order=0]
@@ -1330,8 +1777,18 @@ flatui/layout package layout
   field Box.InsetY float64 [order=10]
   field Box.Fill Fill [order=11]
   field Box.Resize Resize [order=12]
-  field Box.Edge Side [order=13]
-  struct Box fields=14 comparable=true
+  field Box.ReportLeave bool [order=13]
+  field Box.Edge Side [order=14]
+  field Box.EdgeFill Fill [order=15]
+  field Box.Flat Side [order=16]
+  field Box.Tight bool [order=17]
+  field Box.Wash Fill [order=18]
+  field Box.Pill bool [order=19]
+  field Box.InsetRight float64 [order=20]
+  field Box.InsetX float64 [order=21]
+  field Box.Focused bool [order=22]
+  field Box.Bleed Size [order=23]
+  struct Box fields=24 comparable=true
   type BoxOp struct
   field BoxOp.Rect PointRect [order=0]
   field BoxOp.Clip PointRect [order=1]
@@ -1347,7 +1804,8 @@ flatui/layout package layout
   field Button.Focused bool [order=5]
   field Button.Icon IconName [order=6]
   field Button.Plain bool [order=7]
-  struct Button fields=8 comparable=false
+  field Button.Chevron IconName [order=8]
+  struct Button fields=9 comparable=false
   type Caret struct
   field Caret.X int [order=0]
   field Caret.Y int [order=1]
@@ -1356,6 +1814,10 @@ flatui/layout package layout
   field CaretOp.Cell PointRect [order=0]
   field CaretOp.Clip PointRect [order=1]
   struct CaretOp fields=2 comparable=true
+  type CellSize struct
+  field CellSize.Column float64 [order=0]
+  field CellSize.Line float64 [order=1]
+  struct CellSize fields=2 comparable=true
   type CellsOp struct
   field CellsOp.Rect PointRect [order=0]
   field CellsOp.Clip PointRect [order=1]
@@ -1363,7 +1825,9 @@ flatui/layout package layout
   field CellsOp.Lines int [order=3]
   field CellsOp.Content string [order=4]
   field CellsOp.Caret *Caret [order=5]
-  struct CellsOp fields=6 comparable=true
+  field CellsOp.Face Face [order=6]
+  field CellsOp.Scale *LineScale [order=7]
+  struct CellsOp fields=8 comparable=true
   type Col struct
   field Col.NodeBase NodeBase [order=0]
   field Col.Children []Node [order=1]
@@ -1388,20 +1852,30 @@ flatui/layout package layout
   field ControlOp.Style TextStyle [order=5]
   field ControlOp.Checked bool [order=6]
   field ControlOp.Value float64 [order=7]
-  field ControlOp.Fill color.Color [order=8]
-  field ControlOp.Default bool [order=9]
-  field ControlOp.Disabled bool [order=10]
-  field ControlOp.Focused bool [order=11]
-  field ControlOp.Icon IconName [order=12]
-  field ControlOp.Plain bool [order=13]
-  field ControlOp.Content PointRect [order=14]
-  struct ControlOp fields=15 comparable=true
+  field ControlOp.Steps int [order=8]
+  field ControlOp.Fill color.Color [order=9]
+  field ControlOp.Default bool [order=10]
+  field ControlOp.Disabled bool [order=11]
+  field ControlOp.Focused bool [order=12]
+  field ControlOp.Icon IconName [order=13]
+  field ControlOp.Plain bool [order=14]
+  field ControlOp.Content PointRect [order=15]
+  field ControlOp.Chevron IconName [order=16]
+  field ControlOp.ChevronRect PointRect [order=17]
+  struct ControlOp fields=18 comparable=true
   type DuplicateIDDiagnostic struct
   field DuplicateIDDiagnostic.ID string [order=0]
   field DuplicateIDDiagnostic.FirstRect Rect [order=1]
   field DuplicateIDDiagnostic.Duplicate Rect [order=2]
   struct DuplicateIDDiagnostic fields=3 comparable=true
+  type Face uint8
   type Fill int
+  type Fit struct
+  field Fit.Preferred Node [order=0]
+  field Fit.Fallback Node [order=1]
+  field Fit.Measure Node [order=2]
+  field Fit.MinWidth Size [order=3]
+  struct Fit fields=4 comparable=true
   type Icon struct
   field Icon.NodeBase NodeBase [order=0]
   field Icon.Name IconName [order=1]
@@ -1423,7 +1897,8 @@ flatui/layout package layout
   field Image.Source image.Image [order=1]
   field Image.Text string [order=2]
   field Image.Fit ImageFit [order=3]
-  struct Image fields=4 comparable=false
+  field Image.Aspect bool [order=4]
+  struct Image fields=5 comparable=false
   type ImageFit int
   type ImageOp struct
   field ImageOp.Rect PointRect [order=0]
@@ -1448,7 +1923,9 @@ flatui/layout package layout
   field Input.OffsetY int [order=12]
   field Input.Bare bool [order=13]
   field Input.Clearable bool [order=14]
-  struct Input fields=15 comparable=false
+  field Input.Trailing []Node [order=15]
+  field Input.<unexported> float64 [order=16]
+  struct Input fields=17 comparable=false
   type InputOp struct
   field InputOp.ID string [order=0]
   field InputOp.Rect PointRect [order=1]
@@ -1480,11 +1957,21 @@ flatui/layout package layout
   field Label.Runs []Run [order=4]
   field Label.Selectable bool [order=5]
   field Label.Truncate bool [order=6]
-  field Label.HoverFg color.Color [order=7]
-  struct Label fields=8 comparable=false
+  field Label.KeepEnd int [order=7]
+  field Label.HoverFg color.Color [order=8]
+  field Label.Align Align [order=9]
+  field Label.Reserve []Run [order=10]
+  struct Label fields=11 comparable=false
   type LayerOp struct
   field LayerOp.Rect PointRect [order=0]
-  struct LayerOp fields=1 comparable=true
+  field LayerOp.SeeThrough bool [order=1]
+  struct LayerOp fields=2 comparable=true
+  type LineScale struct
+  field LineScale.<unexported> []float64 [order=0]
+  field LineScale.<unexported> int [order=1]
+  field LineScale.<unexported> []float64 [order=2]
+  field LineScale.<unexported> []ProseLine [order=3]
+  struct LineScale fields=4 comparable=false
   type Meter struct
   field Meter.NodeBase NodeBase [order=0]
   field Meter.Value float64 [order=1]
@@ -1508,8 +1995,12 @@ flatui/layout package layout
   field Metrics.DefaultPadding bool [order=6]
   field Metrics.ControlHeight float64 [order=7]
   field Metrics.Insets Insets [order=8]
-  field Metrics.Sizes Sizes [order=9]
-  struct Metrics fields=10 comparable=false
+  field Metrics.Sizes theme.Sizes [order=9]
+  field Metrics.Faces map[Face] CellSize [order=10]
+  field Metrics.RunRects func(runs[]Run, width float64, wrap bool, align Align) map[string][]PointRect [order=11]
+  field Metrics.MeasureProse ProseMeasure [order=12]
+  field Metrics.Access bool [order=13]
+  struct Metrics fields=14 comparable=false
   type Node interface
   interface Node method Render(r Rect) string
   interface Node method Size()(w Size, h Size)
@@ -1528,18 +2019,32 @@ flatui/layout package layout
   field NodeBase.Chrome func(r Rect) string [order=11]
   field NodeBase.Box Box [order=12]
   field NodeBase.Tooltip string [order=13]
-  field NodeBase.Anchor string [order=14]
-  field NodeBase.NoPadding bool [order=15]
-  field NodeBase.ItemPadding bool [order=16]
-  struct NodeBase fields=17 comparable=false
+  field NodeBase.Access Access [order=14]
+  field NodeBase.Anchor string [order=15]
+  field NodeBase.Beside bool [order=16]
+  field NodeBase.NoPadding bool [order=17]
+  field NodeBase.ItemPadding bool [order=18]
+  field NodeBase.PanePadding bool [order=19]
+  field NodeBase.At *Point [order=20]
+  field NodeBase.Over bool [order=21]
+  struct NodeBase fields=22 comparable=false
   type Op interface
   interface Op method isOp()
+  type Point struct
+  field Point.X float64 [order=0]
+  field Point.Y float64 [order=1]
+  struct Point fields=2 comparable=true
   type PointRect struct
   field PointRect.X float64 [order=0]
   field PointRect.Y float64 [order=1]
   field PointRect.W float64 [order=2]
   field PointRect.H float64 [order=3]
   struct PointRect fields=4 comparable=true
+  type ProseLine struct
+  field ProseLine.X []float64 [order=0]
+  field ProseLine.Code [][2] int [order=1]
+  struct ProseLine fields=2 comparable=false
+  type ProseMeasure func(runs[]Run, scale float64)[]float64
   type Rect struct
   field Rect.X int [order=0]
   field Rect.Y int [order=1]
@@ -1552,21 +2057,32 @@ flatui/layout package layout
   field Row.Children []Node [order=1]
   field Row.Align Align [order=2]
   struct Row fields=3 comparable=false
+  type Rule struct
+  field Rule.NodeBase NodeBase [order=0]
+  field Rule.Hairline bool [order=1]
+  struct Rule fields=2 comparable=false
   type Run struct
   field Run.Text string [order=0]
   field Run.Style TextStyle [order=1]
-  struct Run fields=2 comparable=true
+  field Run.ID string [order=2]
+  struct Run fields=3 comparable=true
   type Scene struct
   field Scene.Ops []Op [order=0]
   field Scene.Rects map[string] PointRect [order=1]
-  field Scene.<unexported> []hitOf[float64] [order=2]
-  field Scene.<unexported> []tip [order=3]
-  struct Scene fields=4 comparable=false
+  field Scene.Access []AccessNode [order=2]
+  field Scene.<unexported> []hitOf[float64] [order=3]
+  field Scene.<unexported> []tip [order=4]
+  struct Scene fields=5 comparable=false
   type Scroll struct
   field Scroll.NodeBase NodeBase [order=0]
   field Scroll.OffsetY int [order=1]
-  field Scroll.Child Node [order=2]
-  struct Scroll fields=3 comparable=false
+  field Scroll.OffsetUnit Size [order=2]
+  field Scroll.OffsetPoints float64 [order=3]
+  field Scroll.ScrollX bool [order=4]
+  field Scroll.OffsetX int [order=5]
+  field Scroll.MaxH Size [order=6]
+  field Scroll.Child Node [order=7]
+  struct Scroll fields=8 comparable=false
   type ScrollBar struct
   field ScrollBar.NodeBase NodeBase [order=0]
   field ScrollBar.Offset int [order=1]
@@ -1587,21 +2103,19 @@ flatui/layout package layout
   field Size.Kind SizeKind [order=0]
   field Size.Value int [order=1]
   field Size.Weight float64 [order=2]
-  struct Size fields=3 comparable=true
+  field Size.Max int [order=3]
+  field Size.<unexported> int [order=4]
+  field Size.<unexported> bool [order=5]
+  struct Size fields=6 comparable=true
   type SizeKind int
-  type Sizes struct
-  field Sizes.Row float64 [order=0]
-  field Sizes.Control float64 [order=1]
-  field Sizes.Bar float64 [order=2]
-  field Sizes.Header float64 [order=3]
-  struct Sizes fields=4 comparable=true
   type Slider struct
   field Slider.NodeBase NodeBase [order=0]
   field Slider.Value float64 [order=1]
   field Slider.Fill color.Color [order=2]
   field Slider.Disabled bool [order=3]
   field Slider.Focused bool [order=4]
-  struct Slider fields=5 comparable=false
+  field Slider.Steps int [order=5]
+  struct Slider fields=6 comparable=false
   type Spacer struct
   field Spacer.NodeBase NodeBase [order=0]
   field Spacer.<unexported> color.Color [order=1]
@@ -1617,8 +2131,19 @@ flatui/layout package layout
   field Text.Caret *Caret [order=2]
   field Text.Carets []Caret [order=3]
   field Text.OffsetY float64 [order=4]
-  struct Text fields=5 comparable=false
+  field Text.Face Face [order=5]
+  field Text.Scale []float64 [order=6]
+  field Text.ScaleFrom int [order=7]
+  field Text.Below map[int] Node [order=8]
+  field Text.Bands []Band [order=9]
+  field Text.Prose []ProseLine [order=10]
+  struct Text fields=11 comparable=false
   type TextColor int
+  type TextLook struct
+  field TextLook.Style TextStyle [order=0]
+  field TextLook.Tracking float64 [order=1]
+  field TextLook.Upper bool [order=2]
+  struct TextLook fields=3 comparable=true
   type TextOp struct
   field TextOp.Rect PointRect [order=0]
   field TextOp.Clip PointRect [order=1]
@@ -1628,9 +2153,11 @@ flatui/layout package layout
   field TextOp.Runs []Run [order=5]
   field TextOp.Selectable bool [order=6]
   field TextOp.Truncate bool [order=7]
-  field TextOp.ID string [order=8]
-  field TextOp.HoverFg color.Color [order=9]
-  struct TextOp fields=10 comparable=false
+  field TextOp.KeepEnd int [order=8]
+  field TextOp.ID string [order=9]
+  field TextOp.HoverFg color.Color [order=10]
+  field TextOp.Align Align [order=11]
+  struct TextOp fields=12 comparable=false
   type TextRole int
   type TextStyle struct
   field TextStyle.Role TextRole [order=0]
@@ -1643,7 +2170,8 @@ flatui/layout package layout
   field TextStyle.Italic bool [order=7]
   field TextStyle.Underline bool [order=8]
   field TextStyle.Strikethrough bool [order=9]
-  struct TextStyle fields=10 comparable=true
+  field TextStyle.Font string [order=10]
+  struct TextStyle fields=11 comparable=true
   type Toggle struct
   field Toggle.NodeBase NodeBase [order=0]
   field Toggle.Kind ToggleKind [order=1]
@@ -1658,19 +2186,29 @@ flatui/layout package layout
 theme package theme
   const Comfortable Density = 2
   const Compact Density = 1
+  const ControlsFilled ControlStyle = 0
+  const ControlsOutlined ControlStyle = 1
   const Regular Density = 0
   const Round Roundness = 2
+  const SelectionContrast untyped float = 8/5
+  const SelectionInactiveContrast untyped float = 13/10
   const Square Roundness = 1
   const Subtle Roundness = 0
+  func Builtin()[]Named
+  func ByName(name string)(Theme, bool)
   func Contrast(fg color.NRGBA, bg color.NRGBA) float64
   func Default() Theme
   func Hex(s string) color.NRGBA
   func Mix(a color.NRGBA, b color.NRGBA, t float64) color.NRGBA
   func Over(c color.NRGBA, bg color.NRGBA) color.NRGBA
+  method *Palette.Fill() color.NRGBA
+  method *Palette.RowFill(focused bool) color.NRGBA
   method *Theme.Palette(dark bool) *Palette
   method Problem.String() string
+  method Scheme.Theme() Theme
   method Theme.Check()[]Problem
   method Theme.With(s Seeds) Theme
+  type ControlStyle int
   type Density int
   type DiffColors struct
   field DiffColors.Add color.NRGBA [order=0]
@@ -1680,6 +2218,11 @@ theme package theme
   field DiffColors.Fold color.NRGBA [order=4]
   field DiffColors.Blank color.NRGBA [order=5]
   struct DiffColors fields=6 comparable=true
+  type Named struct
+  field Named.Name string [order=0]
+  field Named.Summary string [order=1]
+  field Named.Theme Theme [order=2]
+  struct Named fields=3 comparable=true
   type Pair struct
   field Pair.Light color.NRGBA [order=0]
   field Pair.Dark color.NRGBA [order=1]
@@ -1700,26 +2243,36 @@ theme package theme
   field Palette.Focus color.NRGBA [order=12]
   field Palette.Hover color.NRGBA [order=13]
   field Palette.Pressed color.NRGBA [order=14]
-  field Palette.SelectionActive color.NRGBA [order=15]
-  field Palette.SelectionInactive color.NRGBA [order=16]
-  field Palette.TextSelection color.NRGBA [order=17]
-  field Palette.Match color.NRGBA [order=18]
-  field Palette.CurrentLine color.NRGBA [order=19]
-  field Palette.Divider color.NRGBA [order=20]
-  field Palette.ControlBorder color.NRGBA [order=21]
-  field Palette.Info color.NRGBA [order=22]
-  field Palette.InfoTint color.NRGBA [order=23]
-  field Palette.Success color.NRGBA [order=24]
-  field Palette.SuccessTint color.NRGBA [order=25]
-  field Palette.Warning color.NRGBA [order=26]
-  field Palette.WarningTint color.NRGBA [order=27]
-  field Palette.Danger color.NRGBA [order=28]
-  field Palette.DangerTint color.NRGBA [order=29]
-  field Palette.Diff DiffColors [order=30]
-  field Palette.Syntax SyntaxColors [order=31]
-  field Palette.Shadow color.NRGBA [order=32]
-  field Palette.ANSI [16] color.NRGBA [order=33]
-  struct Palette fields=34 comparable=true
+  field Palette.RowTint color.NRGBA [order=15]
+  field Palette.RowEdge color.NRGBA [order=16]
+  field Palette.SelectionActive color.NRGBA [order=17]
+  field Palette.SelectionInactive color.NRGBA [order=18]
+  field Palette.TextSelection color.NRGBA [order=19]
+  field Palette.Match color.NRGBA [order=20]
+  field Palette.CurrentLine color.NRGBA [order=21]
+  field Palette.Divider color.NRGBA [order=22]
+  field Palette.ControlBorder color.NRGBA [order=23]
+  field Palette.Info color.NRGBA [order=24]
+  field Palette.InfoTint color.NRGBA [order=25]
+  field Palette.Success color.NRGBA [order=26]
+  field Palette.SuccessTint color.NRGBA [order=27]
+  field Palette.Warning color.NRGBA [order=28]
+  field Palette.WarningTint color.NRGBA [order=29]
+  field Palette.Danger color.NRGBA [order=30]
+  field Palette.DangerTint color.NRGBA [order=31]
+  field Palette.Diff DiffColors [order=32]
+  field Palette.Syntax SyntaxColors [order=33]
+  field Palette.Shadow color.NRGBA [order=34]
+  field Palette.ANSI [16] color.NRGBA [order=35]
+  field Palette.Inactive color.NRGBA [order=36]
+  field Palette.Tint color.NRGBA [order=37]
+  field Palette.Lift color.NRGBA [order=38]
+  field Palette.Inset color.NRGBA [order=39]
+  field Palette.Glow color.NRGBA [order=40]
+  field Palette.AccentEnd color.NRGBA [order=41]
+  field Palette.AccentFill color.NRGBA [order=42]
+  field Palette.<unexported> struct{tint color.NRGBA active color.NRGBA inactive color.NRGBA} [order=43]
+  struct Palette fields=44 comparable=true
   type Problem struct
   field Problem.Appearance string [order=0]
   field Problem.Fg string [order=1]
@@ -1733,19 +2286,60 @@ theme package theme
   field Radii.Lg float64 [order=2]
   struct Radii fields=3 comparable=true
   type Roundness int
+  type Scheme struct
+  field Scheme.Light SchemeColors [order=0]
+  field Scheme.Dark SchemeColors [order=1]
+  struct Scheme fields=2 comparable=true
+  type SchemeColors struct
+  field SchemeColors.Canvas color.NRGBA [order=0]
+  field SchemeColors.Chrome color.NRGBA [order=1]
+  field SchemeColors.Content color.NRGBA [order=2]
+  field SchemeColors.Field color.NRGBA [order=3]
+  field SchemeColors.Raised color.NRGBA [order=4]
+  field SchemeColors.Text color.NRGBA [order=5]
+  field SchemeColors.TextSecondary color.NRGBA [order=6]
+  field SchemeColors.TextMuted color.NRGBA [order=7]
+  field SchemeColors.Accent color.NRGBA [order=8]
+  field SchemeColors.Info color.NRGBA [order=9]
+  field SchemeColors.Success color.NRGBA [order=10]
+  field SchemeColors.Warning color.NRGBA [order=11]
+  field SchemeColors.Danger color.NRGBA [order=12]
+  field SchemeColors.Keyword color.NRGBA [order=13]
+  field SchemeColors.Type color.NRGBA [order=14]
+  field SchemeColors.Function color.NRGBA [order=15]
+  field SchemeColors.String color.NRGBA [order=16]
+  field SchemeColors.Number color.NRGBA [order=17]
+  field SchemeColors.Constant color.NRGBA [order=18]
+  field SchemeColors.Comment color.NRGBA [order=19]
+  field SchemeColors.Operator color.NRGBA [order=20]
+  field SchemeColors.Tag color.NRGBA [order=21]
+  field SchemeColors.Attribute color.NRGBA [order=22]
+  field SchemeColors.Glow color.NRGBA [order=23]
+  field SchemeColors.AccentEnd color.NRGBA [order=24]
+  struct SchemeColors fields=25 comparable=true
   type Seeds struct
   field Seeds.Accent *Pair [order=0]
   field Seeds.Density Density [order=1]
   field Seeds.Roundness Roundness [order=2]
-  struct Seeds fields=3 comparable=true
+  field Seeds.Controls ControlStyle [order=3]
+  field Seeds.Glow *Pair [order=4]
+  field Seeds.AccentEnd *Pair [order=5]
+  struct Seeds fields=6 comparable=true
   type Sizes struct
   field Sizes.Row float64 [order=0]
   field Sizes.Control float64 [order=1]
   field Sizes.Bar float64 [order=2]
-  field Sizes.Header float64 [order=3]
-  field Sizes.Icon float64 [order=4]
-  field Sizes.Popover float64 [order=5]
-  struct Sizes fields=6 comparable=true
+  field Sizes.Tab float64 [order=3]
+  field Sizes.Header float64 [order=4]
+  field Sizes.Icon float64 [order=5]
+  field Sizes.MenuRow float64 [order=6]
+  field Sizes.MenuInset float64 [order=7]
+  field Sizes.ControlInset float64 [order=8]
+  field Sizes.Check float64 [order=9]
+  field Sizes.SwitchWidth float64 [order=10]
+  field Sizes.SwitchHeight float64 [order=11]
+  field Sizes.CardInset float64 [order=12]
+  struct Sizes fields=13 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]
@@ -1758,7 +2352,30 @@ theme package theme
   field SyntaxColors.Number color.NRGBA [order=3]
   field SyntaxColors.Type color.NRGBA [order=4]
   field SyntaxColors.Func color.NRGBA [order=5]
-  struct SyntaxColors fields=6 comparable=true
+  field SyntaxColors.Control color.NRGBA [order=6]
+  field SyntaxColors.Method color.NRGBA [order=7]
+  field SyntaxColors.Variable color.NRGBA [order=8]
+  field SyntaxColors.Parameter color.NRGBA [order=9]
+  field SyntaxColors.Property color.NRGBA [order=10]
+  field SyntaxColors.Builtin color.NRGBA [order=11]
+  field SyntaxColors.Constant color.NRGBA [order=12]
+  field SyntaxColors.Escape color.NRGBA [order=13]
+  field SyntaxColors.DocComment color.NRGBA [order=14]
+  field SyntaxColors.Operator color.NRGBA [order=15]
+  field SyntaxColors.Punctuation color.NRGBA [order=16]
+  field SyntaxColors.Tag color.NRGBA [order=17]
+  field SyntaxColors.Attribute color.NRGBA [order=18]
+  field SyntaxColors.Preprocessor color.NRGBA [order=19]
+  field SyntaxColors.Annotation color.NRGBA [order=20]
+  field SyntaxColors.Heading color.NRGBA [order=21]
+  field SyntaxColors.Link color.NRGBA [order=22]
+  field SyntaxColors.Namespace color.NRGBA [order=23]
+  field SyntaxColors.Todo color.NRGBA [order=24]
+  field SyntaxColors.Label color.NRGBA [order=25]
+  field SyntaxColors.FormatVerb color.NRGBA [order=26]
+  field SyntaxColors.StructTag color.NRGBA [order=27]
+  field SyntaxColors.TypeParameter color.NRGBA [order=28]
+  struct SyntaxColors fields=29 comparable=true
   type TextSpec struct
   field TextSpec.Size float64 [order=0]
   field TextSpec.Line float64 [order=1]
@@ -1775,7 +2392,10 @@ theme package theme
   field Theme.Stroke Strokes [order=6]
   field Theme.Font string [order=7]
   field Theme.MonoFont string [order=8]
-  struct Theme fields=9 comparable=true
+  field Theme.TerminalFont string [order=9]
+  field Theme.Controls ControlStyle [order=10]
+  field Theme.HideSelectionEdge bool [order=11]
+  struct Theme fields=12 comparable=true
   type TypeScale struct
   field TypeScale.PageTitle TextSpec [order=0]
   field TypeScale.Title TextSpec [order=1]
@@ -1783,4 +2403,5 @@ theme package theme
   field TypeScale.Meta TextSpec [order=3]
   field TypeScale.Caption TextSpec [order=4]
   field TypeScale.Code TextSpec [order=5]
-  struct TypeScale fields=6 comparable=true
+  field TypeScale.Terminal TextSpec [order=6]
+  struct TypeScale fields=7 comparable=true

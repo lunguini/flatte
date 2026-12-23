@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -63,6 +64,48 @@ func TestLabelRunsWrap(t *testing.T) {
 	}
 }
 
+func TestRunIDTargetsWrappedGlyphsAndRespectsScrollClipping(t *testing.T) {
+	label := Label{
+		NodeBase: NodeBase{ID: "label", W: Fixed(5)},
+		Wrap:     true,
+		Runs:     []Run{{Text: "abc "}, {Text: "link", ID: "link"}},
+	}
+	c := Compose(label, 5, 2)
+	if id, rect := c.HitTest(0, 0); id != "label" || rect != (Rect{W: 5, H: 2}) {
+		t.Fatalf("plain text hit = %q %+v, want the label", id, rect)
+	}
+	if id, rect := c.HitTest(0, 1); id != "link" || rect != (Rect{Y: 1, W: 4, H: 1}) {
+		t.Fatalf("wrapped run hit = %q %+v, want its second-line glyphs", id, rect)
+	}
+	if id, _ := c.HitTest(4, 1); id != "label" {
+		t.Fatalf("outside run glyphs hit = %q, want the label", id)
+	}
+
+	scrolled := Compose(Scroll{
+		NodeBase: NodeBase{W: Fixed(5), H: Fixed(1)},
+		OffsetY:  1,
+		Child:    label,
+	}, 5, 1)
+	if id, rect := scrolled.HitTest(0, 0); id != "link" || rect != (Rect{W: 4, H: 1}) {
+		t.Fatalf("scrolled run hit = %q %+v, want its visible glyphs", id, rect)
+	}
+}
+
+func TestSceneRunIDHitRectsFollowPointLayout(t *testing.T) {
+	label := Label{
+		NodeBase: NodeBase{ID: "label", W: Fixed(5)},
+		Wrap:     true,
+		Runs:     []Run{{Text: "abc "}, {Text: "link", ID: "link"}},
+	}
+	s := LayoutScene(label, 40, 32, testMetrics)
+	if id, rect := s.HitTest(0, 16); id != "link" || rect != (PointRect{Y: 16, W: 32, H: 16}) {
+		t.Fatalf("point run hit = %q %+v, want its second-line glyphs", id, rect)
+	}
+	if got, want := s.IDsAt(0, 16), []string{"link", "label"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("IDsAt = %v, want %v", got, want)
+	}
+}
+
 // renderRuns survives whatever a wrap does to the text: every rune of the
 // runs' text comes out in order, in its run's style.
 func TestRenderRunsProperty(t *testing.T) {
@@ -103,5 +146,18 @@ func TestSceneRunsOp(t *testing.T) {
 	s = LayoutScene(Col{Children: []Node{l, Label{NodeBase: NodeBase{ID: "after"}, Text: "x"}}}, 200, 100, testMetrics)
 	if s.Rects["after"].Y != 16 {
 		t.Errorf("fallback: after at %+v", s.Rects["after"])
+	}
+}
+
+// TestRunFontIsItsOwnStyle: a run that only names a font family keeps it,
+// rather than taking the label's style, and a terminal draws it plainly.
+func TestRunFontIsItsOwnStyle(t *testing.T) {
+	l := Label{Style: TextStyle{Italic: true}, Runs: []Run{{Text: "a"}, {Text: "b", Style: TextStyle{Font: "Menlo"}}}}
+	runs := l.runs()
+	if !runs[0].Style.Italic || runs[1].Style.Italic || runs[1].Style.Font != "Menlo" {
+		t.Fatalf("runs %+v", runs)
+	}
+	if got, want := (TextStyle{Font: "Menlo"}).Render("x"), (TextStyle{}).Render("x"); got != want {
+		t.Errorf("terminal %q, want %q", got, want)
 	}
 }

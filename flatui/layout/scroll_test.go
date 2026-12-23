@@ -359,3 +359,119 @@ func TestScrollHugeOffsetAndContent(t *testing.T) {
 		t.Fatalf("first line = %q", got)
 	}
 }
+
+// ScrollX lays the child out at its natural width behind the window.
+func TestScrollX(t *testing.T) {
+	row := func(w Size) Row {
+		return Row{NodeBase: NodeBase{ID: "content", W: w}, Children: []Node{
+			Text{NodeBase: NodeBase{ID: "a", W: Fixed(6)}, String: "aaaaaa"}, Text{NodeBase: NodeBase{ID: "b", W: Fixed(6)}, String: "bbbbbb"},
+		}}
+	}
+	for _, tc := range []struct {
+		w       Size
+		offset  int
+		want    string
+		x, wide int
+	}{
+		{Auto(), 0, "aaaaaabb", 0, 12},
+		{Auto(), 3, "aaabbbbb", -3, 12},
+		{Auto(), 99, "aabbbbbb", -4, 12}, // clamped
+		{Auto(), -5, "aaaaaabb", 0, 12},
+		{Fixed(5), 2, "aaaaa", 0, 5},
+		{Grow(1), 2, "aaaaaabb", 0, 8},
+	} {
+		c := Compose(Scroll{ScrollX: true, OffsetX: tc.offset, Child: row(tc.w)}, 8, 1)
+		if got := plainLines(c.Frame)[0]; got != tc.want {
+			t.Errorf("%+v: frame %q", tc, got)
+		}
+		if r := c.Rects["content"]; r.X != tc.x || r.W != tc.wide {
+			t.Errorf("%+v: content %+v", tc, r)
+		}
+	}
+	// Without it the offset means nothing.
+	if c := Compose(Scroll{OffsetX: 3, Child: row(Auto())}, 8, 1); c.Rects["content"].X != 0 || c.Rects["content"].W != 8 {
+		t.Errorf("not ScrollX: %+v", c.Rects["content"])
+	}
+}
+
+func TestScrollToShow(t *testing.T) {
+	for _, tc := range []struct{ offset, start, end, want int }{
+		{0, 2, 8, 0}, {0, 8, 14, 4}, {9, 3, 6, 3}, {5, 4, 40, 4}, {3, 3, 13, 3},
+	} {
+		if got := ScrollToShow(tc.offset, 10, tc.start, tc.end); got != tc.want {
+			t.Errorf("%+v: %d", tc, got)
+		}
+	}
+}
+
+// A window scrolls by points too: OffsetPoints moves the child that much
+// further on top of OffsetY's lines, the sum clamped to the content, and a
+// terminal's whole rows ignore it.
+func TestScrollOffsetPoints(t *testing.T) {
+	rows := make([]Node, 10)
+	for i := range rows {
+		rows[i] = Label{NodeBase: NodeBase{ID: "r" + string(rune('0'+i)), H: Fixed(1)}, Text: "x"}
+	}
+	view := func(lines int, pts float64) Node {
+		return Scroll{NodeBase: NodeBase{ID: "v", W: Fixed(10), H: Fixed(4)}, OffsetY: lines, OffsetPoints: pts, Child: Col{Children: rows}}
+	}
+	m := Metrics{Column: 8, Line: 20}
+	if y := LayoutScene(view(1, 5), 80, 80, m).Rects["r0"].Y; y != -25 {
+		t.Errorf("first row at %v, want one line and 5pt above (-25)", y)
+	}
+	if y := LayoutScene(view(0, 1000), 80, 80, m).Rects["r0"].Y; y != -120 {
+		t.Errorf("first row at %v, want clamped to the last window (-120)", y)
+	}
+	if y := LayoutScene(view(0, -7), 80, 80, m).Rects["r0"].Y; y != 0 {
+		t.Errorf("first row at %v, want clamped to the top", y)
+	}
+	_, rects := SolveAndCompose(view(1, 15), 10, 4)
+	if y := rects["r0"].Y; y != -1 {
+		t.Errorf("cells: first row at %d, want OffsetY's line only (-1)", y)
+	}
+}
+
+// An Auto-height Scroll with MaxH is as tall as its child, measured at its
+// width (wrapped text included), up to MaxH; past it, it scrolls.
+func TestScrollMaxHFollowsContent(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		text  string
+		wantH int
+	}{
+		{"short", "one", 1},
+		{"wrapped", "aaaa bbbb cccc", 3}, // three lines at 6 columns
+		{"capped", "aaaa bbbb cccc dddd eeee ffff", 4},
+	} {
+		root := Col{NodeBase: NodeBase{W: Fixed(6)}, Children: []Node{
+			Scroll{NodeBase: NodeBase{ID: "s"}, MaxH: Fixed(4), Child: Label{Text: tc.text, Wrap: true}},
+			Text{NodeBase: NodeBase{ID: "under", H: Fixed(1)}, String: "x"},
+		}}
+		rects := Solve(Row{Children: []Node{root}}, 20, 10)
+		if got := rects["s"].H; got != tc.wantH {
+			t.Errorf("%s: scroll H = %d, want %d", tc.name, got, tc.wantH)
+		}
+		if got := rects["under"].Y; got != tc.wantH {
+			t.Errorf("%s: under.Y = %d, want %d", tc.name, got, tc.wantH)
+		}
+	}
+}
+
+// In points, MaxH's rows are the metric's lines, and the content its
+// measured height.
+func TestPointsScrollMaxH(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		wantH float64
+	}{
+		{"one two", 17},
+		{strings.Repeat("word ", 40), 4 * 17},
+	} {
+		root := Col{NodeBase: NodeBase{W: Fixed(10)}, Children: []Node{
+			Scroll{NodeBase: NodeBase{ID: "s"}, MaxH: Fixed(4), Child: Label{Text: tc.text, Wrap: true}},
+		}}
+		if got := solvePoints(Row{Children: []Node{root}}, 400, 400)["s"].H; got != tc.wantH {
+			t.Errorf("%q: scroll H = %v, want %v", tc.text, got, tc.wantH)
+		}
+	}
+}

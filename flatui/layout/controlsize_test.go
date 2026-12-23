@@ -19,10 +19,14 @@ func TestPointControlsShareMinimumHeight(t *testing.T) {
 		Button{NodeBase: NodeBase{ID: "fixed", H: Points(12)}, Label: "small"},
 		Input{NodeBase: NodeBase{ID: "zero", H: Fixed(0)}},
 	}}, 200, 400, m)
-	for _, id := range []string{"button", "toggle", "input", "icon"} {
+	for _, id := range []string{"button", "input", "icon"} {
 		if got := s.Rects[id].H; got != 32 {
 			t.Errorf("%s height %v", id, got)
 		}
+	}
+	// A toggle is boxless: as tall as its indicator or its line, no more.
+	if got := s.Rects["toggle"].H; got != 16 /* the line's; the 14pt check is shorter */ {
+		t.Errorf("toggle height %v, want its line's", got)
 	}
 	if r := s.Rects["icon"]; r.W != r.H {
 		t.Errorf("auto icon not square: %v", r)
@@ -51,10 +55,13 @@ func TestPointControlHeightGrowsForFontAndAcceptsOverride(t *testing.T) {
 	if s.Rects["normal"].H != 40 {
 		t.Fatalf("theme minimum ignored: %v", s.Rects["normal"])
 	}
-	for _, id := range []string{"large", "field", "toggle"} {
+	for _, id := range []string{"large", "field"} {
 		if s.Rects[id].H != 72 {
 			t.Errorf("%s clips larger text: %v", id, s.Rects[id])
 		}
+	}
+	if s.Rects["toggle"].H != 64 {
+		t.Errorf("toggle clips larger text: %v", s.Rects["toggle"])
 	}
 }
 
@@ -104,5 +111,80 @@ func TestPointDefaultInsetsFollowMetrics(t *testing.T) {
 		if bw := s.Rects["button"].W - 2*tc.h; bw != 12 { // "OK" in testMetrics
 			t.Errorf("%+v: button width %v", tc.in, bw)
 		}
+	}
+}
+
+// The spacing rules in points: a toggle has no side inset and its label
+// is a step after its indicator; a text area's lines stand the room a
+// single line has in a control, at the control's side inset.
+func TestPointSpacingRules(t *testing.T) {
+	m := testMetrics
+	m.DefaultPadding = true
+	m.ControlHeight = 34
+	m.Step = 8
+	// The glyphs are theme.Sizes tokens: a theme that changes them moves
+	// the layout with it.
+	m.Sizes.Check, m.Sizes.SwitchWidth, m.Sizes.SwitchHeight = 15, 30, 21
+	m.Insets = Insets{Vertical: 4, Horizontal: 12, Panel: 12}
+	m.MeasureText = func(s string, _ TextStyle, _ float64) (float64, float64) { return float64(len(s)) * 7, 19 }
+	s := LayoutScene(Col{Align: AlignStart, Children: []Node{
+		Toggle{NodeBase: NodeBase{ID: "box"}, Label: "On"},
+		Toggle{NodeBase: NodeBase{ID: "switch"}, Kind: ToggleSwitch, Label: "On"},
+		Toggle{NodeBase: NodeBase{ID: "bare"}, Kind: ToggleSwitch},
+		Input{NodeBase: NodeBase{ID: "area", H: Points(80)}, Multiline: true, Value: "a"},
+	}}, 300, 400, m)
+	for id, want := range map[string]PointRect{
+		"box":    {W: 15 + 8 + 14, H: 19},
+		"switch": {W: 30 + 8 + 14, H: 21},
+		"bare":   {W: 30, H: 21},
+	} {
+		if got := s.Rects[id]; got.W != want.W || got.H != want.H {
+			t.Errorf("%s %vx%v, want %vx%v", id, got.W, got.H, want.W, want.H)
+		}
+	}
+	area := s.Rects["area"]
+	for _, op := range s.Ops {
+		if in, ok := op.(InputOp); ok && in.ID == "area" {
+			if top, left := in.Rect.Y-area.Y, in.Rect.X-area.X; top != (34-19)/2.0 || left != 12 {
+				t.Errorf("text area content at %v,%v from its box, want 12,7.5", left, top)
+			}
+		}
+	}
+}
+
+// A box that bleeds keeps its node's ink on the node's edges: a quiet
+// button's label starts at its rect, its bezel and pointer area reach the
+// inset past it on either side; a plain box draws past its rect the same
+// way. A terminal ignores it.
+func TestBoxBleed(t *testing.T) {
+	m := testMetrics
+	m.DefaultPadding = true
+	m.ControlHeight = 34
+	m.Insets = Insets{Vertical: 4, Horizontal: 12, Panel: 12}
+	m.MeasureText = func(s string, _ TextStyle, _ float64) (float64, float64) { return float64(len(s)) * 7, 19 }
+	quiet := Button{NodeBase: NodeBase{ID: "q", Box: Box{Bleed: ControlInsetSize()}}, Label: "Later", Plain: true}
+	box := Row{NodeBase: NodeBase{ID: "a", W: Points(10), H: Points(16), NoPadding: true, Box: Box{Round: true, Interactive: true, Bleed: Points(3)}}}
+	s := LayoutScene(Row{NodeBase: NodeBase{PadLeft: 4}, Align: AlignStart, Children: []Node{quiet, box}}, 300, 100, m)
+	q, a := s.Rects["q"], s.Rects["a"]
+	if q.W != 35 {
+		t.Errorf("quiet button %v wide, want its label's 35 (no side inset)", q.W)
+	}
+	for _, op := range s.Ops {
+		switch o := op.(type) {
+		case ControlOp:
+			if o.ID == "q" && (o.Rect.X != q.X-12 || o.Rect.W != q.W+24 || o.Content.X != q.X) {
+				t.Errorf("quiet bezel %+v content %+v, want 12 past %+v with the label on its edge", o.Rect, o.Content, q)
+			}
+		case BoxOp:
+			if o.ID == "a" && (o.Rect.X != a.X-3 || o.Rect.W != a.W+6) {
+				t.Errorf("box drawn at %+v, want 3 past %+v", o.Rect, a)
+			}
+		}
+	}
+	if id, _ := s.HitTest(q.X-6, q.Y+q.H/2); id != "q" {
+		t.Errorf("the bleed takes the pointer for %q, want q", id)
+	}
+	if _, rects := SolveAndCompose(Row{Children: []Node{quiet}}, 20, 1); rects["q"].W != 7 {
+		t.Errorf("terminal quiet button %+v, want its spaced label", rects["q"])
 	}
 }

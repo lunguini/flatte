@@ -3,6 +3,7 @@ package window
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/lunguini/flatte/flatui/layout"
@@ -66,6 +67,63 @@ func TestSnapshotImage(t *testing.T) {
 	img = renderImage(layout.Scene{Ops: []layout.Op{op}}, darkTheme, metrics(), 60, 60, 2, nil, presentation{})
 	if got := img.At(30*2, 25*2); !near(got, toColor(darkTheme.bg), 10) {
 		t.Errorf("cover drew outside its box: %v", got)
+	}
+}
+
+func TestSnapshotAspectImageUsesSolvedWidth(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	src := image.NewRGBA(image.Rect(0, 0, 40, 20)) // 2:1
+	red := color.RGBA{R: 255, A: 255}
+	for i := 0; i < len(src.Pix); i += 4 {
+		copy(src.Pix[i:i+4], []byte{red.R, red.G, red.B, red.A})
+	}
+	m := metrics()
+	width := 100 * m.Column
+	// The picture is contained in its solved box: full width and half as
+	// tall; capped at a quarter, where the box is wider than the picture, so
+	// the picture is centered in it.
+	for _, tc := range []struct {
+		name string
+		h    layout.Size
+		want layout.PointRect
+	}{
+		{name: "derived", h: layout.Auto(), want: layout.PointRect{W: width, H: width / 2}},
+		{name: "capped", h: layout.Auto().AtMost(int(width / 4)), want: layout.PointRect{X: width / 4, W: width / 2, H: width / 4}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := func() layout.Node {
+				return layout.Col{Children: []layout.Node{
+					layout.Image{NodeBase: layout.NodeBase{W: layout.Grow(1), H: tc.h}, Source: src, Fit: layout.ImageContain, Aspect: true},
+				}}
+			}
+			img, err := Snapshot(snapApp(root), Options{Width: 100, Height: 40}, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bounds := img.Bounds(); math.Abs(float64(bounds.Dx())-width) > 1 {
+				t.Fatalf("snapshot bounds %v, want %v points wide", bounds, width)
+			}
+			// Red just inside each edge of the picture, background just
+			// outside it.
+			for _, c := range []struct {
+				x, y float64
+				red  bool
+			}{
+				{tc.want.X + 2, tc.want.Y + 2, true}, {tc.want.X + tc.want.W - 2, tc.want.Y + 2, true},
+				{tc.want.X + 2, tc.want.Y + tc.want.H - 2, true}, {tc.want.X + tc.want.W - 2, tc.want.Y + tc.want.H - 2, true},
+				{tc.want.X - 2, tc.want.Y + tc.want.H/2, false}, {tc.want.X + tc.want.W + 2, tc.want.Y + tc.want.H/2, false},
+				{tc.want.X + tc.want.W/2, tc.want.Y + tc.want.H + 2, false},
+			} {
+				if c.x < 0 || c.y < 0 || int(c.x) >= img.Bounds().Dx() || int(c.y) >= img.Bounds().Dy() {
+					continue
+				}
+				if got := img.At(int(c.x), int(c.y)); near(got, red, 16) != c.red {
+					t.Errorf("pixel at (%v, %v) = %v, want red=%v", c.x, c.y, got, c.red)
+				}
+			}
+		})
 	}
 }
 

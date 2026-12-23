@@ -73,6 +73,9 @@ func (fx Effects[S]) trySend(update StateUpdate[S]) bool {
 		return false
 	default:
 	}
+	if fx.trySendUpdate != nil {
+		return fx.trySendUpdate(update)
+	}
 	if fx.sendUpdate != nil {
 		return fx.sendUpdate(ctx, update)
 	}

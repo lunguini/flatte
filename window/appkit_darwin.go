@@ -63,6 +63,7 @@ const (
 
 // C functions and constants, bound by loadFrameworks.
 var (
+	nsBeep                      func()
 	cgContextSaveGState         func(ctx uintptr)
 	cgContextRestoreGState      func(ctx uintptr)
 	cgContextClipToRect         func(ctx uintptr, r CGRect)
@@ -72,6 +73,7 @@ var (
 	cgContextSetRGBFillColor    func(ctx uintptr, r, g, b, a float64)
 	cgContextSetRGBStrokeColor  func(ctx uintptr, r, g, b, a float64)
 	cgContextFillRect           func(ctx uintptr, r CGRect)
+	cgContextClearRect          func(ctx uintptr, r CGRect)
 	cgContextSetLineWidth       func(ctx uintptr, w float64)
 	cgContextAddPath            func(ctx, path uintptr)
 	cgContextFillPath           func(ctx uintptr)
@@ -98,6 +100,9 @@ var (
 	cgContextDrawImage          func(ctx uintptr, r CGRect, img uintptr)
 	cgContextSetInterpolationQ  func(ctx uintptr, q int32)
 	cgContextSetLineCap         func(ctx uintptr, c int32)
+	cgContextSetShadowWithColor func(ctx uintptr, offset CGSize, blur float64, color uintptr)
+	cgColorCreateGenericRGB     func(r, g, b, a float64) uintptr
+	cgColorRelease              func(c uintptr)
 	cgContextSetLineJoin        func(ctx uintptr, j int32)
 
 	ctFontCreateUIFontForLanguage    func(kind uint32, size float64, lang uintptr) uintptr
@@ -115,10 +120,14 @@ var (
 	ctLineGetOffsetForStringIndex    func(line uintptr, index int, secondary *float64) float64
 	ctLineGetStringIndexForPosition  func(line uintptr, p CGPoint) int
 	cfRelease                        func(ref uintptr)
+	cfRetain                         func(ref uintptr) uintptr
+	cfGetRetainCount                 func(ref uintptr) int
 	cfDataCreate                     func(alloc uintptr, bytes *byte, length int) uintptr
 	cgDataProviderCreateWithCFData   func(data uintptr) uintptr
 	cgFontCreateWithDataProvider     func(provider uintptr) uintptr
 	ctFontManagerRegisterGraphicsFnt func(font uintptr, err *uintptr) bool
+	ctFontManagerCopyFamilyNames     func() uintptr
+	ctFontGetSymbolicTraits          func(font uintptr) uint32
 
 	dispatchAsyncF       func(queue, ctx, fn uintptr)
 	dispatchMainQueue    uintptr
@@ -127,6 +136,7 @@ var (
 	autoreleasePoolPop   func(pool uintptr)
 	kCTFontAttributeName objc.ID
 	kCTForegroundFromCtx objc.ID
+	kCTKernAttributeName objc.ID
 )
 
 // CTFontUIFontType values.
@@ -140,6 +150,7 @@ const (
 const (
 	ctTraitItalic = 1 << 0
 	ctTraitBold   = 1 << 1
+	ctTraitMono   = 1 << 10
 )
 
 var (
@@ -163,12 +174,14 @@ func bindFrameworks() error {
 		}
 		libs[path] = h
 	}
+	cocoa := libs[frameworkCocoa]
 	cg, ct, cf, sys, oc := libs[frameworkCoreGraphics], libs[frameworkCoreText], libs[frameworkCoreFoundation], libs[libSystem], libs[libObjC]
 	for _, b := range []struct {
 		fn   any
 		lib  uintptr
 		name string
 	}{
+		{&nsBeep, cocoa, "NSBeep"},
 		{&cgContextSaveGState, cg, "CGContextSaveGState"},
 		{&cgContextRestoreGState, cg, "CGContextRestoreGState"},
 		{&cgContextClipToRect, cg, "CGContextClipToRect"},
@@ -178,6 +191,7 @@ func bindFrameworks() error {
 		{&cgContextSetRGBFillColor, cg, "CGContextSetRGBFillColor"},
 		{&cgContextSetRGBStrokeColor, cg, "CGContextSetRGBStrokeColor"},
 		{&cgContextFillRect, cg, "CGContextFillRect"},
+		{&cgContextClearRect, cg, "CGContextClearRect"},
 		{&cgContextSetLineWidth, cg, "CGContextSetLineWidth"},
 		{&cgContextAddPath, cg, "CGContextAddPath"},
 		{&cgContextFillPath, cg, "CGContextFillPath"},
@@ -202,6 +216,9 @@ func bindFrameworks() error {
 		{&cgBitmapContextCreateImage, cg, "CGBitmapContextCreateImage"},
 		{&cgImageRelease, cg, "CGImageRelease"},
 		{&cgContextDrawImage, cg, "CGContextDrawImage"},
+		{&cgContextSetShadowWithColor, cg, "CGContextSetShadowWithColor"},
+		{&cgColorCreateGenericRGB, cg, "CGColorCreateGenericRGB"},
+		{&cgColorRelease, cg, "CGColorRelease"},
 		{&cgContextSetInterpolationQ, cg, "CGContextSetInterpolationQuality"},
 		{&cgContextSetLineCap, cg, "CGContextSetLineCap"},
 		{&cgContextSetLineJoin, cg, "CGContextSetLineJoin"},
@@ -220,10 +237,14 @@ func bindFrameworks() error {
 		{&ctLineGetOffsetForStringIndex, ct, "CTLineGetOffsetForStringIndex"},
 		{&ctLineGetStringIndexForPosition, ct, "CTLineGetStringIndexForPosition"},
 		{&cfRelease, cf, "CFRelease"},
+		{&cfRetain, cf, "CFRetain"},
+		{&cfGetRetainCount, cf, "CFGetRetainCount"},
 		{&cfDataCreate, cf, "CFDataCreate"},
 		{&cgDataProviderCreateWithCFData, cg, "CGDataProviderCreateWithCFData"},
 		{&cgFontCreateWithDataProvider, cg, "CGFontCreateWithDataProvider"},
 		{&ctFontManagerRegisterGraphicsFnt, ct, "CTFontManagerRegisterGraphicsFont"},
+		{&ctFontManagerCopyFamilyNames, ct, "CTFontManagerCopyAvailableFontFamilyNames"},
+		{&ctFontGetSymbolicTraits, ct, "CTFontGetSymbolicTraits"},
 		{&dispatchAsyncF, sys, "dispatch_async_f"},
 		{&pthreadMainNP, sys, "pthread_main_np"},
 		{&autoreleasePoolPush, oc, "objc_autoreleasePoolPush"},
@@ -242,6 +263,7 @@ func bindFrameworks() error {
 	for name, dst := range map[string]*objc.ID{
 		"kCTFontAttributeName":                       &kCTFontAttributeName,
 		"kCTForegroundColorFromContextAttributeName": &kCTForegroundFromCtx,
+		"kCTKernAttributeName":                       &kCTKernAttributeName,
 	} {
 		v, err := constant(ct, name)
 		if err != nil {

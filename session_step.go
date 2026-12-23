@@ -40,6 +40,7 @@ type sessionCell struct {
 	dialogResizeRoutesThroughMenus bool
 	lastComp                       layout.Composition
 	lastLayout                     map[string]layout.Rect
+	dragInput                      string // the Input a left-button drag began on
 }
 
 func stepSession[S any](session *Session, app App[S], cell *sessionCell, input StepInput) StepResult {
@@ -141,11 +142,38 @@ func routeCellEvent[S any](cell *sessionCell, app App[S], event Event, ctx Rende
 		}
 	}
 	if mouse, ok := event.(MouseEvent); ok {
-		mouse.Target, mouse.TargetRect = cell.lastComp.HitTest(mouse.X, mouse.Y)
-		mouse.Caret, mouse.HasCaret = cell.lastComp.CaretAt(mouse.X, mouse.Y)
+		cell.target(&mouse)
 		event = mouse
 	}
 	return routeInput(&cell.menus, &cell.windows, app, event, ctx.Width, ctx.Height)
+}
+
+// target hit-tests a pointer event: the topmost ID'd node under it, with
+// its caret over an Input. A left-button drag that began on an Input keeps
+// targeting it to the release, wherever the pointer goes, with carets that
+// reach past its edges (so the text scrolls to follow), as a window's does.
+func (cell *sessionCell) target(m *MouseEvent) {
+	held := m.Action == MouseRelease || m.Action == MouseMotion && m.Button != MouseNone
+	if id := cell.dragInput; id != "" && held {
+		if caret, r, ok := cell.lastComp.CaretIn(id, m.X, m.Y); ok {
+			m.Target, m.TargetRect, m.Caret, m.HasCaret = id, r, caret, true
+			if m.Action == MouseRelease {
+				cell.dragInput = ""
+			}
+			return
+		}
+	}
+	if m.Action == MouseRelease || m.Action == MouseMotion && m.Button == MouseNone {
+		cell.dragInput = "" // the drag is over (its release was lost)
+	}
+	m.Target, m.TargetRect = cell.lastComp.HitTest(m.X, m.Y)
+	m.Caret, m.HasCaret = cell.lastComp.CaretAt(m.X, m.Y)
+	if m.Action == MousePress && m.Button == MouseLeft {
+		cell.dragInput = ""
+		if m.HasCaret {
+			cell.dragInput = m.Target
+		}
+	}
 }
 
 func cellFrame[S any](session *Session, app App[S], cell *sessionCell, ctx RenderContext) (Frame, bool) {
@@ -226,10 +254,16 @@ func (s *Session) UsesNowPlaying() bool { return s.hasNowPlaying }
 
 // ContextMenu returns the current menu items for a target ID.
 func (s *Session) ContextMenu(target string) []MenuItem {
+	return s.ContextMenuAt(target, MouseEvent{Target: target})
+}
+
+// ContextMenuAt returns the current menu items for a target ID opened by
+// press (the right press, as delivered to a MenuEvent's Press).
+func (s *Session) ContextMenuAt(target string, press MouseEvent) []MenuItem {
 	if s.contextMenu == nil {
 		return nil
 	}
-	return cloneMenuItems(s.contextMenu(target))
+	return cloneMenuItems(s.contextMenu(target, press))
 }
 
 // WindowFrame returns the latest cell-host frame for a secondary window.

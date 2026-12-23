@@ -423,18 +423,21 @@ func handleKey(s *State, key flatte.KeyEvent, fx flatte.Effects[State]) {
 	case flatte.KeyEnter:
 		s.lastAction = "newline"
 		s.ta.InsertNewline()
+		return
 	case flatte.KeyUp:
 		s.lastAction = "move-up"
 		if key.Mod.Contains(flatte.ModShift) {
 			s.lastAction = "select-up"
 		}
 		vertical(s, key, -1)
+		return
 	case flatte.KeyDown:
 		s.lastAction = "move-down"
 		if key.Mod.Contains(flatte.ModShift) {
 			s.lastAction = "select-down"
 		}
 		vertical(s, key, 1)
+		return
 	case flatte.KeyCharacter:
 		if handleWordDeleteKey(key, s.ta.DeleteWordLeft, s.ta.DeleteWordRight) {
 			if key.Mod.Contains(flatte.ModAlt) && (key.Rune == 'd' || key.Rune == 'D') {

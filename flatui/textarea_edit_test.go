@@ -81,7 +81,7 @@ func TestTextareaEditReadlineKeys(t *testing.T) {
 		{"Ctrl+U", "hello world", len("hello"), ch('u', flatte.ModCtrl), " world", 0, 0},
 		{"Ctrl+U at line start", "hello\nnext", 0, ch('u', flatte.ModCtrl), "hello\nnext", 0, 0},
 		{"Ctrl+K", "hello world\nnext", 0, ch('k', flatte.ModCtrl), "\nnext", 0, 0},
-		{"Ctrl+K at line end", "hello\nnext", len("hello"), ch('k', flatte.ModCtrl), "hello\nnext", 0, len("hello")},
+		{"Ctrl+K at line end", "hello\nnext", len("hello"), ch('k', flatte.ModCtrl), "hellonext", 0, len("hello")},
 		{"Ctrl+W", "hello big world", len("hello big world"), ch('w', flatte.ModCtrl), "hello big ", 0, len("hello big ")},
 	}
 	for _, tc := range tests {
@@ -103,11 +103,10 @@ func TestTextareaEditLeavesAppKeysAlone(t *testing.T) {
 	area := &Textarea{}
 	area.SetValue("hello")
 	for _, key := range []flatte.KeyEvent{
-		k(flatte.KeyEnter, 0),
+		k(flatte.KeyEnter, flatte.ModSuper),
+		k(flatte.KeyEnter, flatte.ModCtrl),
 		k(flatte.KeyEscape, 0),
 		k(flatte.KeyTab, 0),
-		k(flatte.KeyUp, 0),
-		k(flatte.KeyDown, 0),
 		ch('c', flatte.ModSuper),
 		ch('v', flatte.ModSuper),
 		ch('x', flatte.ModCtrl),

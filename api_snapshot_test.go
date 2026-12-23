@@ -3,6 +3,7 @@ package flatte
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -56,7 +57,7 @@ func TestPublicAPISnapshotIncludesContracts(t *testing.T) {
 		"flatte package flatte",
 		"func Named[S any](name string, apply func(*S)) StateUpdate[S]",
 		"const KeyUp Key = 1",
-		"struct Effects fields=15 comparable=false",
+		"struct Effects fields=18 comparable=false",
 		"field Effects.<unexported> context.Context [order=0]",
 		"interface Option method ConfigureRun(*RunConfig)",
 		"struct RunConfig fields=4 comparable=false",
@@ -69,9 +70,10 @@ func TestPublicAPISnapshotIncludesContracts(t *testing.T) {
 		"method *Session.Updates() <-chan struct{}",
 		"method *Session.UseHostServices(services HostServices)",
 		"method *Session.ContextMenu(target string)[]MenuItem",
+		"method *Session.ContextMenuAt(target string, press MouseEvent)[]MenuItem",
 		"method *Session.UsesNowPlaying() bool",
 		"method *Session.WindowFrame(id string)(Frame, bool)",
-		"struct HostServices fields=8 comparable=false",
+		"struct HostServices fields=9 comparable=false",
 		"struct HostState fields=4 comparable=false",
 		"field KeyEvent.Rune rune [order=1]",
 		"method Mod.Contains(mods Mod) bool",
@@ -161,7 +163,8 @@ func discoverPackages(t *testing.T) []*apiPackage {
 	cmd.Dir = root
 	data, err := cmd.Output()
 	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
+		exitErr := &exec.ExitError{}
+		if errors.As(err, &exitErr) {
 			t.Fatalf("go list: %v\n%s", err, exitErr.Stderr)
 		}
 		t.Fatal(err)

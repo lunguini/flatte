@@ -1,6 +1,7 @@
 package flatui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lunguini/flatte/flatui/layout"
@@ -22,14 +23,30 @@ type TreeRow struct {
 	Expanded   bool
 }
 
-// Tree is expandable tree state. The app owns it and decides key policy,
-// styling, and node data; Tree only tracks expansion, cursor, and scroll.
+// Tree is expandable tree state. The app owns it and decides styling and
+// node data; Tree tracks expansion, cursor, and scroll. Handle gives it a
+// native outline's keys and pointer; the methods are there for an app
+// that binds its own.
 type Tree struct {
+	// Unfocused gives selected rows the quieter fill in Rows. Set it on
+	// a view copy when another pane has the keyboard.
+	Unfocused bool
+
 	nodes    []TreeNode
 	expanded map[string]bool
 	cursor   int
 	offset   int
 	height   int
+	sticky   bool
+	typed    typeBuffer // type-to-select's prefix, for Handle
+	wheel    float64    // a trackpad's part rows, for Handle
+}
+
+// SetSticky turns sticky folders on: Pinned reports them, and moving the
+// cursor keeps it below them (the wheel still scrolls past it). Off (the default), Pinned is empty.
+func (t *Tree) SetSticky(on bool) {
+	t.sticky = on
+	t.clamp(t.cursorShown())
 }
 
 // NewTree returns a tree with the given nodes.
@@ -88,7 +105,7 @@ func (t *Tree) Toggle(id string) {
 			break
 		}
 	}
-	t.clamp(shown)
+	t.clampRows(len(rows), shown)
 }
 
 // treeContains reports whether the node with id has a descendant with
@@ -115,14 +132,14 @@ func treeHas(nodes []TreeNode, want string) bool {
 }
 
 // MoveUp / MoveDown move the cursor by one visible row, keeping it visible.
-func (t *Tree) MoveUp()   { t.cursor--; t.clamp(true) }
-func (t *Tree) MoveDown() { t.cursor++; t.clamp(true) }
+func (t *Tree) MoveUp()   { t.cursor--; t.moved() }
+func (t *Tree) MoveDown() { t.cursor++; t.moved() }
 
 // SelectVisible moves the cursor to the visible row index i, keeping it
 // visible.
 func (t *Tree) SelectVisible(i int) {
 	t.cursor = i
-	t.clamp(true)
+	t.moved()
 }
 
 // Scroll moves the visible window by rows (negative: up), clamped, leaving
@@ -178,18 +195,81 @@ func (t Tree) Rows(id string, row func(row TreeRow, selected bool) layout.Node) 
 	var col layout.Col
 	for i, r := range rows {
 		col.Children = append(col.Children, layout.Row{
-			NodeBase: layout.NodeBase{ID: id + ":" + r.ID, Box: layout.Box{Selected: i == cursor, Interactive: true, Round: true}},
+			NodeBase: selectionRow(id+":"+r.ID, i == cursor, t.Unfocused),
 			Children: []layout.Node{row(r, i == cursor)},
 		})
 	}
 	return col
 }
 
+// Pinned is the folders to keep at the top of the window (sticky folders,
+// after SetSticky(true)):
+// the ancestors, outermost first, of the rows at the top of the window
+// whose own rows have scrolled above it. An app draws them over the
+// window's first len(Pinned()) rows, which they hide. One row of the window
+// is always left to the tree's own rows; none before a height is set.
+func (t Tree) Pinned() []TreeRow {
+	if !t.canPin() {
+		return nil
+	}
+	return t.pinned(t.VisibleRows())
+}
+
+func (t Tree) canPin() bool {
+	return t.sticky && t.height > 1 && t.offset > 0
+}
+
+func (t Tree) pinned(rows []TreeRow) []TreeRow {
+	if len(rows) == 0 {
+		return nil
+	}
+	off := min(max(t.offset, 0), max(len(rows)-t.height, 0))
+	most := min(t.height-1, len(rows)-off-1)
+	// above is the ancestors of the row n below the window's top that are
+	// above that row's slot, outermost first.
+	above := func(n int) []TreeRow {
+		i := off + n
+		var out []TreeRow
+		for depth, j := rows[i].Depth, i-1; depth > 0 && j >= 0; j-- {
+			if rows[j].Depth == depth-1 {
+				out = append(out, rows[j])
+				depth--
+			}
+		}
+		slices.Reverse(out)
+		return out
+	}
+	n := min(len(above(0)), most)
+	if n == 0 {
+		return nil
+	}
+	// Grow while the row below the pins has more folders above it, then
+	// give way to a folder's end: the pins are the outermost n of the
+	// folders of the row they sit on.
+	for n < most {
+		if f := len(above(n)); f > n {
+			n = min(f, most)
+			continue
+		}
+		break
+	}
+	for n > 0 && len(above(n)) < n {
+		n--
+	}
+	if n == 0 {
+		return nil
+	}
+	return above(n)[:n]
+}
+
 // window returns the visible rows and the cursor's index among them (-1
 // when it is outside the window).
 func (t Tree) window() ([]TreeRow, int) {
+	if t.height <= 0 {
+		return nil, -1
+	}
 	rows := t.VisibleRows()
-	if t.height <= 0 || len(rows) == 0 {
+	if len(rows) == 0 {
 		return nil, -1
 	}
 	offset := min(max(t.offset, 0), max(len(rows)-t.height, 0))
@@ -224,8 +304,11 @@ func (t Tree) cursorShown() bool {
 // clamp keeps the cursor and the window in range, and with reveal the
 // window on the cursor.
 func (t *Tree) clamp(reveal bool) {
-	rows := t.VisibleRows()
-	t.cursor = min(max(t.cursor, 0), max(len(rows)-1, 0))
+	t.clampRows(len(t.VisibleRows()), reveal)
+}
+
+func (t *Tree) clampRows(n int, reveal bool) {
+	t.cursor = min(max(t.cursor, 0), max(n-1, 0))
 	if reveal && t.height > 0 {
 		if t.cursor < t.offset {
 			t.offset = t.cursor
@@ -233,7 +316,19 @@ func (t *Tree) clamp(reveal bool) {
 			t.offset = t.cursor - t.height + 1
 		}
 	}
-	t.offset = min(max(t.offset, 0), max(len(rows)-t.height, 0))
+	t.offset = min(max(t.offset, 0), max(n-t.height, 0))
+}
+
+// moved keeps the cursor in view after the cursor moved, out from under
+// the pinned folders too. Only cursor moves do this: a wheel may scroll the
+// cursor's row under the pins and past it, and keeping a visible cursor
+// visible (a new height every frame) must not pull the window back.
+func (t *Tree) moved() {
+	rows := t.VisibleRows()
+	t.clampRows(len(rows), true)
+	for t.canPin() && t.cursor < t.offset+len(t.pinned(rows)) {
+		t.offset--
+	}
 }
 
 func (t *Tree) ensureExpanded() {

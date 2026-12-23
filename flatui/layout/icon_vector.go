@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 	"sync"
+
+	"github.com/lunguini/flatte/internal/iconshape"
 )
 
 // A terminal that shows images draws an icon button with room for more
@@ -59,10 +61,14 @@ func vectorIconGeometry(name IconName) (iconGeometry, bool) {
 }
 
 func buildIconGeometry(name IconName) (iconGeometry, bool) {
+	if name >= IconMarkdown && name <= IconFolders {
+		return sharedIconGeometry(iconshape.Shared[name-IconMarkdown]), true
+	}
 	at := func(a, b float64) iconPoint { return iconPoint{a, b} }
 	sw := iconStrokeWidth
 	line := func(pts ...iconPoint) iconStroke { return iconStroke{pts: pts, width: sw} }
 	ring := func(c iconPoint, r float64) iconCircle { return iconCircle{c: c, r: r - sw/2, width: sw} }
+	//nolint:unparam // a dot of any size; today's icons use one
 	dot := func(c iconPoint, r float64) iconCircle { return iconCircle{c: c, r: r, fill: true} }
 	box := func(a, b iconPoint) iconStroke {
 		return iconStroke{pts: []iconPoint{a, {b.x, a.y}, b, {a.x, b.y}}, fill: true}
@@ -233,10 +239,48 @@ func buildIconGeometry(name IconName) (iconGeometry, bool) {
 			line(at(-0.45, -0.36), at(0.45, -0.36), at(0.45, 0.36), at(-0.45, 0.36), at(-0.45, -0.36)),
 			line(at(0.14, -0.36), at(0.14, 0.36)),
 		}}, true
+	case IconBranch:
+		return iconGeometry{
+			strokes: []iconStroke{line(at(-0.24, -0.2), at(-0.24, 0.2)), line(at(0.26, -0.16), at(0.26, -0.02), at(0.14, 0.1), at(-0.1, 0.1), at(-0.24, 0.2))},
+			circles: []iconCircle{ring(at(-0.24, -0.32), 0.15), ring(at(-0.24, 0.32), 0.15), ring(at(0.26, -0.28), 0.15)},
+		}, true
+	case IconReset:
+		// Three quarters of a circle from the top, the arrowhead at its
+		// start pointing back the way it turns.
+		var arcPts []iconPoint
+		for i := 0; i <= 12; i++ {
+			a := -math.Pi/2 - float64(i)*(1.5*math.Pi/12)
+			arcPts = append(arcPts, at(0.34*math.Cos(a), 0.34*math.Sin(a)))
+		}
+		return iconGeometry{strokes: []iconStroke{
+			line(arcPts...),
+			line(at(-0.14, -0.5), at(0.02, -0.34), at(-0.14, -0.18)),
+		}}, true
 	case IconSparkle:
 		return iconGeometry{strokes: []iconStroke{line(at(0, -0.45), at(0.1, -0.1), at(0.45, 0), at(0.1, 0.1), at(0, 0.45), at(-0.1, 0.1), at(-0.45, 0), at(-0.1, -0.1), at(0, -0.45))}}, true
 	}
 	return iconGeometry{}, false
+}
+
+// sharedIconGeometry is a shape both hosts draw, in the unit box's line
+// width.
+func sharedIconGeometry(sh iconshape.Shape) iconGeometry {
+	var g iconGeometry
+	for _, st := range sh.Strokes {
+		pts := make([]iconPoint, len(st.Pts))
+		for i, p := range st.Pts {
+			pts[i] = iconPoint{p.X, p.Y}
+		}
+		g.strokes = append(g.strokes, iconStroke{pts: pts, fill: st.Fill, width: iconStrokeWidth})
+	}
+	for _, c := range sh.Circles {
+		r := c.R
+		if !c.Fill {
+			r -= iconStrokeWidth / 2
+		}
+		g.circles = append(g.circles, iconCircle{c: iconPoint{c.C.X, c.C.Y}, r: r, fill: c.Fill, width: iconStrokeWidth})
+	}
+	return g
 }
 
 // covers reports whether the unit-box point p is inside the shape.

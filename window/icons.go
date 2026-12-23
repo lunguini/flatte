@@ -5,7 +5,28 @@ import (
 	"time"
 
 	"github.com/lunguini/flatte/flatui/layout"
+	"github.com/lunguini/flatte/internal/iconshape"
 )
+
+// chevronStroke is a chevron icon's line width (iconShape). Its arms
+// run at a slope of one half, so their square ends take chevronCap of
+// ink beyond the end points across (half the stroke times sin(atan ½)).
+const (
+	chevronStroke = 1.5
+	chevronCap    = chevronStroke / 2 / 2.2360679774997896 // ÷ √5
+)
+
+// menuChevron is a menu button's chevron (ControlOp.Chevron), its ink
+// filling op.ChevronRect across and centered in it down; false when it
+// has none.
+func menuChevron(op layout.ControlOp) (cellShape, bool) {
+	r := op.ChevronRect
+	if op.Chevron == layout.IconNone || r.W <= 2*chevronCap {
+		return cellShape{}, false
+	}
+	w := r.W - 2*chevronCap
+	return iconShape(op.Chevron, r.X+chevronCap, r.Y, w, r.H, w)
+}
 
 // iconShape is the shape of a layout.Icon drawn in the rect (x, y, w, h).
 // The first shapes are centered on the first column (where the terminal
@@ -20,14 +41,18 @@ func iconShape(name layout.IconName, x, y, w, h, column float64) (cellShape, boo
 	chevron := []point{{cx - s/4, cy - s/2}, {cx + s/4, cy}, {cx - s/4, cy + s/2}}
 	switch name {
 	case layout.IconChevronRight:
-		return cellShape{polys: []poly{{pts: chevron, width: 1.5}}}, true
+		return cellShape{polys: []poly{{pts: chevron, width: chevronStroke}}}, true
 	case layout.IconChevronLeft, layout.IconChevronDown, layout.IconChevronUp:
 		turns := map[layout.IconName]int{layout.IconChevronDown: 1, layout.IconChevronLeft: 2, layout.IconChevronUp: 3}[name]
-		return cellShape{polys: []poly{{pts: rotated(chevron, point{cx, cy}, turns), width: 1.5}}}, true
-	case layout.IconDisclosureClosed:
-		return cellShape{polys: []poly{{pts: []point{{cx - s*0.3, cy - s*0.4}, {cx + s*0.4, cy}, {cx - s*0.3, cy + s*0.4}}, fill: true}}}, true
-	case layout.IconDisclosureOpen:
-		return cellShape{polys: []poly{{pts: []point{{cx - s*0.4, cy - s*0.3}, {cx + s*0.4, cy - s*0.3}, {cx, cy + s*0.4}}, fill: true}}}, true
+		return cellShape{polys: []poly{{pts: rotated(chevron, point{cx, cy}, turns), width: chevronStroke}}}, true
+	case layout.IconDisclosureClosed, layout.IconDisclosureOpen:
+		// A small open chevron, as Finder's and Xcode's outlines turn,
+		// not a filled triangle: right while closed, down while open.
+		d := []point{{cx - s*0.18, cy - s*0.36}, {cx + s*0.18, cy}, {cx - s*0.18, cy + s*0.36}}
+		if name == layout.IconDisclosureOpen {
+			d = rotated(d, point{cx, cy}, 1)
+		}
+		return cellShape{polys: []poly{{pts: d, width: 1.4, round: true}}}, true
 	case layout.IconDot:
 		return cellShape{circles: []circle{{c: point{cx, cy}, r: s * 0.35, fill: true}}}, true
 	case layout.IconCircle:
@@ -53,6 +78,9 @@ func symbol(name layout.IconName, cx, cy, s float64) (cellShape, bool) {
 	arrow := []point{at(-0.4, 0), at(0.4, 0)}
 	head := []point{at(0.08, -0.32), at(0.4, 0), at(0.08, 0.32)}
 	turns := map[layout.IconName]int{layout.IconArrowDown: 1, layout.IconArrowLeft: 2, layout.IconArrowUp: 3}
+	if name >= layout.IconMarkdown && name <= layout.IconFolders {
+		return sharedShape(iconshape.Shared[name-layout.IconMarkdown], at, sw, s), true
+	}
 	switch name {
 	case layout.IconCheck:
 		return cellShape{polys: []poly{line(at(-0.4, 0.02), at(-0.12, 0.32), at(0.42, -0.32))}}, true
@@ -195,10 +223,40 @@ func symbol(name layout.IconName, cx, cy, s float64) (cellShape, bool) {
 			line(at(-0.45, -0.36), at(0.45, -0.36), at(0.45, 0.36), at(-0.45, 0.36), at(-0.45, -0.36)),
 			line(at(0.14, -0.36), at(0.14, 0.36)),
 		}}, true
+	case layout.IconBranch:
+		return cellShape{
+			polys:   []poly{line(at(-0.24, -0.2), at(-0.24, 0.2)), line(at(0.26, -0.16), at(0.26, -0.02), at(0.14, 0.1), at(-0.1, 0.1), at(-0.24, 0.2))},
+			circles: []circle{ring(at(-0.24, -0.32), 0.15*s), ring(at(-0.24, 0.32), 0.15*s), ring(at(0.26, -0.28), 0.15*s)},
+		}, true
 	case layout.IconSparkle:
 		return cellShape{polys: []poly{line(at(0, -0.45), at(0.1, -0.1), at(0.45, 0), at(0.1, 0.1), at(0, 0.45), at(-0.1, 0.1), at(-0.45, 0), at(-0.1, -0.1), at(0, -0.45))}}, true
 	}
 	return cellShape{}, false
+}
+
+// sharedShape is a shape both hosts draw, scaled by at into an s-point box
+// and stroked sw wide.
+func sharedShape(sh iconshape.Shape, at func(a, b float64) point, sw, s float64) cellShape {
+	var g cellShape
+	for _, st := range sh.Strokes {
+		pts := make([]point, len(st.Pts))
+		for i, p := range st.Pts {
+			pts[i] = at(p.X, p.Y)
+		}
+		if st.Fill {
+			g.polys = append(g.polys, poly{pts: pts, fill: true})
+		} else {
+			g.polys = append(g.polys, poly{pts: pts, width: sw, round: true})
+		}
+	}
+	for _, c := range sh.Circles {
+		if c.Fill {
+			g.circles = append(g.circles, circle{c: at(c.C.X, c.C.Y), r: c.R * s, fill: true})
+		} else {
+			g.circles = append(g.circles, circle{c: at(c.C.X, c.C.Y), r: c.R*s - sw/2, width: sw})
+		}
+	}
+	return g
 }
 
 // rotated is pts turned clockwise (down is +y) by quarter turns about c.

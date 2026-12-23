@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -53,6 +54,31 @@ func TestHostHoverPointerAndTooltip(t *testing.T) {
 		if _, ok := ev.(flatte.MouseEvent); ok {
 			t.Fatalf("hover delivered %+v", ev)
 		}
+	}
+}
+
+func TestFramePointerAndMotionEvents(t *testing.T) {
+	s := &testState{pointer: flatte.PointerShapeHand, root: func(*testState) layout.Node {
+		return layout.Label{NodeBase: layout.NodeBase{ID: "text"}, Text: "plain"}
+	}}
+	h, _ := newTestHost(t, s)
+	h.start(200, 100)
+	h.render()
+	r := h.scene.Rects["text"]
+	if shape, _ := h.hover(r.X+1, r.Y+1); shape != pointerHand {
+		t.Fatalf("frame pointer = %v, want hand", shape)
+	}
+
+	h.modifiers(flatte.ModSuper)
+	mod, ok := s.events[len(s.events)-1].(flatte.ModifiersEvent)
+	if !ok || mod.Mod != flatte.ModSuper || mod.Window != "" {
+		t.Fatalf("modifier event = %#v", s.events[len(s.events)-1])
+	}
+
+	h.mouse(r.X+1, r.Y+1, flatte.MouseNone, flatte.MouseMotion, flatte.ModSuper)
+	m := lastMouse(t, s)
+	if m.Action != flatte.MouseMotion || m.Button != flatte.MouseNone || m.Mod != flatte.ModSuper || m.Target != "text" {
+		t.Fatalf("motion event = %+v", m)
 	}
 }
 
@@ -193,5 +219,176 @@ func TestHostResizeBoxShowsAResizePointer(t *testing.T) {
 	r = host.scene.Rects["left"]
 	if shape, _ := host.hover(r.X+r.W/2, r.Y+r.H/2); shape == pointerResizeColumns || shape == pointerResizeRows {
 		t.Fatal("resize pointer outside the splitter")
+	}
+}
+
+// A splitter that moves under a still pointer (a pane shown or dragged
+// wider) changes the pointer shape without a mouse move: asking the host
+// again where the pointer rests gives the new frame's answer, in a layout
+// of bordered panes and a splitter drawn as a hairline.
+func TestHostResizePointerFollowsASplitterMovedUnderAStillPointer(t *testing.T) {
+	state := &testState{}
+	var leftW int
+	state.root = func(*testState) layout.Node {
+		line := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(1), H: layout.Grow(1), Box: layout.Box{Fill: layout.FillSeparator}}}
+		return layout.Row{Children: []layout.Node{
+			layout.Col{NodeBase: layout.NodeBase{ID: "left", W: layout.Points(leftW), H: layout.Grow(1), Box: layout.Box{Border: layout.BorderRounded}}},
+			layout.Row{NodeBase: layout.NodeBase{ID: "split", W: layout.Points(8), H: layout.Grow(1), Box: layout.Box{Resize: layout.ResizeColumns}},
+				Align: layout.AlignStretch, Children: []layout.Node{layout.NewSpacer(), line, layout.NewSpacer()}},
+			layout.Col{NodeBase: layout.NodeBase{ID: "right", W: layout.Grow(1), H: layout.Grow(1), Box: layout.Box{Border: layout.BorderRounded}}},
+		}}
+	}
+	host, _ := newTestHost(t, state)
+	host.start(300, 100)
+	leftW = 100
+	host.render()
+	r := host.scene.Rects["split"]
+	x, y := r.X+r.W/2, r.Y+r.H/2 // on the hairline itself
+	if shape, _ := host.hover(x, y); shape != pointerResizeColumns {
+		t.Fatalf("over the splitter's hairline: shape %v", shape)
+	}
+	leftW = 160 // the splitter moves right, away from the still pointer
+	host.invalidate()
+	host.render()
+	if shape, _ := host.refreshPointer(); shape == pointerResizeColumns {
+		t.Fatalf("a splitter moved from under the pointer still shows its pointer")
+	}
+	leftW = 100 // and back
+	host.invalidate()
+	host.render()
+	if shape, _ := host.refreshPointer(); shape != pointerResizeColumns {
+		t.Fatalf("a splitter moved under the pointer: shape %v", shape)
+	}
+}
+
+// An app's Frame.Pointer shows during a button drag too: AppKit sends a
+// drag no hover, so the host applies the frame's shape after each press
+// and drag event, and hovers again on the release.
+func TestFramePointerAppliesDuringADrag(t *testing.T) {
+	type dragState struct {
+		pointer flatte.PointerShape
+		claim   bool
+	}
+	s := &dragState{claim: true}
+	app := flatte.App[dragState]{
+		State: s,
+		Handle: func(s *dragState, ev flatte.Event, _ flatte.Effects[dragState]) {
+			m, ok := ev.(flatte.MouseEvent)
+			if !ok || m.Button != flatte.MouseLeft || !s.claim {
+				return
+			}
+			switch m.Action {
+			case flatte.MousePress:
+				s.pointer = flatte.PointerShapeGrab
+			case flatte.MouseMotion:
+				s.pointer = flatte.PointerShapeGrabbing
+			case flatte.MouseRelease:
+				s.pointer = flatte.PointerShapeDefault
+			}
+		},
+		View: func(s *dragState, _ flatte.RenderContext) flatte.Frame {
+			return flatte.Frame{Root: layout.Col{Children: []layout.Node{
+				layout.Label{NodeBase: layout.NodeBase{ID: "tab"}, Text: "tab"},
+				layout.Input{NodeBase: layout.NodeBase{ID: "name"}, Value: "x"},
+			}}, Pointer: s.pointer}
+		},
+	}
+	h, _ := newTestHostWithApp(t, app)
+	h.start(200, 100)
+	h.render()
+	tab, name := h.scene.Rects["tab"], h.scene.Rects["name"]
+	step := func(x, y float64, action flatte.MouseAction) (pointer, bool) {
+		h.mouse(x, y, flatte.MouseLeft, action, 0)
+		return h.pointerAfter(x, y, action)
+	}
+	if shape, ok := step(tab.X+1, tab.Y+1, flatte.MousePress); !ok || shape != pointerGrab {
+		t.Fatalf("press: %v %v, want the open hand", shape, ok)
+	}
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); !ok || shape != pointerGrabbing {
+		t.Fatalf("drag over a field: %v %v, want the closed hand", shape, ok)
+	}
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseRelease); !ok || shape != pointerText {
+		t.Fatalf("release over a field: %v %v, want what hover shows", shape, ok)
+	}
+	if h.pointerX != name.X+2 || !h.pointerKnown {
+		t.Fatalf("the release did not record the pointer: %v %v", h.pointerX, h.pointerKnown)
+	}
+
+	// A drag the app does not claim keeps the shape it began with.
+	s.claim = false
+	h.mouse(tab.X+1, tab.Y+1, flatte.MouseLeft, flatte.MousePress, 0)
+	if _, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); ok {
+		t.Fatal("an unclaimed drag changed the pointer")
+	}
+	// One that stops asking mid-drag goes back to the arrow.
+	s.claim = true
+	if shape, ok := step(name.X+2, name.Y+2, flatte.MouseMotion); !ok || shape != pointerGrabbing {
+		t.Fatalf("claimed mid-drag: %v %v", shape, ok)
+	}
+	s.claim = false
+	s.pointer = flatte.PointerShapeDefault
+	h.dirty = true
+	if shape, ok := step(name.X+3, name.Y+2, flatte.MouseMotion); !ok || shape != pointerArrow {
+		t.Fatalf("stopped asking mid-drag: %v %v, want the arrow", shape, ok)
+	}
+	if _, ok := step(name.X+4, name.Y+2, flatte.MouseMotion); ok {
+		t.Fatal("the arrow was shown again")
+	}
+}
+
+// Every frame pointer maps to its backend shape when hovering.
+func TestFramePointerShapes(t *testing.T) {
+	for frame, want := range map[flatte.PointerShape]pointer{
+		flatte.PointerShapeHand:     pointerHand,
+		flatte.PointerShapeGrab:     pointerGrab,
+		flatte.PointerShapeGrabbing: pointerGrabbing,
+	} {
+		s := &testState{pointer: frame, root: func(*testState) layout.Node {
+			return layout.Input{NodeBase: layout.NodeBase{ID: "name"}, Value: "x"}
+		}}
+		h, _ := newTestHost(t, s)
+		h.start(200, 100)
+		h.render()
+		r := h.scene.Rects["name"]
+		if shape, _ := h.hover(r.X+2, r.Y+2); shape != want {
+			t.Errorf("frame %v: %v, want %v", frame, shape, want)
+		}
+	}
+}
+
+// A pointer resting anywhere over a control settles on one shape: hovering
+// redraws the control, and each frame drawn asks the host for the pointer
+// again, which must give the same shape and no further redraw (a pointer
+// over buttons must not switch shapes from frame to frame).
+func TestRestingPointerShapeSettles(t *testing.T) {
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{
+			kit.Action{ID: "act", Icon: layout.IconNone, Glyph: "x", Tooltip: "Close"}.Layout(),
+			kit.ToggleButton{ID: "tog", Label: "Aa", Tooltip: "Case"}.Layout(),
+			layout.Button{NodeBase: layout.NodeBase{ID: "ok", Tooltip: "Confirm"}, Label: "OK"},
+			layout.Button{NodeBase: layout.NodeBase{ID: "plain"}, Label: "Plain button", Plain: true},
+			layout.Label{NodeBase: layout.NodeBase{ID: "text"}, Text: "selectable", Selectable: true},
+		}}
+	}}
+	h, b := newTestHost(t, s)
+	h.start(300, 200)
+	h.render()
+	for _, id := range []string{"act", "tog", "ok", "plain"} {
+		r := h.scene.Rects[id]
+		for y := r.Y; y < r.Y+r.H; y += 2 {
+			for x := r.X; x < r.X+r.W; x += 2 {
+				shape, _ := h.hover(x, y)
+				if shape != pointerHand {
+					t.Fatalf("%s at %v,%v: shape %v", id, x, y, shape)
+				}
+				for range 3 { // frames drawn under the resting pointer
+					h.fresh()
+					before := b.invalidates
+					if again, _ := h.refreshPointer(); again != shape || b.invalidates != before {
+						t.Fatalf("%s at %v,%v: a frame gave %v (redraws %d), want %v and none", id, x, y, again, b.invalidates-before, shape)
+					}
+				}
+			}
+		}
 	}
 }

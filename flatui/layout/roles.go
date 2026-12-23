@@ -40,8 +40,8 @@ const (
 	FillContent
 	// FillRaised is popovers and menus.
 	FillRaised
-	// FillAccent is a primary button or an accent badge (text on it:
-	// ColorOnAccent).
+	// FillAccent is a primary button or an accent badge, in the palette's
+	// AccentFill (text on it: ColorOnAccent).
 	FillAccent
 	// FillSelection is the selected row in the focused pane.
 	FillSelection
@@ -61,6 +61,60 @@ const (
 	FillDiffDelWord
 	FillDiffFold
 	FillDiffBlank
+	// FillGlass is white glass for a control that sits on a translucent
+	// window's chrome (a side bar's buttons, a title bar field), so it
+	// reads the same whatever shows through: white at GlassLight on a
+	// light palette, a faint white wash at GlassDark on a dark one.
+	FillGlass
+	// FillBorder is a control's border color: a neutral mark that does not
+	// read as focus (an unfocused pane's active tab edge).
+	FillBorder
+	// FillShade is a wash of white for a pane's body, so the pane and the
+	// header on it rise off the window ground as an island: it lifts what
+	// is under it, a translucent window's blur too, by ShadeLight (nearly
+	// opaque, a light palette's content white) or ShadeDark (a faint lift).
+	FillShade
+	// FillInactive is a wash that sets back what is not current, over any
+	// surface: a tab strip's background tabs, so the shown tab alone keeps
+	// its surface (gray on a light palette, a lighter gray on a dark one).
+	FillInactive
+	// FillSelectionRaised is the selected row on a raised card in a pane
+	// without focus: the palette's SelectionInactive, which stands off a
+	// card and a popover as it does off the content (theme.
+	// SelectionInactiveContrast), or a window's quieter wash (theme.
+	// Palette.RowFill). Kept so callers need not know that.
+	FillSelectionRaised
+	// FillTint is the palette's Tint: a quiet wash that shapes a group
+	// (a card of settings, of sessions) on any surface without an outline,
+	// darker than what is under it in light and lighter in dark.
+	FillTint
+	// FillLift is the palette's Lift: a control's own surface (a chip, a
+	// segmented control's options), lighter than what it sits on in both
+	// appearances; a window draws a soft shadow under it on a light
+	// palette, where it is white on white.
+	FillLift
+	// FillInset is the palette's Inset: a control's chosen, pressed or on
+	// state (a chosen segment, a toggle button that is on), darker than
+	// what it covers in both appearances.
+	FillInset
+	// FillAccentMark is the palette's Accent as a fill with nothing on
+	// it: an insertion line, a thin indicator bar. Unlike FillAccent it
+	// stays the light accent in dark, where a thin mark needs to stand out.
+	FillAccentMark
+	// FillRowEdge is the leading mark on the active selection.
+	FillRowEdge
+)
+
+// FillGlass's white opacities: 80% on a light palette, 8% on a dark one.
+const (
+	GlassLight = 0xcc
+	GlassDark  = 0x14
+)
+
+// FillShade's white opacities: 85% on a light palette, 5% on a dark one.
+const (
+	ShadeLight = 0xd9
+	ShadeDark  = 0x0d
 )
 
 // FillColor is f's color in p; ok is false for FillNone and unknown fills.
@@ -80,13 +134,30 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 	case FillContent:
 		return p.Content, true
 	case FillAccent:
-		return p.Accent, true
+		return p.Fill(), true
 	case FillSelection:
 		return p.SelectionActive, true
 	case FillSelectionInactive:
 		return p.SelectionInactive, true
+	case FillSelectionRaised:
+		return p.SelectionInactive, true
 	case FillPressed:
 		return p.Pressed, true
+	case FillInactive:
+		return p.Inactive, true
+	case FillTint:
+		return p.Tint, true
+	case FillLift:
+		return p.Lift, true
+	case FillInset:
+		return p.Inset, true
+	case FillRowEdge:
+		if p.RowEdge.A != 0 {
+			return p.RowEdge, true
+		}
+		return p.Accent, true
+	case FillAccentMark:
+		return p.Accent, true
 	case FillInfoTint:
 		return p.InfoTint, true
 	case FillSuccessTint:
@@ -111,8 +182,26 @@ func FillColor(p *theme.Palette, f Fill) (c color.NRGBA, ok bool) {
 		return p.Diff.Fold, true
 	case FillDiffBlank:
 		return p.Diff.Blank, true
+	case FillBorder:
+		return p.ControlBorder, true
+	case FillShade:
+		if isDark(p) {
+			return color.NRGBA{0xff, 0xff, 0xff, ShadeDark}, true
+		}
+		return color.NRGBA{0xff, 0xff, 0xff, ShadeLight}, true
+	case FillGlass:
+		if isDark(p) {
+			return color.NRGBA{0xff, 0xff, 0xff, GlassDark}, true
+		}
+		return color.NRGBA{0xff, 0xff, 0xff, GlassLight}, true
 	}
 	return color.NRGBA{}, false
+}
+
+// isDark reports a dark palette: white reads better on its Content than
+// black.
+func isDark(p *theme.Palette) bool {
+	return theme.Contrast(color.NRGBA{0xff, 0xff, 0xff, 0xff}, p.Content) > theme.Contrast(color.NRGBA{0, 0, 0, 0xff}, p.Content)
 }
 
 // TextColorOf is the color s's text draws in from p: Fg when set, else
@@ -153,6 +242,68 @@ func TextColorOf(p *theme.Palette, s TextStyle) color.Color {
 	return p.Text
 }
 
+// TextLook is how a renderer sets a TextStyle in a theme (TextStyle.Look).
+type TextLook struct {
+	// Style is the style with its role's size, weight and color filled
+	// in, its Role left one a renderer has a font for: Body, Title, Subtle
+	// or Code. Fg stays nil for text in the renderer's own text color.
+	Style TextStyle
+	// Tracking is the letter spacing, in ems of the size (a caption's).
+	Tracking float64
+	// Upper is text drawn in upper case (a caption; a Label's text
+	// already is, so a renderer measures what it draws).
+	Upper bool
+}
+
+// Look is the one place the text roles are decided, for the window
+// painters and terminal cells alike: captions and meta a size from ts and
+// a color from p (muted, secondary), captions upper case, tracked and
+// bold at a semibold weight, strong text bold, page titles a title at
+// their size, and a Color role an explicit Fg. A Size, Bold or Fg already
+// set wins. Body, title, subtle and code text keep their role, so the
+// renderer's own fonts apply.
+func (s TextStyle) Look(p *theme.Palette, ts theme.TypeScale) TextLook {
+	l := TextLook{Upper: s.upper()}
+	size := func(spec theme.TextSpec) {
+		if s.Size == 0 {
+			s.Size = spec.Size
+		}
+	}
+	switch s.Role {
+	case TextCaption:
+		size(ts.Caption)
+		s.Bold = s.Bold || ts.Caption.Weight >= 600
+		l.Tracking = ts.Caption.Tracking
+		s.Role = TextBody
+		if s.Fg == nil && s.Color == ColorDefault {
+			s.Fg = p.TextMuted
+		}
+	case TextMeta:
+		size(ts.Meta)
+		s.Role = TextBody
+		if s.Fg == nil && s.Color == ColorDefault {
+			s.Fg = p.TextSecondary
+		}
+	case TextStrong:
+		s.Bold = true
+		s.Role = TextBody
+	case TextPageTitle:
+		size(ts.PageTitle)
+		s.Role = TextTitle
+	}
+	if s.Fg == nil && s.Color != ColorDefault {
+		s.Fg = TextColorOf(p, s)
+	}
+	l.Style = s
+	return l
+}
+
+// upper reports text of the style drawn in upper case: a caption.
+func (s TextStyle) upper() bool { return s.Role == TextCaption }
+
+// cellType is the type scale terminal cells decide weights from.
+var cellType = theme.Default().Type
+
 // cellPalette is the palette terminal cells resolve roles from; nil keeps
 // the terminal's own colors (the look before themes).
 var cellPalette atomic.Pointer[theme.Palette]
@@ -162,22 +313,19 @@ var cellPalette atomic.Pointer[theme.Palette]
 // the app's theme (flatte.WithTheme); a window resolves roles itself.
 func UseCellTheme(p *theme.Palette) { cellPalette.Store(p) }
 
-// themed is s's terminal style with p's colors: weights by role (captions
-// upper case, titles and strong text bold), colors by role.
+// themed is s's terminal style with p's colors: weights and case by role
+// (Look; titles bold, as a terminal has no title font), colors by role.
 func (s TextStyle) themed(st lipgloss.Style, p *theme.Palette) lipgloss.Style {
 	st = st.Foreground(TextColorOf(p, s))
-	switch s.Role {
-	case TextTitle, TextPageTitle, TextStrong, TextCaption:
+	l := s.Look(p, cellType)
+	if l.Style.Bold || l.Style.Role == TextTitle {
 		st = st.Bold(true)
 	}
-	if s.Role == TextCaption {
+	if l.Upper {
 		st = st.Transform(strings.ToUpper)
 	}
 	if s.Bg != nil {
 		st = st.Background(s.Bg)
-	}
-	if s.Bold {
-		st = st.Bold(true)
 	}
 	if s.Italic {
 		st = st.Italic(true)
@@ -203,10 +351,21 @@ func cellBox(b Box) Box {
 	if f == FillNone && b.Selected {
 		f = FillSelection
 	}
-	if c, ok := FillColor(p, f); ok {
-		if c.A < 0xff {
-			c = theme.Over(c, p.Content)
+	c, ok := FillColor(p, f)
+	if ok && c.A < 0xff {
+		under := p.Content
+		if f == FillShade { // it lies on the window's ground
+			under = p.Chrome
 		}
+		c = theme.Over(c, under)
+	}
+	if w, washed := FillColor(p, b.Wash); washed {
+		if !ok {
+			c, ok = p.Content, true
+		}
+		c = theme.Over(w, c)
+	}
+	if ok {
 		b.Background = c
 	}
 	return b

@@ -11,6 +11,7 @@ import (
 const (
 	nsModalResponseOK     = 1
 	nsAlertFirstButtonRet = 1000
+	nsControlStateOn      = 1
 	nsDragOperationCopy   = 1
 	nsPasteboardTypeURL   = "public.file-url"
 )
@@ -20,6 +21,9 @@ const (
 type nativeDialogs struct{}
 
 func (nativeDialogs) run(d flatte.Dialog) flatte.DialogResult {
+	if quiet {
+		return flatte.DialogResult{Button: -1} // dismissed unseen
+	}
 	var r flatte.DialogResult
 	withPool(func() {
 		switch {
@@ -111,14 +115,20 @@ func runAlert(d flatte.AlertDialog) flatte.DialogResult {
 	for _, b := range buttons {
 		alert.Send(sel("addButtonWithTitle:"), nsString(b))
 	}
+	if d.Check != "" { // the system's suppression checkbox, titled
+		alert.Send(sel("setShowsSuppressionButton:"), true)
+		alert.Send(sel("suppressionButton")).Send(sel("setTitle:"), nsString(d.Check))
+	}
 	i := objc.Send[int](alert, sel("runModal")) - nsAlertFirstButtonRet
 	if i < 0 || i >= len(buttons) {
 		i = -1
 	}
-	return flatte.DialogResult{Button: i}
+	checked := d.Check != "" && objc.Send[int](alert.Send(sel("suppressionButton")), sel("state")) == nsControlStateOn
+	return flatte.DialogResult{Button: i, Checked: checked}
 }
 
-// urlPaths is the file paths of an NSArray of NSURLs.
+// urlPaths is the file paths of an NSArray of NSURLs; URLs that are not
+// files are left out.
 func urlPaths(urls objc.ID) []string {
 	if urls == 0 {
 		return nil
@@ -126,7 +136,11 @@ func urlPaths(urls objc.ID) []string {
 	n := objc.Send[int](urls, sel("count"))
 	paths := make([]string, 0, n)
 	for i := range n {
-		if p := urls.Send(sel("objectAtIndex:"), i).Send(sel("path")); p != 0 {
+		u := urls.Send(sel("objectAtIndex:"), i)
+		if !objc.Send[bool](u, sel("isFileURL")) {
+			continue
+		}
+		if p := u.Send(sel("path")); p != 0 {
 			paths = append(paths, plainString(p))
 		}
 	}
@@ -137,7 +151,7 @@ func urlPaths(urls objc.ID) []string {
 func dropped(pb objc.ID) (paths []string, text string) {
 	opts := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"),
 		class("NSNumber").Send(sel("numberWithBool:"), true), nsString("NSPasteboardURLReadingFileURLsOnlyKey"))
-	classes := class("NSArray").Send(sel("arrayWithObject:"), objc.ID(class("NSURL")))
+	classes := class("NSArray").Send(sel("arrayWithObject:"), class("NSURL"))
 	paths = urlPaths(pb.Send(sel("readObjectsForClasses:options:"), classes, opts))
 	if len(paths) == 0 {
 		if s := pb.Send(sel("stringForType:"), nsString(nsPasteboardTypeString)); s != 0 {

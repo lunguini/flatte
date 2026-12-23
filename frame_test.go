@@ -25,3 +25,27 @@ func TestFramesEqual(t *testing.T) {
 		})
 	}
 }
+
+// TestTranslucencyLevel: Translucency sets the level, clamped to 0..1;
+// Translucent alone stands for DefaultTranslucency; neither is opaque.
+func TestTranslucencyLevel(t *testing.T) {
+	nan := 0.0
+	nan /= nan
+	for _, tc := range []struct {
+		f    Frame
+		want float64
+	}{
+		{Frame{}, 0},
+		{Frame{Translucent: true}, DefaultTranslucency},
+		{Frame{Translucency: 0.25}, 0.25},
+		{Frame{Translucent: true, Translucency: 0.5}, 0.5},
+		{Frame{Translucency: 3}, 1},
+		{Frame{Translucency: -1}, 0},
+		{Frame{Translucency: nan}, 0},
+		{Frame{Translucent: true, Translucency: nan}, DefaultTranslucency},
+	} {
+		if got := tc.f.TranslucencyLevel(); got != tc.want {
+			t.Errorf("%+v: %v, want %v", tc.f, got, tc.want)
+		}
+	}
+}

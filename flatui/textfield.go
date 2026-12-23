@@ -17,7 +17,8 @@ import (
 // are treated as indivisible units and never split. SetCursor and the edit
 // methods preserve the byte-offset API while normalizing offsets to grapheme
 // boundaries; clampCursor additionally guards against a manually-set offset
-// landing inside a UTF-8 rune.
+// landing inside a UTF-8 rune. Changing the text outside Handle or Do starts
+// a new undo history.
 type TextField struct {
 	Value                string
 	Cursor               int
@@ -26,13 +27,15 @@ type TextField struct {
 	mouseSelecting       bool
 	mouseMode            int
 	mouseStart, mouseEnd int
+	history              editHistory
+	killed               string // what ⌃K, ⌃U, or ⌃W last deleted, for ⌃Y
 }
 
 func (f *TextField) Insert(r rune) {
 	f.clampCursor()
 	f.deleteSelection()
 	text := string(r)
-	f.Value = f.Value[:f.Cursor] + text + f.Value[f.Cursor:]
+	f.setValue(f.Value[:f.Cursor] + text + f.Value[f.Cursor:])
 	f.Cursor += len(text)
 }
 
@@ -48,7 +51,7 @@ func (f *TextField) InsertText(s string) {
 		}
 	}
 	text := string(clean)
-	f.Value = f.Value[:f.Cursor] + text + f.Value[f.Cursor:]
+	f.setValue(f.Value[:f.Cursor] + text + f.Value[f.Cursor:])
 	f.Cursor += len(text)
 }
 
@@ -61,7 +64,7 @@ func (f *TextField) Backspace() {
 		return
 	}
 	start := prevGraphemeBoundary(f.Value, f.Cursor)
-	f.Value = f.Value[:start] + f.Value[f.Cursor:]
+	f.setValue(f.Value[:start] + f.Value[f.Cursor:])
 	f.Cursor = start
 }
 
@@ -74,7 +77,7 @@ func (f *TextField) Delete() {
 		return
 	}
 	end := nextGraphemeBoundary(f.Value, f.Cursor)
-	f.Value = f.Value[:f.Cursor] + f.Value[end:]
+	f.setValue(f.Value[:f.Cursor] + f.Value[end:])
 }
 
 func (f *TextField) MoveLeft() {
@@ -134,7 +137,7 @@ func (f *TextField) DeleteWordLeft() {
 		return
 	}
 	start := prevWordBoundary(f.Value, f.Cursor)
-	f.Value = f.Value[:start] + f.Value[f.Cursor:]
+	f.setValue(f.Value[:start] + f.Value[f.Cursor:])
 	f.Cursor = start
 }
 
@@ -147,7 +150,7 @@ func (f *TextField) DeleteWordRight() {
 		return
 	}
 	end := nextWordBoundary(f.Value, f.Cursor)
-	f.Value = f.Value[:f.Cursor] + f.Value[end:]
+	f.setValue(f.Value[:f.Cursor] + f.Value[end:])
 }
 
 // MoveStart and MoveEnd put the cursor at the start or end of the value;
@@ -178,7 +181,8 @@ func (f *TextField) DeleteToStart() {
 	if f.deleteSelection() {
 		return
 	}
-	f.Value, f.Cursor = f.Value[f.Cursor:], 0
+	f.setValue(f.Value[f.Cursor:])
+	f.Cursor = 0
 }
 
 func (f *TextField) DeleteToEnd() {
@@ -186,17 +190,12 @@ func (f *TextField) DeleteToEnd() {
 	if f.deleteSelection() {
 		return
 	}
-	f.Value = f.Value[:f.Cursor]
+	f.setValue(f.Value[:f.Cursor])
 }
 
 // Edit applies key as a native one-line text field does, and reports
-// whether it was an editing key. It handles typing (replacing the
-// selection), ←/→ (Shift selects, ⌥ or Ctrl by word, ⌘ to the start or
-// end), Home/End (a window's ⌘←/⌘→), ⌫ and ⌦ (⌥ or Ctrl a word, ⌘ to the
-// start or end), ⌘A, and the terminal's Ctrl+A/E/U/K/W and Alt+B/F/D.
-// Everything else is
-// the app's — Enter, Esc, Tab, ↑/↓, and copy, cut, and paste, which need
-// the clipboard (SelectedText gives what to copy).
+// whether it was an editing key. Handle adds the clipboard, undo, and the
+// pointer; the table of what each key does is on Handle.
 func (f *TextField) Edit(key flatte.KeyEvent) bool {
 	shift := key.Mod.Contains(flatte.ModShift)
 	super := key.Mod.Contains(flatte.ModSuper)
@@ -209,20 +208,7 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 		case super && (key.Rune == 'a' || key.Rune == 'A') && key.Mod&^(flatte.ModSuper|flatte.ModShift) == 0:
 			f.SelectAll()
 		case key.Mod == flatte.ModCtrl:
-			switch key.Rune {
-			case 'a':
-				f.MoveStart()
-			case 'e':
-				f.MoveEnd()
-			case 'u':
-				f.DeleteToStart()
-			case 'k':
-				f.DeleteToEnd()
-			case 'w':
-				f.DeleteWordLeft()
-			default:
-				return false
-			}
+			return f.control(unicode.ToLower(key.Rune))
 		case key.Mod == flatte.ModAlt:
 			// Readline's word keys; macOS terminals send Option+Left and
 			// Option+Right as Alt+B and Alt+F by default.
@@ -238,6 +224,23 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 			}
 		default:
 			return false
+		}
+	case flatte.KeyUp, flatte.KeyDown:
+		// A Mac field's ⇧↑, ⌘↑ and ⌥↑ go to its start (↓: its end); plain
+		// ↑/↓ and Ctrl stay the app's (a list under a search field).
+		if !shift && !super && !key.Mod.Contains(flatte.ModAlt) {
+			return false
+		}
+		up := key.Key == flatte.KeyUp
+		switch {
+		case shift && up:
+			f.MoveStartSelecting()
+		case shift:
+			f.MoveEndSelecting()
+		case up:
+			f.MoveStart()
+		default:
+			f.MoveEnd()
 		}
 	case flatte.KeyLeft, flatte.KeyRight:
 		left := key.Key == flatte.KeyLeft
@@ -310,6 +313,55 @@ func (f *TextField) Edit(key flatte.KeyEvent) bool {
 	return true
 }
 
+// control applies Ctrl with r: the terminal's line keys everywhere, and on
+// a Mac the text system's ⌃ keys (⌃N and ⌃P, a field's ↓ and ↑, stay the
+// app's, as the arrows do).
+func (f *TextField) control(r rune) bool {
+	switch r {
+	case 'a':
+		f.MoveStart()
+	case 'e':
+		f.MoveEnd()
+	case 'u':
+		f.kill(f.DeleteToStart)
+	case 'k':
+		f.kill(f.DeleteToEnd)
+	case 'w':
+		f.kill(f.DeleteWordLeft)
+	default:
+		if !macKeys {
+			return false
+		}
+		switch r {
+		case 'f', 'b', 'd', 'h':
+			return f.Edit(flatte.KeyEvent{Key: macControlKeys[r]})
+		case 't':
+			f.clampCursor()
+			f.ClearSelection()
+			if value, at, ok := transposed(f.Value, f.Cursor); ok {
+				f.setValue(value)
+				f.Cursor = at
+			}
+		case 'y':
+			if f.killed != "" {
+				f.InsertText(f.killed)
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// kill runs del and keeps what it deleted for ⌃Y.
+func (f *TextField) kill(del func()) {
+	before := f.Value
+	del()
+	if gone := removedText(before, f.Value); gone != "" {
+		f.killed = gone
+	}
+}
+
 func (f *TextField) SetCursor(cursor int) {
 	f.Cursor = cursor
 	f.clampCursor()
@@ -374,13 +426,20 @@ func (f *TextField) startSelection() {
 	}
 }
 
+func (f *TextField) setValue(value string) {
+	if f.Value != value {
+		f.history.changed()
+	}
+	f.Value = value
+}
+
 func (f *TextField) deleteSelection() bool {
 	start, end, ok := f.Selection()
 	if !ok {
 		f.ClearSelection() // a collapsed selection must not outlive an edit
 		return false
 	}
-	f.Value = f.Value[:start] + f.Value[end:]
+	f.setValue(f.Value[:start] + f.Value[end:])
 	f.Cursor = start
 	f.ClearSelection()
 	return true
@@ -431,7 +490,7 @@ func prevGraphemeBoundary(s string, pos int) int {
 	state := -1
 	rest := s
 	at := 0
-	for len(rest) > 0 && at < pos {
+	for rest != "" && at < pos {
 		var cluster string
 		cluster, rest, _, state = uniseg.StepString(rest, state)
 		next := at + len(cluster)
@@ -450,7 +509,7 @@ func nextGraphemeBoundary(s string, pos int) int {
 	state := -1
 	rest := s
 	at := 0
-	for len(rest) > 0 {
+	for rest != "" {
 		var cluster string
 		cluster, rest, _, state = uniseg.StepString(rest, state)
 		next := at + len(cluster)
@@ -473,7 +532,7 @@ func wordClusters(s string) []textCluster {
 	state := -1
 	rest := s
 	at := 0
-	for len(rest) > 0 {
+	for rest != "" {
 		cluster, next, _, nextState := uniseg.StepString(rest, state)
 		end := at + len(cluster)
 		clusters = append(clusters, textCluster{
@@ -544,15 +603,21 @@ func nextWordBoundary(s string, pos int) int {
 }
 
 // HandleMouse applies pointer editing for the input laid out with id. It
-// handles normal/Shift placement and drag, double-click word selection,
-// triple-click SelectAll, and the native clear affordance. It reports
-// whether the event belonged to this field. Apps still own focus policy.
+// handles normal/Shift placement and drag, double-click word selection
+// (a drag extends it by words), triple-click SelectAll, and the native
+// clear affordance. A release, or a motion with no button down, ends a
+// drag wherever it lands. It reports whether the event belonged to this
+// field. Apps still own focus policy.
 func (f *TextField) HandleMouse(id string, e flatte.MouseEvent) bool {
+	if f.mouseSelecting && dragEnds(e) {
+		f.mouseSelecting = false
+		return e.Target == id
+	}
 	if e.Target != id || e.Button != flatte.MouseLeft {
 		return false
 	}
 	if e.Action == flatte.MousePress && e.Clear {
-		f.Value = ""
+		f.setValue("")
 		f.SetCursor(0)
 		f.mouseSelecting = false
 		return true

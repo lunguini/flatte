@@ -25,11 +25,14 @@ const (
 	// TextMeta is secondary information beside or under a name: paths,
 	// counts, a row's second line (Meta, secondary color).
 	TextMeta
-	// TextStrong is body text that needs weight: the active tab, a
-	// selected row's name, a setting's name.
+	// TextStrong is body text that needs weight: a setting's name, for example.
 	TextStrong
 	// TextPageTitle is a page's one heading (PageTitle).
 	TextPageTitle
+	// TextCode is code outside an editor: a completion's names and
+	// signatures, a symbol. A GUI sets it in the theme's code font at the
+	// code size (theme.TypeScale.Code); a terminal draws it as body text.
+	TextCode
 )
 
 // TextStyle is a role plus optional overrides applied on top of it. Nil
@@ -49,6 +52,10 @@ type TextStyle struct {
 	Leading float64
 
 	Bold, Italic, Underline, Strikethrough bool
+	// Font is a font family to set the text in ("": the role's), as a
+	// font picker shows each family in itself. A GUI falls back to its
+	// own choice for a family it does not have; terminals ignore it.
+	Font string
 }
 
 // Render returns text styled for a terminal. It is the single definition of
@@ -60,7 +67,7 @@ func (s TextStyle) Render(text string) string {
 // zero reports whether s sets nothing. (Colors are interfaces, which ==
 // would panic on for an uncomparable implementation.)
 func (s TextStyle) zero() bool {
-	return s.Role == TextBody && s.Color == ColorDefault && s.Size == 0 && s.Leading == 0 && s.Fg == nil && s.Bg == nil && !s.Bold && !s.Italic && !s.Underline && !s.Strikethrough
+	return s.Role == TextBody && s.Color == ColorDefault && s.Size == 0 && s.Leading == 0 && s.Font == "" && s.Fg == nil && s.Bg == nil && !s.Bold && !s.Italic && !s.Underline && !s.Strikethrough
 }
 
 func (s TextStyle) lipgloss() lipgloss.Style {
@@ -105,6 +112,8 @@ func (s TextStyle) lipgloss() lipgloss.Style {
 // width breaks), in cells in the terminal and in the font in a GUI. A
 // wrapping Label fills the width on an Auto width, and its Auto height is
 // its wrapped line count at the width it gets.
+// Align positions every line within the text box: left (zero/AlignStart),
+// centered (AlignCenter), or right (AlignEnd). It does not change wrapping.
 //
 // Runs makes it rich text: when set, the label's text is the runs' text in
 // order, each in its own Style (a run with a zero Style takes the Label's),
@@ -122,19 +131,135 @@ type Label struct {
 	Runs       []Run
 	Selectable bool
 	// Truncate ends a line too long for the label's box in "…", in the
-	// terminal and a GUI (instead of clipping it); not with Wrap. A Tooltip
-	// can show the whole text.
+	// terminal and a GUI (instead of clipping it); not with Wrap. In a
+	// window, text cut off scrolls while the pointer rests on it, and its
+	// tooltip has it whole.
 	Truncate bool
+	// KeepEnd is how many bytes at the end of the text a cut-off line keeps,
+	// after the "…" (a file's extension: "agentli….go"); in a box too narrow
+	// for that the text is cut at its end as usual. One line only.
+	KeepEnd int
 	// HoverFg is the native foreground color while the pointer rests over
 	// this named label. It colors the whole label, including Runs; nil keeps
 	// the label's normal and per-run colors. Terminals ignore it.
 	HoverFg color.Color
+	// Align places each line within the label's text box. AlignStart and the
+	// zero value are left aligned; AlignCenter and AlignEnd center or right
+	// align every line, including wrapped lines.
+	Align Align
+	// Reserve makes an Auto-width label at least as wide as each of these
+	// texts would be (a run with a zero Style in the label's), while it
+	// shows its own: give every row's name the others' and the columns
+	// after the names line up. One line; not with Wrap.
+	Reserve []Run
 }
 
 // Run is a span of a Label's text in a style of its own.
 type Run struct {
 	Text  string
 	Style TextStyle
+	// ID makes this run's visible text a pointer target. Its hit rectangles
+	// follow wrapping, clipping, and the host's text layout.
+	ID string
+}
+
+type runCellHit struct {
+	id   string
+	rect Rect
+}
+
+// runCellHits returns the visible cell rectangles of ID'd runs in l. The
+// layout mirrors renderRuns: spaces dropped at a wrap do not take part in a
+// hit, while a run's remaining cells are split at each visual line.
+func (l Label) runCellHits(r Rect, align Align) []runCellHit {
+	if len(l.Runs) == 0 {
+		return nil
+	}
+	content := r.insetBy(l.insetSides())
+	plain := l.plain()
+	if l.Wrap {
+		plain = wrapCells(plain, content.W)
+	} else if l.Truncate && content.W > 0 && ansi.StringWidth(plain) > content.W {
+		// Truncated runs have synthetic ellipses (and possibly a kept tail),
+		// whose source run is ambiguous. They have no reliable run hit map.
+		return nil
+	}
+	runs := l.runs()
+	if len(runs) == 0 {
+		return nil
+	}
+	lines := strings.Split(plain, "\n")
+	lineWidths := make([]int, len(lines))
+	for i, line := range lines {
+		lineWidths[i] = ansi.StringWidth(line)
+	}
+	line, x := 0, alignCellOffset(align, content.W, lineWidths[0])
+	var hits []runCellHit
+	var pos runAt
+	for _, ch := range plain {
+		run, src, ok := nextRunRune(runs, &pos)
+		for ok && src != ch && src == ' ' {
+			pos.i += utf8.RuneLen(src)
+			run, src, ok = nextRunRune(runs, &pos)
+		}
+		width := ansi.StringWidth(string(ch))
+		if ch == '\n' {
+			if ok && src == ch {
+				pos.i++
+			}
+			line++
+			if line < len(lines) {
+				x = alignCellOffset(align, content.W, lineWidths[line])
+			}
+			continue
+		}
+		if ok && src == ch {
+			if id := runs[run].ID; id != "" && width > 0 {
+				hit := runCellHit{id: id, rect: Rect{X: content.X + x, Y: content.Y + line, W: width, H: 1}}
+				if len(hits) > 0 {
+					last := &hits[len(hits)-1]
+					if last.id == hit.id && last.rect.Y == hit.rect.Y && last.rect.X+last.rect.W == hit.rect.X {
+						last.rect.W += hit.rect.W
+					} else {
+						hits = append(hits, hit)
+					}
+				} else {
+					hits = append(hits, hit)
+				}
+			}
+			pos.i += utf8.RuneLen(ch)
+		}
+		x += width
+	}
+	return hits
+}
+
+type runAt struct{ run, i int }
+
+func nextRunRune(runs []Run, pos *runAt) (int, rune, bool) {
+	for pos.run < len(runs) && pos.i >= len(runs[pos.run].Text) {
+		pos.run++
+		pos.i = 0
+	}
+	if pos.run >= len(runs) {
+		return 0, 0, false
+	}
+	r, _ := utf8.DecodeRuneInString(runs[pos.run].Text[pos.i:])
+	return pos.run, r, true
+}
+
+func alignCellOffset(align Align, width, textWidth int) int {
+	if textWidth >= width {
+		return 0
+	}
+	switch align {
+	case AlignCenter:
+		return (width - textWidth) / 2
+	case AlignEnd:
+		return width - textWidth
+	default:
+		return 0
+	}
 }
 
 // runs is the label's text as runs with their styles resolved: Runs, or
@@ -157,7 +282,7 @@ func (l Label) runs() []Run {
 // cased is text as its role shows it: captions in upper case, in every
 // renderer (so a GUI measures what it draws).
 func cased(text string, s TextStyle) string {
-	if s.Role == TextCaption {
+	if s.upper() {
 		return strings.ToUpper(text)
 	}
 	return text
@@ -241,7 +366,30 @@ func (l Label) Size() (Size, Size) {
 	if l.Wrap && l.W.Kind == SizeAuto {
 		w = Grow(1)
 	}
+	if w.Kind == SizeContent {
+		inset := l.insetSides().horiz()
+		for _, r := range l.reserved() {
+			w.Value = max(w.Value, satAdd(ansi.StringWidth(r.Text), inset))
+		}
+	}
 	return w, h
+}
+
+// reserved is Reserve with each run's text cased and style resolved as
+// its runs are; nil for a label that does not reserve (Wrap, a set width).
+func (l Label) reserved() []Run {
+	if len(l.Reserve) == 0 || l.Wrap || l.W.Kind != SizeAuto {
+		return nil
+	}
+	out := make([]Run, len(l.Reserve))
+	for i, r := range l.Reserve {
+		if r.Style.zero() {
+			r.Style = l.Style
+		}
+		r.Text = cased(r.Text, r.Style)
+		out[i] = r
+	}
+	return out
 }
 
 func (l Label) Render(r Rect) string {
@@ -253,13 +401,42 @@ func (l Label) Render(r Rect) string {
 	if w := r.insetBy(l.insetSides()).W; l.Truncate && !l.Wrap && w > 0 {
 		lines := strings.Split(out, "\n")
 		for i, ln := range lines {
-			if ansi.StringWidth(ln) > w {
-				lines[i] = ansi.Truncate(ln, w, "…")
+			if ansi.StringWidth(ln) <= w {
+				continue
 			}
+			if tail := TruncatedTail(l.plain(), l.KeepEnd); tail != "" && len(lines) == 1 && ansi.StringWidth(tail)+2 <= w {
+				n := ansi.StringWidth(ln)
+				lines[i] = ansi.Truncate(ln, w-ansi.StringWidth(tail), "…") + ansi.Cut(ln, n-ansi.StringWidth(tail), n)
+				continue
+			}
+			lines[i] = ansi.Truncate(ln, w, "…")
 		}
 		out = strings.Join(lines, "\n")
 	}
+	out = alignCellLines(out, r.insetBy(l.insetSides()).W, l.Align)
 	return fillBox(out, r, l.padSides(), l.box())
+}
+
+func alignCellLines(text string, width int, align Align) string {
+	if align != AlignCenter && align != AlignEnd {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if offset := alignCellOffset(align, width, ansi.StringWidth(line)); offset > 0 {
+			lines[i] = strings.Repeat(" ", offset) + line
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// TruncatedTail is the end of text a cut-off line keeps: its last keep
+// bytes, "" when they are no part of it (or all).
+func TruncatedTail(text string, keep int) string {
+	if keep <= 0 || keep >= len(text) || !utf8.RuneStart(text[len(text)-keep]) || strings.Contains(text, "\n") {
+		return ""
+	}
+	return text[len(text)-keep:]
 }
 
 // wrapHeight is a wrapping Label's Auto height in cells at a rect width

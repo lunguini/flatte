@@ -109,3 +109,54 @@ func TestFrameThemeSwitchesLive(t *testing.T) {
 		t.Fatalf("after clearing: accent %v", got)
 	}
 }
+
+// A graphical driver whose frames set a theme leaves terminal cells as it
+// found them once closed.
+func TestClosedGraphicalDriverLeavesCellsUnthemed(t *testing.T) {
+	teal := theme.Pair{Light: theme.Hex("#0e7468"), Dark: theme.Hex("#4fd1c0")}
+	mine := theme.Default().With(theme.Seeds{Accent: &teal})
+	r, g, _, _ := teal.Dark.RGBA()
+	tealCells := fmt.Sprintf("38;2;%d;%d", r>>8, g>>8)
+	label := layout.Label{Text: "x", Style: layout.TextStyle{Color: layout.ColorAccent}}
+	gui := flatest.StartWith(flatte.App[struct{}]{State: &struct{}{}, View: func(*struct{}, flatte.RenderContext) flatte.Frame {
+		return flatte.Frame{Theme: &mine, Root: label}
+	}}, flatest.Options{Width: 4, Height: 1, Graphical: true})
+	gui.Frame()
+	gui.Close()
+	term := flatest.StartWith(flatte.App[struct{}]{State: &struct{}{}, View: func(*struct{}, flatte.RenderContext) flatte.Frame {
+		return flatte.Frame{Root: label}
+	}}, flatest.Options{Width: 4, Height: 1})
+	defer term.Close()
+	if f := term.Frame(); strings.Contains(f.Content, tealCells) {
+		t.Fatalf("a closed graphical driver's theme still paints cells: %q", f.Content)
+	}
+}
+
+// Drivers side by side each paint cells in their own theme only, in any
+// order, as parallel tests run them.
+func TestDriversPaintCellsInTheirOwnTheme(t *testing.T) {
+	teal := theme.Pair{Light: theme.Hex("#0e7468"), Dark: theme.Hex("#4fd1c0")}
+	mine := theme.Default().With(theme.Seeds{Accent: &teal})
+	r, g, _, _ := teal.Dark.RGBA()
+	tealCells := fmt.Sprintf("38;2;%d;%d", r>>8, g>>8)
+	app := func(th *theme.Theme) flatte.App[struct{}] {
+		return flatte.App[struct{}]{State: &struct{}{}, View: func(*struct{}, flatte.RenderContext) flatte.Frame {
+			return flatte.Frame{Theme: th, Root: layout.Label{Text: "x", Style: layout.TextStyle{Color: layout.ColorAccent}}}
+		}}
+	}
+	themed := flatest.StartWith(app(&mine), flatest.Options{Width: 4, Height: 1})
+	defer themed.Close()
+	gui := flatest.StartWith(app(&mine), flatest.Options{Width: 4, Height: 1, Graphical: true})
+	defer gui.Close()
+	plain := flatest.StartWith(app(nil), flatest.Options{Width: 4, Height: 1})
+	defer plain.Close()
+	for range 3 {
+		if f := themed.Frame(); !strings.Contains(f.Content, tealCells) {
+			t.Fatalf("a themed driver's cells lost its theme: %q", f.Content)
+		}
+		gui.Frame()
+		if f := plain.Frame(); strings.Contains(f.Content, tealCells) {
+			t.Fatalf("another driver's theme painted these cells: %q", f.Content)
+		}
+	}
+}

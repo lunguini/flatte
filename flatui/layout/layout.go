@@ -26,6 +26,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/lunguini/flatte/theme"
 )
 
 // --- Geometry types ---
@@ -70,7 +72,7 @@ func (r Rect) Inset(n int) Rect {
 
 // insetBy shrinks r by a per-side inset.
 func (r Rect) insetBy(s sides) Rect {
-	return Rect(insetOf[int](cells{}, rect[int](r), sidesOf[int]{s.top, s.right, s.bottom, s.left}))
+	return Rect(insetOf[int](cells{}, rect[int](r), sidesOf[int](s)))
 }
 
 func (r Rect) Contains(x, y int) bool { return containsOf[int](cells{}, rect[int](r), x, y) }
@@ -117,41 +119,112 @@ const (
 	// terminal reads a height as one line and a width as the token's
 	// regular points in columns. Otherwise it behaves like SizeFixed.
 	SizeToken
+
+	// SizeSteps is a length in layout steps (Value steps), as Pad and Gap
+	// are: a GUI reads it at its Metrics.Step on either axis, so density
+	// restyles it; a terminal reads a step as a cell. Otherwise it behaves
+	// like SizeFixed.
+	SizeSteps
 )
 
 // Token names a design-system length (theme.Sizes) for SizeToken.
 type Token int
 
 const (
-	TokenRow     Token = iota + 1 // list, tree and tab rows (24pt regular)
-	TokenControl                  // buttons, fields, segmented controls (28)
-	TokenBar                      // pane headers, tab strips, toolbars (36)
-	TokenHeader                   // the window header strip (44)
+	TokenRow          Token = iota + 1 // list, tree and tab rows (26pt regular)
+	TokenControl                       // buttons, fields, segmented controls (34)
+	TokenBar                           // pane headers, toolbars (42)
+	TokenHeader                        // the window header strip (48)
+	TokenIcon                          // an icon's width in rows, tabs and buttons (16)
+	TokenMenuRow                       // popover and menu rows (30)
+	TokenMenuInset                     // a popover list's inset from its edges (6)
+	TokenControlInset                  // a control's label inset from its sides (12)
+	TokenCheck                         // a checkbox's or a radio's square (14)
+	TokenSwitchWidth                   // a switch's track width (28)
+	TokenSwitchHeight                  // a switch's track height (16)
+	TokenCardInset                     // a card's content inset from its edges (16)
+	TokenCardRowInset                  // a picked card row's content inset in its fill: CardInset − MenuInset (10)
+	TokenTab                           // tab strips (36)
 	tokenEnd
 )
 
-// RowSize, ControlSize, BarSize and HeaderSize are the design system's
-// heights as Sizes (SizeToken).
+// RowSize, ControlSize, BarSize, TabSize and HeaderSize are the design system's
+// heights as Sizes (SizeToken); IconSize is an icon's width.
 func RowSize() Size     { return Size{Kind: SizeToken, Value: int(TokenRow)} }
 func ControlSize() Size { return Size{Kind: SizeToken, Value: int(TokenControl)} }
 func BarSize() Size     { return Size{Kind: SizeToken, Value: int(TokenBar)} }
+func TabSize() Size     { return Size{Kind: SizeToken, Value: int(TokenTab)} }
 func HeaderSize() Size  { return Size{Kind: SizeToken, Value: int(TokenHeader)} }
+func IconSize() Size    { return Size{Kind: SizeToken, Value: int(TokenIcon)} }
 
-// regularPoints is t's regular-density length, the fallback for a backend
-// without Sizes and a terminal's width reading.
-func (t Token) regularPoints() float64 {
+// MenuRowSize is a popover's or menu's row height (theme.Sizes.MenuRow), a
+// line in a terminal.
+func MenuRowSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuRow)} }
+
+// MenuInsetSize is how far a popover's list stands in from its edges
+// (theme.Sizes.MenuInset), nothing in a terminal, whose rows keep to
+// the border.
+func MenuInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenMenuInset)}.Cells(0) }
+
+// ControlInsetSize is how far a control's label stands in from its sides
+// (theme.Sizes.ControlInset), a column in a terminal: the side room of
+// anything that should sit as a control does around its text, such as a
+// card row's content inside its fill.
+func ControlInsetSize() Size {
+	return Size{Kind: SizeToken, Value: int(TokenControlInset)}.Cells(1)
+}
+
+// CardInsetSize is how far a card's content stands in from its edges
+// (theme.Sizes.CardInset) on every side, two columns in a terminal (take
+// .Cells(1) for a line down).
+func CardInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenCardInset)}.Cells(2) }
+
+// CardRowInsetSize is a picked card row's content inset inside its fill:
+// the card inset less the menu inset the fill stands in, so the row's text
+// lands where a plain card's does. A column in a terminal.
+func CardRowInsetSize() Size { return Size{Kind: SizeToken, Value: int(TokenCardRowInset)}.Cells(1) }
+
+// of is t's length in s (0: none).
+func (t Token) of(s theme.Sizes) float64 {
 	switch t {
 	case TokenRow:
-		return 24
+		return s.Row
 	case TokenControl:
-		return 28
+		return s.Control
 	case TokenBar:
-		return 36
+		return s.Bar
+	case TokenTab:
+		return s.Tab
 	case TokenHeader:
-		return 44
+		return s.Header
+	case TokenIcon:
+		return s.Icon
+	case TokenMenuRow:
+		return s.MenuRow
+	case TokenMenuInset:
+		return s.MenuInset
+	case TokenControlInset:
+		return s.ControlInset
+	case TokenCheck:
+		return s.Check
+	case TokenSwitchWidth:
+		return s.SwitchWidth
+	case TokenSwitchHeight:
+		return s.SwitchHeight
+	case TokenCardInset:
+		return s.CardInset
+	case TokenCardRowInset:
+		return max(s.CardInset-s.MenuInset, 0)
 	}
 	return 0
 }
+
+// regularSizes are the design system's regular-density lengths.
+var regularSizes = theme.Default().Size
+
+// regularPoints is t's regular-density length, the fallback for a backend
+// without Sizes and a terminal's width reading.
+func (t Token) regularPoints() float64 { return t.of(regularSizes) }
 
 // PointsPerColumn and PointsPerLine are the nominal terminal cell a
 // terminal reads Points sizes at: the 13pt macOS monospace cell, rounded.
@@ -175,10 +248,41 @@ type Size struct {
 	Kind   SizeKind
 	Value  int
 	Weight float64
+	// Max caps an exact length (Fixed, Points, token, Content) at this many
+	// points; zero is no cap. Set it with AtMost.
+	Max int
+	// cells is the length in a terminal, when hasCells (Cells).
+	cells    int
+	hasCells bool
 }
 
-func Fixed(n int) Size    { return Size{Kind: SizeFixed, Value: max(n, 0)} }
-func Points(n int) Size   { return Size{Kind: SizePoints, Value: max(n, 0)} }
+// Cells gives s another length in a terminal, n cells: a hairline or a
+// half-step gap a GUI draws, which a terminal leaves out (Points(1).Cells(0))
+// or gives a whole line. n < 0 takes the length off again.
+func (s Size) Cells(n int) Size {
+	s.cells, s.hasCells = max(n, 0), n >= 0
+	return s
+}
+
+// AtMost caps s at points: a panel 84 columns wide but never wider than
+// 520pt in a window, where a column's width depends on the font. A
+// terminal reads the cap at PointsPerColumn × PointsPerLine, rounding up.
+// Auto and Grow sizes otherwise ignore it; an aspect Image applies H.Max to
+// its derived Auto height. Points <= 0 removes the cap.
+func (s Size) AtMost(points int) Size {
+	s.Max = max(points, 0)
+	return s
+}
+
+func Fixed(n int) Size  { return Size{Kind: SizeFixed, Value: max(n, 0)} }
+func Points(n int) Size { return Size{Kind: SizePoints, Value: max(n, 0)} }
+
+// Steps is n layout steps, the unit of Pad and Gap, on either axis: equal
+// room across and down in a window, where a column and a line are not
+// the same size (a card's inset: Steps(2) beside its content,
+// Steps(2).Cells(1) above and below it, so a terminal's taller line is
+// not doubled).
+func Steps(n int) Size    { return Size{Kind: SizeSteps, Value: max(n, 0)} }
 func Grow(w float64) Size { return normalizeSize(Size{Kind: SizeGrow, Weight: w}) }
 func Auto() Size          { return Size{Kind: SizeAuto} }
 
@@ -189,10 +293,11 @@ func Auto() Size          { return Size{Kind: SizeAuto} }
 // behave as Auto. Consumers normalize as well as constructors because callers
 // can author Size values directly.
 func normalizeSize(s Size) Size {
+	s.Max = max(s.Max, 0)
 	switch s.Kind {
 	case SizeAuto:
 		return s
-	case SizeFixed, SizeContent, SizePoints:
+	case SizeFixed, SizeContent, SizePoints, SizeSteps:
 		s.Value = max(s.Value, 0)
 		return s
 	case SizeToken:
@@ -272,6 +377,12 @@ type NodeBase struct {
 	// (the innermost node with one); the terminal ignores it.
 	Tooltip string
 
+	// Access describes the node to assistive technology (VoiceOver) where
+	// its kind does not: a row, a tab or a menu item's role, a label for
+	// an icon. Most nodes need none (see AccessAuto); the terminal
+	// ignores it.
+	Access Access
+
 	// Anchor places an Overlay next to the node with this ID instead of
 	// centered on the frame: just below it and left-aligned to it, above
 	// it when there is no room below, kept inside the frame — for a
@@ -281,6 +392,14 @@ type NodeBase struct {
 	// edge a few points below it.
 	Anchor string
 
+	// Beside places an anchored Overlay beside its Anchor instead of below
+	// it: its top level with the anchor's, on the anchor's right, or on
+	// its left when only that side has room (else the side with more),
+	// kept inside the frame — a completion list's documentation. Its
+	// height is its own (measured, or H). A bordered overlay's drawn
+	// border sits half a border's band from the anchor's edge.
+	Beside bool
+
 	// NoPadding disables a GUI host's default component padding. Explicit
 	// Pad/PadTop/PadRight/PadBottom/PadLeft still apply. Terminals ignore it.
 	NoPadding bool
@@ -289,10 +408,46 @@ type NodeBase struct {
 	// horizontal, 4pt vertical) when default padding is enabled. Explicit
 	// Pad fields or NoPadding override it. Terminal geometry is unchanged.
 	ItemPadding bool
+
+	// PanePadding is a pane body's inset (a file tree, a list under a
+	// PaneHeader): one layout step on every side in a GUI, so the first
+	// row's selection sits as far from the header as from the sides; one
+	// column left and right in a terminal, which cannot spare the rows.
+	// A PadTop, PadRight, PadBottom or PadLeft replaces only its own
+	// side's inset (more room above a list keeps the pane's sides); Pad
+	// replaces every side.
+	PanePadding bool
+
+	// At places an Overlay with its top-left this far from the frame's
+	// top-left, or from its Anchor's when that is laid out, instead of
+	// centered or below the Anchor: a dragged item under the pointer, a
+	// preview over part of a pane. It is in columns and lines, fractional
+	// where the backend has points (a terminal rounds down), and the layer
+	// is kept inside the frame. A bordered overlay is not pulled toward its
+	// anchor. Placed on a laid-out Anchor, its Grow and Auto lengths share
+	// the anchor's size instead of the frame's: Grow(1) covers the anchor,
+	// sized in the frame it is drawn in.
+	At *Point
+
+	// Over places an anchored Overlay over its Anchor instead of below
+	// it: centered on it across and level with its top, at its own size,
+	// kept inside the frame — a search field that opens into its results,
+	// the panel taking the field's place. A bordered overlay's drawn
+	// border sits on the anchor's top edge. Beside wins over Over.
+	Over bool
 }
 
 func (n NodeBase) noPadding() bool   { return n.NoPadding }
 func (n NodeBase) itemPadding() bool { return n.ItemPadding }
+
+// panePadding reports a PanePadding that Pad does not override; its
+// explicit sides (paneSides) replace the pane inset only on their side.
+func (n NodeBase) panePadding() bool { return n.PanePadding && n.Pad == 0 }
+
+// paneSides is the sides a PanePadding node sets itself (0: the pane's).
+func (n NodeBase) paneSides() sides {
+	return sides{top: nonNegative(n.PadTop), right: nonNegative(n.PadRight), bottom: nonNegative(n.PadBottom), left: nonNegative(n.PadLeft)}
+}
 
 func (n NodeBase) tooltip() string { return n.Tooltip }
 
@@ -328,7 +483,9 @@ const (
 // InsetY draws all of that InsetY points inside the node's rect, top and
 // bottom, in a GUI — a gap between the rows of a list without changing
 // their layout (clicks in the gap still reach the node); terminals ignore
-// it.
+// it. InsetRight likewise stops it that many points short of the node's
+// right side: a gutter beside a card, in the card's node, for what its rows
+// put outside it (a setting's reset).
 //
 // Fill is a background by theme role, for when Background is nil: a GUI
 // paints the current theme's color for the role and follows the system's
@@ -357,11 +514,57 @@ type Box struct {
 	// border): a window shows a resize pointer along its axis over it. It
 	// draws nothing; the app moves the border on MouseMotion.
 	Resize Resize
+	// ReportLeave sends the app a LeaveEvent when the pointer leaves the
+	// named box (a window; terminals do not). It draws nothing.
+	ReportLeave bool
 	// Edge is a GUI's accent bar along one side of the box, the theme's
 	// focus stroke thick in its Accent: an active tab's top, a current
 	// row's marker. Terminals draw nothing for it; mark the node another
 	// way there (bold, a glyph).
 	Edge Side
+	// EdgeFill is the Edge band's color role (FillNone: the Accent), for a
+	// mark that must not read as focus: FillBorder for the active tab of a
+	// pane without focus.
+	EdgeFill Fill
+	// Flat squares the two corners along one side of a Round box in a
+	// GUI: SideBottom rounds only the top corners, for a tab or a tab bar
+	// standing on the panel below it. Its hover wash and Edge follow the
+	// same shape. Terminals draw every box square.
+	Flat Side
+	// Tight gives a Round box the theme's control radius in a GUI, as a
+	// Flat one has, instead of the larger a plain box takes: a pane among
+	// tabs. Terminals draw every box square.
+	Tight bool
+	// Wash is a translucent color role laid over the box's Fill (and its
+	// Edge), in the same shape: FillInactive sets back a background tab on
+	// whatever ground it has. A terminal composes it into the background.
+	Wash Fill
+	// Pill rounds a Round box's ends fully in a GUI, its hover wash too: a
+	// circle when it is square, as a small round button. Terminals draw
+	// every box square.
+	Pill bool
+	// InsetRight: see InsetY.
+	InsetRight float64
+	// InsetX draws the box that many points inside the node's rect left
+	// and right, as InsetY does top and bottom: a selection inset from a
+	// card's sides while the row keeps its width. Terminals ignore it.
+	InsetX float64
+	// Focused rings the box as a GUI rings a focused control: the focus
+	// of a control made of several nodes (a segmented control's track),
+	// one ring around all of it. The controls inside it draw no ring of
+	// their own in a GUI; in a terminal, which draws nothing for it, they
+	// keep their focus look.
+	Focused bool
+	// Bleed draws the box, and takes the pointer, that far past the
+	// node's rect on its left and right (a Points, Steps or token Size,
+	// such as ControlInsetSize; nothing in a terminal), so a box that is
+	// invisible at rest (a quiet button's, an action's, a list row's) keeps
+	// its ink on the node's own edges, lined up with the text above and
+	// below it, while its hover, press, selection and on fills reach out
+	// into the gutter around it. The node gives up as much of its side
+	// padding (a Button its inset), so its box keeps its size. Leave room
+	// for it beside the node. Terminals ignore it.
+	Bleed Size
 }
 
 // Side is one side of a box (Box.Edge).
@@ -461,6 +664,16 @@ func (s sides) clampTo(width, height int) sides {
 // padSides is the node's padding per side: symmetric Pad plus the per-side
 // extras (border excluded).
 func (n NodeBase) padSides() sides {
+	if n.panePadding() {
+		s := n.paneSides()
+		if s.right == 0 {
+			s.right = 1
+		}
+		if s.left == 0 {
+			s.left = 1
+		}
+		return s
+	}
 	pad := max(n.Pad, 0)
 	return sides{
 		top:    satAdd(pad, nonNegative(n.PadTop)),
@@ -600,13 +813,6 @@ type childContainer interface {
 	IsHorizontal() bool
 }
 
-func getChildren(n Node) []Node {
-	if c, ok := n.(childContainer); ok {
-		return c.GetChildren()
-	}
-	return nil
-}
-
 // --- Solve (for hit-testing) ---
 
 // Solve returns the id→rect geometry for a tree without painting. It is the
@@ -630,17 +836,6 @@ func SolveWithDiagnostics(root Node, width, height int) (map[string]Rect, []Dupl
 
 // --- Overlay helpers ---
 
-func findOverlays(n Node) []Node {
-	var result []Node
-	if o, ok := n.(interface{ IsOverlay() bool }); ok && o.IsOverlay() {
-		result = append(result, n)
-	}
-	for _, c := range getChildren(n) {
-		result = append(result, findOverlays(c)...)
-	}
-	return result
-}
-
 func isOverlay(n Node) bool {
 	o, ok := n.(interface{ IsOverlay() bool })
 	return ok && o.IsOverlay()
@@ -656,6 +851,36 @@ func getAnchor(n Node) string {
 }
 
 func (n NodeBase) anchor() string { return n.Anchor }
+
+func getAt(n Node) *Point {
+	if a, ok := n.(interface{ at() *Point }); ok {
+		return a.at()
+	}
+	return nil
+}
+
+func (n NodeBase) at() *Point { return n.At }
+
+func (n NodeBase) beside() bool { return n.Beside }
+
+func (n NodeBase) over() bool { return n.Over }
+
+func getOver(n Node) bool {
+	if b, ok := n.(interface{ over() bool }); ok {
+		return b.over()
+	}
+	return false
+}
+
+func getBeside(n Node) bool {
+	if b, ok := n.(interface{ beside() bool }); ok {
+		return b.beside()
+	}
+	return false
+}
+
+// Point is a position in columns and lines (NodeBase.At).
+type Point struct{ X, Y float64 }
 
 func getID(n Node) string {
 	if ider, ok := n.(interface{ GetID() string }); ok {

@@ -1,9 +1,10 @@
 package window
 
 import (
+	"testing"
+
 	"github.com/lunguini/flatte"
 	"github.com/lunguini/flatte/flatui/layout"
-	"testing"
 )
 
 func TestWindowDefaultPaddingFieldAndCaret(t *testing.T) {
@@ -32,7 +33,7 @@ func TestWindowDefaultPaddingFieldAndCaret(t *testing.T) {
 		}
 	}
 	outer := s.Rects["field"]
-	if input.Field != outer || input.Rect.X != outer.X+8 || input.Rect.Y != outer.Y+4 || input.Rect.H != outer.H-8 {
+	if input.Field != outer || input.Rect.X != outer.X+12 || input.Rect.Y != outer.Y+4 || input.Rect.H != outer.H-8 {
 		t.Fatalf("field/content mismatch: %+v outer %v", input, outer)
 	}
 	fl := darkTheme.layoutField(input, "")
@@ -78,7 +79,7 @@ func TestWindowDefaultPaddingFieldAndCaret(t *testing.T) {
 		h.mouse(x, outer.Y+outer.H/2, flatte.MouseLeft, flatte.MouseRelease, 0)
 	}
 
-	if !region(img, layout.PointRect{X: outer.X + outer.W/2, Y: outer.Y, W: 1, H: 2}, 2, toColor(darkTheme.caret), 40) {
+	if !region(img, layout.PointRect{X: outer.X + outer.W/2, Y: outer.Y, W: 1, H: 2}, 2, toColor(darkTheme.lk.focus), 40) {
 		t.Fatal("padded field bezel was clipped away")
 	}
 	if !region(img, input.Rect, 2, toColor(darkTheme.text), 40) {
@@ -104,10 +105,14 @@ func TestNativeRegularControlsUseThemeHeight(t *testing.T) {
 			layout.Input{NodeBase: layout.NodeBase{ID: "bare"}, Bare: true},
 		}}
 		scene := layout.LayoutScene(root, 300, 300, m)
-		for _, id := range []string{"button", "field", "toggle", "icon"} {
+		for _, id := range []string{"button", "field", "icon"} {
 			if scene.Rects[id].H != minimum {
 				t.Errorf("height %v %s %v", minimum, id, scene.Rects[id])
 			}
+		}
+		// A toggle is boxless: its line's height, not a control's.
+		if scene.Rects["toggle"].H >= minimum {
+			t.Errorf("height %v toggle %v: a toggle takes no control room", minimum, scene.Rects["toggle"])
 		}
 		if r := scene.Rects["icon"]; r.W != r.H {
 			t.Fatalf("icon is not square: %v", r)
@@ -138,11 +143,13 @@ func TestNativeButtonAndFieldPaintAlignedBezels(t *testing.T) {
 	}
 	m := metrics()
 	s := layout.LayoutScene(root(), 40*m.Column, 4*m.Line, m)
+	// The first pixel row that is the control's, not the ground: a filled
+	// bezel's edge.
 	firstBorder := func(id string) int {
 		r := s.Rects[id]
 		x := int((r.X + r.W/2) * 2)
 		for y := 0; y < int(r.H*2); y++ {
-			if near(img.At(x, int(r.Y*2)+y), toColor(darkTheme.border), 40) {
+			if !near(img.At(x, int(r.Y*2)+y), toColor(darkTheme.bg), 3) {
 				return y
 			}
 		}

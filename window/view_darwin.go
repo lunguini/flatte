@@ -1,7 +1,7 @@
 package window
 
 import (
-	"slices"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -24,16 +24,26 @@ type windowState struct {
 	id   string
 	view objc.ID
 	// focused and closeRequested report the window becoming key and the
-	// user asking to close it (nil: closing is not asked about).
+	// user asking to close it; closeRequested returns whether the app
+	// answers (the window stays open), nil or false: it closes.
 	focused        func()
-	closeRequested func()
+	closeRequested func() bool
+	// declared is the app's Window for it as last applied (applied: once
+	// it has been).
+	declared flatte.Window
+	applied  bool
 	// follow re-resolves th from the system appearance (dark) as it
-	// changes; set when Options has no Theme.
+	// changes; set when Options does not pin a theme or appearance.
 	follow, dark bool
-	// translucent leaves the window's background to the blur behind it;
-	// hideTitle has the content under the title bar, its strip dragging the
-	// window where nothing is.
-	translucent, hideTitle bool
+	// asked is the appearance the frames fix the window in (unknown: the
+	// system's), applied while follow.
+	asked flatte.Appearance
+	// glass, above 0, is the window's translucency level: its background
+	// lies over the blur behind it at glassOpacity. hideTitle has the
+	// content under the title bar, its strip dragging the window where
+	// nothing is.
+	glass     float64
+	hideTitle bool
 	// design is the app's design system (flatte.WithTheme; nil: the
 	// default), followed across appearance switches.
 	design *ds.Theme
@@ -51,38 +61,117 @@ type windowState struct {
 	caretOK bool
 	extra   []CGRect // further carets, last drawn (they blink with caret)
 	wheel   wheelAccumulator
+	across  wheelAccumulator // sideways
 	// caretMoved is when the caret last moved; blink redraws at its next
 	// blink phase.
 	caretMoved time.Time
 	blink      *time.Timer
-	// frame redraws the next frame of a fade or an animated icon.
+	// frame redraws the next frame of an animated icon or a tooltip due;
+	// pace draws frames on the display's refresh (link: its display link,
+	// nil without one).
 	frame *time.Timer
-	// tooltip is the view's tooltip now.
-	tooltip string
+	pace  *pacer
+	link  *vsync
+	// drawn is the frame the view shows (nil: repaint it all next);
+	// prepared, the one a refresh rendered for drawRect: to paint.
+	drawn, prepared *drawnFrame
+	// cursor is the pointer shape the view shows (see showPointer);
+	// inside, that the pointer is over the view.
+	cursor pointer
+	inside bool
+	// cursorWrites counts the times the cursor was written (tests watch
+	// that a still pointer writes it once).
+	cursorWrites int
+	// moved: the pointer has moved over the view since it entered, so the
+	// host knows where it rests (followPointer).
+	moved bool
 }
 
-// showPointer sets the pointer shape and the view's tooltip.
-func (st *windowState) showPointer(view objc.ID, shape pointer, tooltip string) {
-	name := "arrowCursor"
+// The view is the only owner of the window's cursor. AppKit's own cursor
+// rects are switched off for the window (makeWindow): they put the arrow
+// back whenever they were rebuilt or applied with a stale rect, which fought
+// the shape the pointer asked for, so a pointer over buttons strobed between
+// shapes. What is left is one writer, applyCursor, which writes the cursor
+// only when it is not the one the pointer last asked for (cursor), so a
+// redraw, a tick or an unmoved pointer writes nothing. It runs from the
+// pointer events, from every drawn frame while the pointer is over the view
+// (a layout may move under it), and from cursorUpdate: and mouseEntered:,
+// where AppKit says the pointer came back into the view and the cursor is
+// written whatever the last one was.
+
+// showPointer shows shape, and keeps it as the view's cursor. Tooltips are
+// drawn by the view (withTip): AppKit's view tooltip shows only on entering
+// the view, and the whole frame is one view. AppKit may still apply a
+// cursor of its own after the event that set one returns (a cursor update
+// as the run loop turns), so a shape other than the arrow is checked once
+// more when this event is done.
+func (st *windowState) showPointer(shape pointer) {
+	st.cursor = shape
+	st.applyCursor(false)
+	if shape != pointerArrow && st.window != 0 {
+		post(func() {
+			if states[st.view] == st {
+				st.reapplyPointer()
+			}
+		})
+	}
+}
+
+// applyCursor writes the view's cursor: when it is not the current one, or
+// whatever the current one is with force.
+func (st *windowState) applyCursor(force bool) {
+	want := nsCursor(st.cursor)
+	if !force && currentCursor() == want {
+		return
+	}
+	setCursor(want)
+	st.cursorWrites++
+}
+
+// reapplyPointer shows the view's cursor again while the pointer is over
+// the view, after anything that may have reset it.
+func (st *windowState) reapplyPointer() {
+	if st.inside {
+		st.applyCursor(false)
+	}
+}
+
+// followPointer shows the shape the frame just drawn gives the pointer
+// where it rests: a layout that moved under a still pointer (a splitter
+// dragged, a pane shown) changes the cursor without a mouse move. Before
+// the host knows where the pointer is, it shows the view's cursor again.
+func (st *windowState) followPointer() {
+	if !st.inside {
+		return
+	}
+	if st.moved {
+		shape, _ := st.ui.refreshPointer()
+		st.showPointer(shape)
+		return
+	}
+	st.reapplyPointer()
+}
+
+// nsCursor is shape's system cursor.
+func nsCursor(shape pointer) objc.ID { return class("NSCursor").Send(sel(cursorName(shape))) }
+
+// cursorName is the NSCursor class method for shape.
+func cursorName(shape pointer) string {
 	switch shape {
 	case pointerHand:
-		name = "pointingHandCursor"
+		return "pointingHandCursor"
 	case pointerText:
-		name = "IBeamCursor"
+		return "IBeamCursor"
 	case pointerResizeColumns:
-		name = "resizeLeftRightCursor"
+		return "resizeLeftRightCursor"
 	case pointerResizeRows:
-		name = "resizeUpDownCursor"
+		return "resizeUpDownCursor"
+	case pointerGrab:
+		return "openHandCursor"
+	case pointerGrabbing:
+		return "closedHandCursor"
 	}
-	class("NSCursor").Send(sel(name)).Send(sel("set"))
-	if tooltip != st.tooltip {
-		st.tooltip = tooltip
-		var tip objc.ID
-		if tooltip != "" {
-			tip = nsString(tooltip)
-		}
-		view.Send(sel("setToolTip:"), tip)
-	}
+	return "arrowCursor"
 }
 
 // caretBlink is a caret blink phase, as macOS fields blink.
@@ -98,12 +187,17 @@ const (
 	animateFrame = time.Second / 30
 )
 
-// frameIn redraws the window after d, for an animation's next frame.
+// frameIn redraws the window after d, for an animation's next frame: at
+// the next refresh when d is no longer than one.
 func (st *windowState) frameIn(d time.Duration) {
+	if d <= fadeFrame && st.link != nil {
+		st.requestFrame()
+		return
+	}
 	redraw := func() {
 		post(func() {
 			if states[st.view] == st {
-				st.view.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		})
 	}
@@ -119,7 +213,7 @@ func (st *windowState) blinkIn(d time.Duration) {
 	redraw := func() {
 		post(func() {
 			if states[st.view] == st {
-				st.view.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		})
 	}
@@ -142,11 +236,14 @@ func stateOf(view objc.ID) *windowState { return states[view] }
 // it and stops its blink timer.
 func register(st *windowState) {
 	states[st.view], byWindow[st.window] = st, st
+	st.startPacing()
 }
 
 func unregister(st *windowState) {
 	delete(states, st.view)
 	delete(byWindow, st.window)
+	dropAccess(st)
+	st.stopPacing()
 	if st.effect != 0 {
 		st.effect.Send(sel("release"))
 		st.effect = 0
@@ -165,22 +262,60 @@ func isDark(view objc.ID) bool {
 	return strings.Contains(name, "Dark")
 }
 
-// setTranslucent puts the window's view over the blur, or takes it out,
-// as the frames ask.
-func (st *windowState) setTranslucent(on bool) {
-	if on == st.translucent || states[st.view] != st {
+// nativeAppearance is the appearance AppKit should apply to the window:
+// frame overrides are honored while following the system, and fixed options
+// keep their theme's own appearance.
+func (st *windowState) nativeAppearance() flatte.Appearance {
+	if st.follow {
+		return st.asked
+	}
+	return st.th.appearance
+}
+
+// effectiveAppearanceChanged adopts an AppKit appearance before the next
+// draw. A fixed option or the last frame's explicit appearance wins over a
+// system change.
+func (st *windowState) effectiveAppearanceChanged(dark bool) bool {
+	if !st.follow || (st.asked != flatte.AppearanceUnknown && st.asked.Dark() != dark) || st.dark == dark {
+		return false
+	}
+	st.dark = dark
+	st.th = newTheme(themeFor(nil, dark, st.design))
+	st.drawn = nil // every color may change
+	st.ui.setAppearance(st.th.appearance)
+	return true
+}
+
+// setTranslucent puts the window's view over the blur at level, or takes
+// it out (0), as the frames ask; a new level repaints the whole view.
+func (st *windowState) setTranslucent(level float64) {
+	if level == st.glass || states[st.view] != st {
 		return // done meanwhile, or the window closed
 	}
-	st.translucent = on
-	if on {
+	was, on := st.glass > 0, level > 0
+	st.glass = level
+	st.drawn = nil
+	switch {
+	case on == was:
+	case on:
 		if st.effect == 0 {
 			b := objc.Send[CGRect](st.view, sel("bounds"))
 			st.effect = newEffect(b.Size.Width, b.Size.Height)
 		}
-		putBehind(st.window, st.view, st.effect, st.dark)
-	} else {
+		putBehind(st.window, st.view, st.effect, st.nativeAppearance())
+	default:
 		takeOut(st.window, st.view)
 	}
+	st.view.Send(sel("setNeedsDisplay:"), true)
+}
+
+// fixAppearance has the window light or dark, its chrome included, or
+// following the system (unknown). Its view then redraws in it.
+func (st *windowState) fixAppearance(a flatte.Appearance) {
+	if states[st.view] != st {
+		return // the window closed
+	}
+	st.window.Send(sel("setAppearance:"), appearanceObject(a))
 	st.view.Send(sel("setNeedsDisplay:"), true)
 }
 
@@ -207,7 +342,7 @@ func registerViewClass() (objc.Class, error) {
 			objc.GetClass("NSView"),
 			[]*objc.Protocol{objc.GetProtocol("NSTextInputClient")},
 			nil,
-			viewMethods(),
+			append(viewMethods(), accessViewMethods()...),
 		)
 	})
 	return viewClass, viewClassErr
@@ -223,6 +358,20 @@ func eventMods(event objc.ID) flatte.Mod {
 	return macMods(objc.Send[uint](event, sel("modifierFlags")))
 }
 
+// pointerMoved delivers a move without a button (or the pointer entering
+// the view) and shows the pointer shape there.
+func pointerMoved(self objc.ID, _ objc.SEL, event objc.ID) {
+	if st := stateOf(self); st != nil {
+		st.inside, st.moved = true, true
+		p := location(self, event)
+		ftrace("mouseMoved %.0f,%.0f", p.X, p.Y)
+		st.ui.mouse(p.X, p.Y, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
+		shape, _ := st.ui.hover(p.X, p.Y)
+		st.showPointer(shape)
+		ftrace("mouseMoved handled")
+	}
+}
+
 func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(objc.ID, objc.SEL, objc.ID) {
 	return func(self objc.ID, _ objc.SEL, event objc.ID) {
 		if st := stateOf(self); st != nil {
@@ -230,7 +379,7 @@ func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(obj
 			// Under a hidden title bar, a press on nothing in the strip is
 			// the title bar's: it drags the window, and a double click
 			// zooms it.
-			if st.hideTitle && button == flatte.MouseLeft && action == flatte.MousePress && p.Y < st.titleH && st.ui.hit(p.X, p.Y) == "" {
+			if st.hideTitle && button == flatte.MouseLeft && action == flatte.MousePress && p.Y < st.titleH && st.ui.bare(p.X, p.Y) {
 				if objc.Send[int](event, sel("clickCount")) == 2 {
 					st.window.Send(sel("performZoom:"), objc.ID(0))
 				} else {
@@ -239,8 +388,52 @@ func mouseHandler(button flatte.MouseButton, action flatte.MouseAction) func(obj
 				return
 			}
 			st.ui.mouseClicks(p.X, p.Y, button, action, eventMods(event), objc.Send[int](event, sel("clickCount")))
+			// AppKit sends no mouseMoved: while a button is held, so the
+			// frame's pointer is applied here.
+			if shape, ok := st.ui.pointerAfter(p.X, p.Y, action); ok {
+				st.showPointer(shape)
+			}
 		}
 	}
+}
+
+// otherMouseHandler is mouseHandler for the buttons past the right one,
+// told apart by their number (otherButton); one with no MouseButton is
+// dropped.
+func otherMouseHandler(action flatte.MouseAction) func(objc.ID, objc.SEL, objc.ID) {
+	return func(self objc.ID, cmd objc.SEL, event objc.ID) {
+		if button := otherButton(objc.Send[int](event, sel("buttonNumber"))); button != flatte.MouseNone {
+			mouseHandler(button, action)(self, cmd, event)
+		}
+	}
+}
+
+// otherButton is AppKit's buttonNumber past the right button as a
+// MouseButton: 2 the middle one, 3 and 4 a mouse's back and forward side
+// buttons (as browsers number them); MouseNone for any other.
+func otherButton(n int) flatte.MouseButton {
+	switch n {
+	case 2:
+		return flatte.MouseMiddle
+	case 3:
+		return flatte.MouseBack
+	case 4:
+		return flatte.MouseForward
+	}
+	return flatte.MouseNone
+}
+
+// swipeButton is a trackpad's page swipe (swipeWithEvent:, deltaX ±1) as
+// the side button it stands for: a swipe left (+1) goes back and a swipe
+// right (-1) forward, as in Safari; MouseNone for a vertical swipe.
+func swipeButton(dx float64) flatte.MouseButton {
+	switch {
+	case dx > 0:
+		return flatte.MouseBack
+	case dx < 0:
+		return flatte.MouseForward
+	}
+	return flatte.MouseNone
 }
 
 // commandKeys maps the editing commands input methods send through
@@ -285,58 +478,23 @@ func viewMethods() []objc.MethodDef {
 		}},
 		{Cmd: sel("acceptsFirstResponder"), Fn: func(objc.ID, objc.SEL) bool { return true }},
 		{Cmd: sel("viewDidChangeEffectiveAppearance"), Fn: func(self objc.ID, _ objc.SEL) {
+			if st := stateOf(self); st != nil {
+				st.effectiveAppearanceChanged(isDark(self))
+			}
 			self.Send(sel("setNeedsDisplay:"), true)
 		}},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: func(objc.ID, objc.SEL, objc.ID) bool { return true }},
 		// The window moves only where the title bar would be (above).
 		{Cmd: sel("mouseDownCanMoveWindow"), Fn: func(objc.ID, objc.SEL) bool { return false }},
 		{Cmd: sel("drawRect:"), Fn: func(self objc.ID, _ objc.SEL, _ CGRect) {
+			if st := stateOf(self); st != nil {
+				st.drawView()
+			}
+		}},
+		// Opaque unless translucent: AppKit then draws nothing behind it.
+		{Cmd: sel("isOpaque"), Fn: func(self objc.ID, _ objc.SEL) bool {
 			st := stateOf(self)
-			if st == nil {
-				return
-			}
-			if st.follow {
-				if dark := isDark(self); dark != st.dark {
-					st.dark, st.th = dark, newTheme(themeFor(nil, dark, st.design))
-				}
-			}
-			if st.hideTitle {
-				placeTitleButtons(st.window, st.titleH)
-			}
-			b := objc.Send[CGRect](self, sel("bounds"))
-			st.ui.resize(b.Size.Width, b.Size.Height)
-			st.ui.setAppearance(st.th.appearance)
-			scene := st.ui.render()
-			ctx := uintptr(class("NSGraphicsContext").Send(sel("currentContext")).Send(sel("CGContext")))
-			scale := objc.Send[float64](st.window, sel("backingScaleFactor"))
-			p := &painter{ctx: ctx, m: st.m, th: st.th, marked: st.marked, scale: scale, translucent: st.translucent}
-			p.presentation = st.ui.presentation()
-			p.draw(scene, b.Size.Width, b.Size.Height)
-			switch {
-			case p.moving:
-				st.frameIn(fadeFrame)
-			case p.animated:
-				st.frameIn(animateFrame)
-			}
-			if c := st.ui.frameCursor(); c != nil {
-				p.clip = layout.PointRect{W: b.Size.Width, H: b.Size.Height}
-				p.caretAt(float64(c.X)*st.m.Column, float64(c.Y)*st.m.Line, st.m.Line, st.th.font(fontKey{mono: true}))
-			}
-			if p.caretOK || len(p.extra) > 0 {
-				now := time.Now()
-				if !st.caretOK || p.caret != st.caret || !slices.Equal(p.extra, st.extra) {
-					st.caretMoved = now // a moved caret shows at once
-				}
-				if caretOn(now.Sub(st.caretMoved)) {
-					p.paintCaret()
-				}
-				st.blinkIn(caretBlink - now.Sub(st.caretMoved)%caretBlink)
-			}
-			st.caret, st.caretOK, st.extra = p.caret, p.caretOK, p.extra
-			st.setTitle(st.ui.frameTitle())
-			if on := st.always || st.ui.frameTranslucent(); on != st.translucent {
-				post(func() { st.setTranslucent(on) }) // not while drawing
-			}
+			return st != nil && st.glass == 0
 		}},
 		{Cmd: sel("keyDown:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			st := stateOf(self)
@@ -361,17 +519,32 @@ func viewMethods() []objc.MethodDef {
 			// Text, through the input context so input methods see it.
 			self.Send(sel("interpretKeyEvents:"), class("NSArray").Send(sel("arrayWithObject:"), event))
 		}},
-		{Cmd: sel("mouseMoved:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+		{Cmd: sel("mouseMoved:"), Fn: pointerMoved},
+		{Cmd: sel("mouseEntered:"), Fn: func(self objc.ID, cmd objc.SEL, event objc.ID) {
+			pointerMoved(self, cmd, event)
 			if st := stateOf(self); st != nil {
-				p := location(self, event)
-				shape, tip := st.ui.hover(p.X, p.Y)
-				st.showPointer(self, shape, tip)
+				st.applyCursor(true) // back in the view: whatever was there is not ours
 			}
 		}},
-		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
+		{Cmd: sel("cursorUpdate:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if st := stateOf(self); st != nil {
-				shape, tip := st.ui.hover(-1, -1)
-				st.showPointer(self, shape, tip)
+				st.inside = true // AppKit asks only while the pointer is over the view
+				st.applyCursor(true)
+			}
+		}},
+		{Cmd: sel("mouseExited:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+			if st := stateOf(self); st != nil {
+				st.inside, st.moved = false, false
+				st.ui.mouse(-1, -1, flatte.MouseNone, flatte.MouseMotion, eventMods(event))
+				shape, _ := st.ui.hover(-1, -1)
+				st.showPointer(shape)
+			}
+		}},
+		{Cmd: sel("flagsChanged:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+			if st := stateOf(self); st != nil {
+				st.ui.modifiers(eventMods(event))
+				shape, _ := st.ui.refreshPointer()
+				st.showPointer(shape)
 			}
 		}},
 		{Cmd: sel("mouseDown:"), Fn: mouseHandler(flatte.MouseLeft, flatte.MousePress)},
@@ -379,18 +552,34 @@ func viewMethods() []objc.MethodDef {
 		{Cmd: sel("mouseDragged:"), Fn: mouseHandler(flatte.MouseLeft, flatte.MouseMotion)},
 		{Cmd: sel("rightMouseDown:"), Fn: mouseHandler(flatte.MouseRight, flatte.MousePress)},
 		{Cmd: sel("rightMouseUp:"), Fn: mouseHandler(flatte.MouseRight, flatte.MouseRelease)},
-		{Cmd: sel("otherMouseDown:"), Fn: mouseHandler(flatte.MouseMiddle, flatte.MousePress)},
-		{Cmd: sel("otherMouseUp:"), Fn: mouseHandler(flatte.MouseMiddle, flatte.MouseRelease)},
+		{Cmd: sel("otherMouseDown:"), Fn: otherMouseHandler(flatte.MousePress)},
+		{Cmd: sel("otherMouseUp:"), Fn: otherMouseHandler(flatte.MouseRelease)},
+		{Cmd: sel("swipeWithEvent:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
+			st := stateOf(self)
+			button := swipeButton(objc.Send[float64](event, sel("deltaX")))
+			if st == nil || button == flatte.MouseNone {
+				return
+			}
+			p, mod := location(self, event), eventMods(event)
+			st.ui.mouseClicks(p.X, p.Y, button, flatte.MousePress, mod, 1)
+			st.ui.mouseClicks(p.X, p.Y, button, flatte.MouseRelease, mod, 1)
+		}},
 		{Cmd: sel("scrollWheel:"), Fn: func(self objc.ID, _ objc.SEL, event objc.ID) {
 			st := stateOf(self)
 			if st == nil {
 				return
 			}
 			dy := objc.Send[float64](event, sel("scrollingDeltaY"))
+			dx := objc.Send[float64](event, sel("scrollingDeltaX"))
 			if !objc.Send[bool](event, sel("hasPreciseScrollingDeltas")) {
 				dy *= st.m.Line // whole lines from a notched wheel
+				dx *= st.m.Column
 			}
 			p := location(self, event)
+			if math.Abs(dx) > math.Abs(dy) { // one way at a time: a swipe is never quite straight
+				st.ui.scrollAcross(p.X, p.Y, dx, &st.across, eventMods(event))
+				return
+			}
 			st.ui.scrollPoints(p.X, p.Y, dy, &st.wheel, eventMods(event))
 		}},
 
@@ -418,7 +607,7 @@ func viewMethods() []objc.MethodDef {
 		{Cmd: sel("setMarkedText:selectedRange:replacementRange:"), Fn: func(self objc.ID, _ objc.SEL, text objc.ID, _, _ NSRange) {
 			if st := stateOf(self); st != nil {
 				st.marked = plainString(text)
-				self.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		}},
 		{Cmd: sel("unmarkText"), Fn: func(self objc.ID, _ objc.SEL) {
@@ -442,7 +631,7 @@ func viewMethods() []objc.MethodDef {
 				for _, ev := range textKeys(plainString(text)) {
 					st.ui.key(ev)
 				}
-				self.Send(sel("setNeedsDisplay:"), true)
+				st.requestFrame()
 			}
 		}},
 		{Cmd: sel("characterIndexForPoint:"), Fn: func(objc.ID, objc.SEL, CGPoint) uint { return nsNotFound }},

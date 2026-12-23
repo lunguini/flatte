@@ -59,7 +59,7 @@ node "$repo_root/testdata/run_browser_test.cjs" "$(go env GOROOT)/lib/wasm/wasm_
 
 (
 	cd "$repo_root/window"
-	GOOS=js GOARCH=wasm go test -c -run '^(TestSupportedMatchesWindowBuild|TestBrowserWindowSupported|TestCanvasHostConformance|TestCanvasFontsLoadBeforeCanvasStarts)$' -o "$tmp_root/go/window.test.wasm" .
+	GOOS=js GOARCH=wasm go test -c -run '^(TestSupportedMatchesWindowBuild|TestBrowserWindowSupported|TestCanvasHostConformance|TestCanvasFontsLoadBeforeCanvasStarts|TestCanvasPrefersColorSchemeChangeRepaintsAndKeepsFrameTheme|TestCanvasDoesNotWatchSystemWhenAppearanceIsFixed)$' -o "$tmp_root/go/window.test.wasm" .
 )
 node "$repo_root/testdata/run_browser_test.cjs" "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$tmp_root/go/window.test.wasm" window-test
 

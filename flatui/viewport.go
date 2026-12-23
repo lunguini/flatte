@@ -9,7 +9,9 @@ import (
 )
 
 // Viewport is a scrollable window over content. The app owns it (like
-// TextField): no goroutines, no key policy. Feed it content with one of the
+// TextField): no goroutines; Handle gives it a native scroll view's keys
+// and wheel, and the movement methods are there for an app that binds its
+// own. Feed it content with one of the
 // Set* methods, size it with SetSize, scroll it with the movement methods
 // (see below), and render the visible slice with View. View returns a plain
 // string, so the widget works under alt-screen or inline rendering alike —
@@ -30,6 +32,8 @@ type Viewport struct {
 	// scroll that ended there): Adopt keeps it there as the line count
 	// changes.
 	pinned bool
+	wheel  float64 // a trackpad's part lines, for Handle
+	bar    barDrag // the scroll bar held, for Handle
 }
 
 // contentSuffix names the content node of an adopted viewport's Layout:

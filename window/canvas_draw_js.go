@@ -33,6 +33,7 @@ type canvasImage struct {
 }
 
 type canvasPainter struct {
+	lk         look
 	ctx        js.Value
 	theme      Theme
 	text       canvasTextLayout
@@ -43,27 +44,32 @@ type canvasPainter struct {
 	scale      float64
 	now        time.Time
 	animated   bool
+	scrolling  bool // cut-off text under the pointer is on the move
 	layer      layout.PointRect
 	inLayer    bool
 	gen        uint64
 	images     map[image.Image]*canvasImage
 	invalidate func()
+	// covers are the opaque overlay layers of the frame drawn: the
+	// frame's cursor, drawn after it, stays under them.
+	covers []layout.PointRect
 }
 
 func newCanvasPainter(ctx js.Value, th Theme) *canvasPainter {
 	th = th.over(Dark())
 	txt := canvasTextLayout{ctx: ctx, theme: th}
-	p := &canvasPainter{ctx: ctx, theme: th, text: txt, metrics: txt.metrics(), scale: 1, images: map[image.Image]*canvasImage{}}
+	p := &canvasPainter{ctx: ctx, theme: th, lk: th.look(), text: txt, metrics: txt.metrics(), scale: 1, images: map[image.Image]*canvasImage{}}
 	return p
 }
 
 func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres presentation) {
-	p.pres, p.now, p.animated = pres, time.Now(), false
+	p.pres, p.now, p.animated, p.scrolling = pres, time.Now(), false, false
 	p.gen++
 	p.ctx.Set("globalAlpha", 1)
 	p.ctx.Set("filter", "none")
 	p.ctx.Call("clearRect", 0, 0, width, height)
 	p.fillRect(layout.PointRect{W: width, H: height}, p.theme.Background)
+	p.covers = p.covers[:0]
 	for i, item := range scene.Ops {
 		switch op := item.(type) {
 		case layout.LayerOp:
@@ -73,10 +79,13 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 					raised = box.Rect == op.Rect
 				}
 			}
-			if !raised {
+			if !raised && !op.SeeThrough {
 				p.fillRect(op.Rect, p.theme.Background)
 			}
 			p.layer, p.inLayer = op.Rect, true
+			if !op.SeeThrough {
+				p.covers = append(p.covers, op.Rect)
+			}
 		case layout.BoxOp:
 			p.withClip(op.Clip, func() { p.box(op) })
 		case layout.TextOp:
@@ -100,7 +109,7 @@ func (p *canvasPainter) draw(scene layout.Scene, width, height float64, pres pre
 			if p.caretOn {
 				p.withClip(op.Clip, func() {
 					p.fill(p.theme.Accent)
-					p.ctx.Call("fillRect", op.Cell.X, op.Cell.Y, 1.5, op.Cell.H)
+					p.glowing(func() { p.ctx.Call("fillRect", op.Cell.X, op.Cell.Y, 1.5, op.Cell.H) })
 				})
 			}
 		}
@@ -123,16 +132,23 @@ func (p *canvasPainter) drawCursor(cursor flatte.Cursor) {
 			c = cursor.Style.Color
 		}
 	}
+	r, alpha := layout.PointRect{X: x, Y: y, W: w, H: h}, 0.45
 	switch shape {
 	case flatte.CursorShapeBar:
-		p.fillRect(layout.PointRect{X: x, Y: y, W: 2, H: h}, c)
+		r, alpha = layout.PointRect{X: x, Y: y, W: 2, H: h}, 1
 	case flatte.CursorShapeUnderline:
-		p.fillRect(layout.PointRect{X: x, Y: y + h - 2, W: w, H: 2}, c)
-	default:
-		p.ctx.Set("globalAlpha", 0.45)
-		p.fillRect(layout.PointRect{X: x, Y: y, W: w, H: h}, c)
-		p.ctx.Set("globalAlpha", 1)
+		r, alpha = layout.PointRect{X: x, Y: y + h - 2, W: w, H: 2}, 1
 	}
+	// Under the overlays drawn over the frame, as a darwin window's caret.
+	clip := r
+	for _, cover := range p.covers {
+		clip = uncovered(clip, r, cover)
+	}
+	p.withClip(clip, func() {
+		p.ctx.Set("globalAlpha", alpha)
+		p.fillRect(r, c)
+		p.ctx.Set("globalAlpha", 1)
+	})
 }
 
 func (p *canvasPainter) close() {
@@ -156,7 +172,7 @@ func canvasColor(c color.Color) string {
 }
 
 func (p *canvasPainter) roleColor(style layout.TextStyle) rgba {
-	style = resolveStyle(style, p.theme.palette(), p.theme.typeScale())
+	style = style.Look(p.theme.palette(), p.theme.typeScale()).Style
 	return roleRGBA(style, rgbaOf(p.theme.Text), rgbaOf(p.theme.Subtle), rgbaOf(p.theme.Title))
 }
 
@@ -190,6 +206,26 @@ func (p *canvasPainter) roundedPath(r layout.PointRect, radius float64) {
 	p.ctx.Call("lineTo", r.X, r.Y+rad)
 	p.ctx.Call("arcTo", r.X, r.Y, r.X+rad, r.Y, rad)
 	p.ctx.Call("closePath")
+}
+
+// lifted runs fill under a soft shadow when the theme lifts controls with
+// one (a white control on a light page).
+func (p *canvasPainter) lifted(fill func()) {
+	if !p.theme.look().shadowed {
+		fill()
+		return
+	}
+	p.shadowed(fill)
+}
+
+// shadowed runs fill under the lift shadow.
+func (p *canvasPainter) shadowed(fill func()) {
+	p.ctx.Call("save")
+	p.ctx.Set("shadowColor", fmt.Sprintf("rgba(0,0,0,%g)", liftShadowAlpha))
+	p.ctx.Set("shadowBlur", liftShadowBlur)
+	p.ctx.Set("shadowOffsetY", liftShadowY)
+	fill()
+	p.ctx.Call("restore")
 }
 
 func (p *canvasPainter) fillRounded(r layout.PointRect, radius float64, c color.Color) {
@@ -233,6 +269,12 @@ func canvasSelectionRadius(r layout.PointRect, th Theme) float64 {
 }
 
 func canvasBoxFillRadius(box layout.Box, r layout.PointRect, th Theme) float64 {
+	if box.Pill { // a round button
+		return max(min(r.W/2, r.H/2), 0)
+	}
+	if box.Flat != layout.SideNone || box.Tight { // a tab or pane: the control radius
+		return max(min(th.look().radius, r.W/2, r.H/2), 0)
+	}
 	if box.Backdrop != nil {
 		return canvasBoxRadius(r, true)
 	}
@@ -242,9 +284,29 @@ func canvasBoxFillRadius(box layout.Box, r layout.PointRect, th Theme) float64 {
 	return canvasBoxRadius(r, false)
 }
 
+// fillBox fills a Round box's shape: rounded, with Box.Flat's side square.
+func (p *canvasPainter) fillBox(box layout.Box, r layout.PointRect, c color.Color) {
+	rad := canvasBoxFillRadius(box, r, p.theme)
+	ext, ok := flatExtend(r, box.Flat, rad)
+	if !ok {
+		p.fillRounded(r, rad, c)
+		return
+	}
+	p.ctx.Call("save")
+	p.ctx.Call("beginPath")
+	p.ctx.Call("rect", r.X, r.Y, r.W, r.H)
+	p.ctx.Call("clip")
+	p.fillRounded(ext, rad, c)
+	p.ctx.Call("restore")
+}
+
 func (p *canvasPainter) box(op layout.BoxOp) {
+	op.Box = p.lk.selectionBox(op.Box)
 	raised := p.inLayer && op.Rect == p.layer
 	p.inLayer = false
+	if op.Box.Focused { // last, around all of it
+		defer p.ring(op.Rect, canvasBoxFillRadius(op.Box, op.Rect, p.theme))
+	}
 	if bd := op.Box.Backdrop; bd != nil && bd.Source != nil {
 		p.ctx.Call("save")
 		if bd.Opacity > 0 && bd.Opacity < 1 {
@@ -268,19 +330,25 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 	}
 	if op.Box.Border == layout.BorderNone {
 		if hasBG {
-			if op.Box.Round {
-				p.fillRounded(op.Rect, canvasBoxFillRadius(op.Box, op.Rect, p.theme), bg)
-			} else {
+			switch {
+			case op.Box.Round && op.Box.Fill == layout.FillLift && op.Box.Background == nil:
+				p.lifted(func() { p.fillBox(op.Box, op.Rect, bg) })
+			case op.Box.Round:
+				p.fillBox(op.Box, op.Rect, bg)
+			default:
 				p.fillRect(op.Rect, bg)
 			}
 		}
 	} else {
-		in := layout.PointRect{X: op.Rect.X + borderBand/2, Y: op.Rect.Y + borderBand/2, W: max(op.Rect.W-borderBand, 0), H: max(op.Rect.H-borderBand, 0)}
+		in := layout.PointRect{X: op.Rect.X + strokeWidth/2, Y: op.Rect.Y + strokeWidth/2, W: max(op.Rect.W-strokeWidth, 0), H: max(op.Rect.H-strokeWidth, 0)}
 		rad := min(canvasRadius(p.theme, op.Box.Border), in.W/2, in.H/2)
 		if hasBG {
 			p.fillRounded(in, rad, bg)
 		}
-		border := p.theme.Border
+		var border color.Color = p.theme.Border
+		if lk := p.theme.look(); raised && lk.filled && hasBG { // a popover's edge is a hairline
+			border = colorFromRGBA(lk.edge.over(rgbaOf(bg)))
+		}
 		if op.Box.BorderColor != nil {
 			border = op.Box.BorderColor
 		}
@@ -299,7 +367,24 @@ func (p *canvasPainter) box(op layout.BoxOp) {
 		}
 	}
 	if r, ok := edgeRect(op.Rect, op.Box.Edge, p.theme.look().focusWidth); ok {
-		p.fillRect(r, colorFromRGBA(p.theme.look().accent))
+		accent, role := colorFromRGBA(p.theme.look().accent), false
+		if op.Box.EdgeFill != layout.FillNone { // a role instead of the accent
+			if c := p.theme.fillColor(op.Box.EdgeFill); c != nil {
+				accent, role = c, true
+			}
+		}
+		if op.Box.Round { // inside the box's rounded corners
+			p.ctx.Call("save")
+			p.ctx.Call("beginPath")
+			p.ctx.Call("rect", r.X, r.Y, r.W, r.H)
+			p.ctx.Call("clip")
+			p.fillBox(op.Box, op.Rect, accent)
+			p.ctx.Call("restore")
+		} else if !role { // the accent's band fades as accent fills do
+			p.accentFill(r, 0, p.theme.look().accent)
+		} else {
+			p.fillRect(r, accent)
+		}
 	}
 	p.hoverFill(op)
 }
@@ -318,7 +403,7 @@ func (p *canvasPainter) hoverFill(op layout.BoxOp) {
 		c = rgbaOf(op.Box.Hover)
 		c.A *= min(hot+0.5*down, 1.5)
 	}
-	p.fillRounded(op.Rect, canvasBoxFillRadius(op.Box, op.Rect, p.theme), colorFromRGBA(c))
+	p.fillBox(op.Box, op.Rect, colorFromRGBA(c))
 }
 
 func (p *canvasPainter) level(values map[string]float64, id string, on, disabled bool) float64 {
@@ -349,17 +434,21 @@ func (p *canvasPainter) textOp(op layout.TextOp, from, to int) {
 		if selectedFrom < selectedTo {
 			x := rt.width(line.start, selectedFrom)
 			w := rt.width(selectedFrom, selectedTo)
-			p.fillRect(layout.PointRect{X: op.Rect.X + x, Y: line.y, W: w, H: line.pitch}, p.theme.Selection)
+			p.fillRect(layout.PointRect{X: line.x + x, Y: line.y, W: w, H: line.pitch}, p.theme.Selection)
 		}
 		base := line.y + (line.pitch-line.height)/2 + line.ascent
 		end := line.end
-		ellipsis, ellipsisRun := false, 0
-		if op.Truncate && rt.width(line.start, line.end) > op.Rect.W {
-			end, ellipsisRun = rt.truncated(line.span, op.Rect.W)
-			ellipsis = true
+		ellipsis, ellipsisRun, tail := false, 0, line.end
+		x := line.x
+		if w := rt.width(line.start, line.end); op.Truncate && overflows(w, op.Rect.W) {
+			off, more := p.pres.scroll.offset(op, w-op.Rect.W, p.pres.now)
+			p.scrolling = p.scrolling || more
+			if x -= off; off == 0 {
+				end, ellipsisRun, tail = rt.truncatedKeeping(line.span, op.Rect.W, op.KeepEnd)
+				ellipsis = true
+			}
 		}
-		x := op.Rect.X
-		rt.pieces(line.start, end, func(i, a, b int) {
+		piece := func(i, a, b int) {
 			style := rt.runs[i].Style
 			if zeroCanvasStyle(style) {
 				style = op.Style
@@ -371,13 +460,15 @@ func (p *canvasPainter) textOp(op layout.TextOp, from, to int) {
 				}
 			}
 			x += p.textRun(rt.text[a:b], style, rt.fonts[i], x, base, line.y, line.pitch, fg)
-		})
+		}
+		rt.pieces(line.start, end, piece)
 		if ellipsis {
 			style := rt.runs[ellipsisRun].Style
 			if zeroCanvasStyle(style) {
 				style = op.Style
 			}
-			p.textRun("…", style, rt.fonts[ellipsisRun], x, base, line.y, line.pitch, p.roleColor(style))
+			x += p.textRun("…", style, rt.fonts[ellipsisRun], x, base, line.y, line.pitch, p.roleColor(style))
+			rt.pieces(tail, line.end, piece)
 		}
 	}
 }
@@ -418,12 +509,28 @@ func (p *canvasPainter) input(op layout.InputOp) {
 	if !op.Bare {
 		lk := p.theme.look()
 		rad := min(lk.radius, field.H/2)
-		p.fillRounded(field, rad, colorFromRGBA(lk.field))
-		border, width := lk.border, lk.control
+		fill, border, width := lk.fieldLook(op.Focused, false, rgbaOf(p.theme.Text))
 		if op.Focused {
-			border, width = lk.focus, lk.focusWidth
+			p.fillRounded(field, rad, colorFromRGBA(fill))
+		} else { // a lifted control at rest
+			p.lifted(func() { p.fillRounded(field, rad, colorFromRGBA(fill)) })
 		}
-		p.strokeRounded(field, rad, width, colorFromRGBA(border))
+		if op.Focused && lk.filled {
+			halo := lk.focus
+			halo.A *= haloAlpha
+			o := haloWidth / 2
+			p.glowing(func() {
+				p.strokeRounded(layout.PointRect{X: field.X - o, Y: field.Y - o, W: field.W + 2*o, H: field.H + 2*o}, rad+o, haloWidth, colorFromRGBA(halo))
+			})
+		}
+		if width > 0 {
+			stroke := func() { p.strokeRounded(field, rad, width, colorFromRGBA(border)) }
+			if op.Focused && !lk.filled { // an outlined field's focus ring glows (a filled one's halo does)
+				p.glowing(stroke)
+			} else {
+				stroke()
+			}
+		}
 	}
 	p.withClip(intersect(op.Rect, op.Clip), func() { p.inputText(op) })
 }
@@ -443,7 +550,7 @@ func (p *canvasPainter) inputText(op layout.InputOp) {
 		p.ctx.Call("fillText", op.Placeholder, fl.x0, y)
 		if op.Focused && p.caretOn {
 			p.fill(p.theme.Accent)
-			p.ctx.Call("fillRect", fl.x0, y-font.ascent, 1.5, font.ascent+font.descent)
+			p.glowing(func() { p.ctx.Call("fillRect", fl.x0, y-font.ascent, 1.5, font.ascent+font.descent) })
 		}
 		return
 	}
@@ -478,7 +585,7 @@ func (p *canvasPainter) inputText(op layout.InputOp) {
 		if op.Focused && p.caretOn && i == caretRow(fl.rows, fl.at) {
 			cx := left + fl.x(i, fl.at)
 			p.fill(p.theme.Accent)
-			p.ctx.Call("fillRect", cx, base-fl.font.ascent, 1.5, fl.font.ascent+fl.font.descent)
+			p.glowing(func() { p.ctx.Call("fillRect", cx, base-fl.font.ascent, 1.5, fl.font.ascent+fl.font.descent) })
 		}
 	}
 	if op.Clearable {
@@ -612,10 +719,7 @@ func (p *canvasPainter) control(op layout.ControlOp) {
 }
 
 func (p *canvasPainter) dim(c rgba, disabled bool) rgba {
-	if disabled {
-		return mix(c, rgbaOf(p.theme.Background), 0.55)
-	}
-	return c
+	return dimmed(c, rgbaOf(p.theme.Background), disabled)
 }
 
 func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
@@ -633,7 +737,7 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 	}
 	text := p.roleColor(op.Style)
 	if op.Default {
-		fill := mix(lk.accent, lk.accentHot, hot)
+		fill := mix(lk.fill, lk.fillHot, hot)
 		text = lk.onAccent
 		if op.Style.Bg != nil {
 			fill = mix(rgbaOf(op.Style.Bg), rgba{1, 1, 1, 1}, 0.1*hot)
@@ -641,12 +745,30 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		if op.Style.Fg != nil {
 			text = rgbaOf(op.Style.Fg)
 		}
-		p.fillRounded(bez, radius, colorFromRGBA(p.dim(lk.wash(down, down).over(fill), op.Disabled)))
-	} else {
-		if w := lk.wash(hot, down); w.A > 0 {
-			p.fillRounded(bez, radius, colorFromRGBA(w))
+		pressed := lk.wash(down, down).over(fill)
+		if lk.filled {
+			pressed = lk.pressedOver(fill, 0, down)
 		}
-		if !op.Plain {
+		if op.Style.Bg == nil { // the theme's accent: it may fade
+			p.accentFill(bez, radius, p.dim(pressed, op.Disabled))
+		} else {
+			p.fillRounded(bez, radius, colorFromRGBA(p.dim(pressed, op.Disabled)))
+		}
+	} else {
+		switch {
+		case !op.Plain && lk.filled: // lifted, pressed in while down
+			fill := lk.pressedOver(p.secondaryFill(op.Style), hot, down)
+			if op.Disabled {
+				p.fillRounded(bez, radius, colorFromRGBA(p.dim(fill, true)))
+			} else {
+				p.lifted(func() { p.fillRounded(bez, radius, colorFromRGBA(fill)) })
+			}
+		default:
+			if w := lk.wash(hot, down); w.A > 0 {
+				p.fillRounded(bez, radius, colorFromRGBA(p.dim(w, op.Disabled)))
+			}
+		}
+		if !op.Plain && !lk.filled {
 			p.strokeRounded(bez, radius, lk.control, colorFromRGBA(p.dim(lk.border, op.Disabled)))
 		}
 	}
@@ -654,7 +776,7 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		text = mix(text, rgbaOf(p.theme.Title), hot)
 	}
 	switch {
-	case op.Disabled && op.Default:
+	case op.Disabled && (op.Default || lk.filled):
 		text = p.dim(text, true)
 	case op.Disabled:
 		text = lk.disabled
@@ -681,6 +803,9 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 		p.fill(colorFromRGBA(text))
 		p.ctx.Set("textAlign", "start")
 		p.ctx.Call("fillText", op.Label, content.X+(content.W-width)/2, baseline)
+		if shape, ok := menuChevron(op); ok {
+			p.shape(shape, text)
+		}
 	}
 	if op.Focused && !op.Disabled {
 		p.ring(bez, radius)
@@ -692,7 +817,9 @@ func (p *canvasPainter) button(op layout.ControlOp, hot, down float64) {
 func (p *canvasPainter) ring(r layout.PointRect, radius float64) {
 	lk := p.theme.look()
 	o := 1 + lk.focusWidth/2
-	p.strokeRounded(layout.PointRect{X: r.X - o, Y: r.Y - o, W: r.W + 2*o, H: r.H + 2*o}, radius+o, lk.focusWidth, colorFromRGBA(lk.focus))
+	p.glowing(func() {
+		p.strokeRounded(layout.PointRect{X: r.X - o, Y: r.Y - o, W: r.W + 2*o, H: r.H + 2*o}, radius+o, lk.focusWidth, colorFromRGBA(lk.focus))
+	})
 }
 
 func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
@@ -701,18 +828,14 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		r = op.Rect
 	}
 	lk := p.theme.look()
-	cols := 3.0
-	if op.Kind == layout.ControlSwitch {
-		cols = 4
-	}
-	areaW := cols * p.metrics.Column
 	cy := r.Y + r.H/2
 	wash := lk.wash(b2f(hot), b2f(down))
 	var ind layout.PointRect
 	var rad float64
-	box := func(fill rgba) {
+	check, _ := layout.ToggleIndicator(p.metrics.Sizes, layout.ToggleCheckbox)
+	box := func(fill rgba, outline bool) {
 		p.fillRounded(ind, rad, colorFromRGBA(p.dim(wash.over(fill), op.Disabled)))
-		if !op.Checked {
+		if !op.Checked && outline {
 			border := lk.border
 			if hot {
 				border = mix(border, lk.accent, 0.6)
@@ -722,36 +845,46 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 	}
 	switch op.Kind {
 	case layout.ControlSwitch:
-		const w, h = 28.0, 16.0
-		ind, rad = layout.PointRect{X: r.X + (areaW-w)/2, Y: cy - h/2, W: w, H: h}, h/2
+		w, h := layout.ToggleIndicator(p.metrics.Sizes, layout.ToggleSwitch)
+		ind, rad = layout.PointRect{X: r.X, Y: cy - h/2, W: w, H: h}, h/2
 		track, thumb := lk.field, lk.knob
 		if op.Checked {
-			track, thumb = lk.accent, lk.onAccent
+			track, thumb = lk.fill, lk.onAccent
 		}
-		box(track)
-		knob := h - 6
-		kx := ind.X + 3
+		inset := 3.0
+		if lk.filled {
+			inset = switchKnobInset
+			if !op.Checked {
+				track = lk.switchTrack()
+			}
+		}
+		if lk.filled { // a white thumb either way
+			thumb = lk.knob
+		}
+		box(track, !lk.filled)
+		knob := h - 2*inset
+		kx := ind.X + inset
 		if op.Checked {
-			kx = ind.X + w - 3 - knob
+			kx = ind.X + w - inset - knob
 		}
 		p.fillRounded(layout.PointRect{X: kx, Y: cy - knob/2, W: knob, H: knob}, knob/2, colorFromRGBA(p.dim(thumb, op.Disabled)))
 	case layout.ControlRadio:
-		ind, rad = layout.PointRect{X: r.X + (areaW-14)/2, Y: cy - 7, W: 14, H: 14}, 7
+		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, check/2
 		fill := lk.field
 		if op.Checked {
-			fill = lk.accent
+			fill = lk.fill
 		}
-		box(fill)
+		box(fill, true)
 		if op.Checked {
 			p.fillRounded(layout.PointRect{X: ind.X + 4.5, Y: ind.Y + 4.5, W: 5, H: 5}, 2.5, colorFromRGBA(p.dim(lk.onAccent, op.Disabled)))
 		}
 	default:
-		ind, rad = layout.PointRect{X: r.X + (areaW-14)/2, Y: cy - 7, W: 14, H: 14}, lk.check
+		ind, rad = layout.PointRect{X: r.X, Y: cy - check/2, W: check, H: check}, lk.check
 		fill := lk.field
 		if op.Checked {
-			fill = lk.accent
+			fill = lk.fill
 		}
-		box(fill)
+		box(fill, true)
 		if op.Checked {
 			p.ctx.Call("beginPath")
 			p.ctx.Call("moveTo", ind.X+3.5, ind.Y+7.2)
@@ -767,85 +900,105 @@ func (p *canvasPainter) toggle(op layout.ControlOp, hot, down bool) {
 		baseline := r.Y + (r.H-(font.ascent+font.descent))/2 + font.ascent
 		p.ctx.Set("font", font.css)
 		p.fill(colorFromRGBA(p.dim(p.roleColor(op.Style), op.Disabled)))
-		p.ctx.Call("fillText", op.Label, r.X+areaW, baseline)
+		p.ctx.Call("fillText", op.Label, r.X+ind.W+p.metrics.Step, baseline)
 	}
 	if op.Focused && !op.Disabled {
 		p.ring(ind, rad)
 	}
 }
 
-func (p *canvasPainter) shade(c rgba, hot, down bool) rgba {
-	h, d := 0.0, 0.0
-	if hot {
-		h = 1
-	}
-	if down {
-		d = 1
-	}
-	return mix(mix(c, rgba{1, 1, 1, 1}, 0.1*h*(1-d)), rgbaOf(p.theme.Background), 0.25*d)
-}
-
+// slider draws what the AppKit painter does (controls_darwin.go).
 func (p *canvasPainter) slider(op layout.ControlOp, hot, down bool) {
-	r := op.Rect
-	cy := r.Y + r.H/2
-	track := layout.PointRect{X: r.X, Y: cy - 2, W: r.W, H: 4}
-	p.fillRounded(track, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(p.theme.Track), hot, down), op.Disabled)))
-	v := min(max(op.Value, 0), 1)
-	fill := p.theme.Accent
+	lk := p.theme.look()
+	var fill *rgba
 	if op.Fill != nil {
-		fill = op.Fill
+		c := rgbaOf(op.Fill)
+		fill = &c
 	}
-	p.fillRounded(layout.PointRect{X: r.X, Y: cy - 2, W: r.W * v, H: 4}, 2, colorFromRGBA(p.dim(p.shade(rgbaOf(fill), hot, down), op.Disabled)))
-	knobX := r.X + r.W*v
-	p.fillRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, colorFromRGBA(p.dim(rgbaOf(color.White), op.Disabled)))
-	if hot || down {
-		p.strokeRounded(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7, 1, p.theme.Accent)
+	c := lk.sliderColors(rgbaOf(p.theme.Background), rgbaOf(p.theme.Title), fill)
+	sh := sliderShapeOf(op.Rect, op.Value, op.Steps)
+	capR := sliderTrackH / 2
+	bar := func(x1 float64, color rgba) {
+		p.fillRounded(layout.PointRect{X: sh.x0 - capR, Y: sh.cy - capR, W: max(x1-sh.x0, 0) + capR, H: sliderTrackH}, capR, colorFromRGBA(p.dim(color, op.Disabled)))
 	}
+	bar(sh.x1+capR, c.track)
+	bar(sh.kx, c.fill)
+	for _, x := range sh.stops {
+		dot := c.dotOff
+		if x <= sh.kx {
+			dot = c.dotOn
+		}
+		p.fillRounded(layout.PointRect{X: x - sliderDotD/2, Y: sh.cy - sliderDotD/2, W: sliderDotD, H: sliderDotD}, sliderDotD/2, colorFromRGBA(p.dim(dot, op.Disabled)))
+	}
+	knob := layout.PointRect{X: sh.kx - sliderKnobD/2, Y: sh.cy - sliderKnobD/2, W: sliderKnobD, H: sliderKnobD}
+	body := colorFromRGBA(p.dim(lk.wash(b2f(hot), b2f(down)).over(c.knob), op.Disabled))
+	if lk.dark {
+		p.fillRounded(knob, sliderKnobD/2, body)
+	} else {
+		p.shadowed(func() { p.fillRounded(knob, sliderKnobD/2, body) })
+	}
+	p.strokeRounded(layout.PointRect{X: knob.X + 0.5, Y: knob.Y + 0.5, W: knob.W - 1, H: knob.H - 1}, sliderKnobD/2-0.5, 1, colorFromRGBA(p.dim(c.edge, op.Disabled)))
 	if op.Focused && !op.Disabled {
-		p.ring(layout.PointRect{X: knobX - 7, Y: cy - 7, W: 14, H: 14}, 7)
+		p.ring(knob, sliderKnobD/2)
 	}
 }
 
 func (p *canvasPainter) cells(op layout.CellsOp) {
 	defer p.cellsCaret(op)
+	cell := p.metrics.Cell(op.Face)
 	buf := uv.NewScreenBuffer(op.Cols, op.Lines)
 	uv.NewStyledString(op.Content).Draw(buf, buf.Bounds())
 	for y := range op.Lines {
-		top := op.Rect.Y + float64(y)*p.metrics.Line
+		top, _ := op.Row(y, cell)
+		if top >= op.Rect.Y+op.Rect.H { // a line left no room by a taller one above
+			break
+		}
+		split := op.Cols // a run never crosses into a scaled line's scaled columns
+		switch {
+		case op.Prose(y):
+			split = op.ScaleFrom()
+		case op.ScaleAt(y) != 1:
+			split = scaleStart(op, y, cell)
+		}
 		for x := 0; x < op.Cols; {
-			cell := buf.CellAt(x, y)
-			if cell == nil || cell.Width == 0 {
+			c := buf.CellAt(x, y)
+			if c == nil || c.Width == 0 {
 				x++
 				continue
 			}
-			cx := op.Rect.X + float64(x)*p.metrics.Column
-			cw := float64(max(cell.Width, 1)) * p.metrics.Column
-			if g, ok := canvasGridGlyph(cell, cx, top, cw, p.metrics.Line); ok {
-				p.cellShape(g, cell.Style, cx, top, cw)
-				x += max(cell.Width, 1)
+			at, s := op.Cell(x, y, cell)
+			cw := float64(max(c.Width, 1)) * at.W
+			if g, ok := canvasGridGlyph(c, at.X, at.Y, cw, at.H); ok {
+				p.cellShape(g, c.Style, at.X, at.Y, cw, at.H)
+				x += max(c.Width, 1)
 				continue
 			}
-			start, style := x, cell.Style
+			start, style := x, c.Style
+			prose := op.InProse(x, y)
 			var text strings.Builder
 			for x < op.Cols {
-				c := buf.CellAt(x, y)
-				if c == nil || !c.Style.Equal(&style) || c.Width > 1 && x > start {
+				cc := buf.CellAt(x, y)
+				if cc == nil || !cc.Style.Equal(&style) || cc.Width > 1 && x > start || x == split && x > start || op.InProse(x, y) != prose {
 					break
 				}
-				if _, ok := canvasGridGlyph(c, 0, 0, 1, 1); ok {
+				if _, ok := canvasGridGlyph(cc, 0, 0, 1, 1); ok {
 					break
 				}
-				if c.Width == 0 {
+				if cc.Width == 0 {
 					x++
 					continue
 				}
-				text.WriteString(canvasCellText(c))
-				x += max(c.Width, 1)
-				if c.Width > 1 {
+				text.WriteString(canvasCellText(cc))
+				x += max(cc.Width, 1)
+				if cc.Width > 1 {
 					break
 				}
 			}
-			p.cellRun(text.String(), style, op.Rect.X+float64(start)*p.metrics.Column, top, float64(x-start)*p.metrics.Column)
+			if op.Prose(y) && start >= op.ScaleFrom() {
+				p.proseRun(op, text.String(), style, start, x, y, cell, !prose)
+				continue
+			}
+			p.cellRun(text.String(), style, at.X, at.Y, float64(x-start)*at.W, op.Face, at.H, s)
 		}
 	}
 }
@@ -896,36 +1049,55 @@ func (p *canvasPainter) cellFill(c rgba, x, y, w, h float64) {
 	p.ctx.Call("fillRect", x0, y0, x1-x0, y1-y0)
 }
 
-func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64) {
+func (p *canvasPainter) cellRun(text string, style uv.Style, x, y, w float64, face layout.Face, line, scale float64) {
+	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
+	f := p.text.faceFont(face, fontStyle, scale)
+	p.cellRunIn(text, style, x, y, w, line, f, y+(line-(f.ascent+f.descent))/2+f.ascent)
+}
+
+// cellRunIn draws a run of cells w wide in the row of height line at y,
+// its text set in f on baseline base.
+func (p *canvasPainter) cellRunIn(text string, style uv.Style, x, y, w, line float64, f canvasFont, base float64) {
 	fg, bg, hasBG := p.cellColors(style)
 	if hasBG {
-		p.cellFill(bg, x, y, w, p.metrics.Line)
+		p.cellFill(bg, x, y, w, line)
 	}
-	if strings.TrimSpace(text) == "" || style.Attrs&uv.AttrConceal != 0 {
+	if style.Attrs&uv.AttrConceal != 0 {
 		return
 	}
-	family := p.theme.MonoFont
-	if family == "" {
-		family = "ui-monospace, SFMono-Regular, Menlo, monospace"
+	if strings.TrimSpace(text) != "" {
+		p.ctx.Set("font", f.css)
+		p.fill(colorFromRGBA(fg))
+		p.ctx.Call("fillText", text, x, base)
+		if style.Attrs&uv.AttrStrikethrough != 0 {
+			p.ctx.Call("fillRect", x, base-f.ascent*0.35, w, 1)
+		}
 	}
-	fontStyle := layout.TextStyle{Role: layout.TextBody, Bold: style.Attrs&uv.AttrBold != 0, Italic: style.Attrs&uv.AttrItalic != 0}
-	f := p.text.fontFamily(fontStyle, p.theme.FontSize, family)
-	base := y + (p.metrics.Line-(f.ascent+f.descent))/2 + f.ascent
-	p.ctx.Set("font", f.css)
-	p.fill(colorFromRGBA(fg))
-	p.ctx.Call("fillText", text, x, base)
 	if style.Underline != uv.UnderlineNone {
-		p.ctx.Call("fillRect", x, base+max(f.descent*0.35, 1), w, 1)
-	}
-	if style.Attrs&uv.AttrStrikethrough != 0 {
-		p.ctx.Call("fillRect", x, base-f.ascent*0.35, w, 1)
+		// Spaces carry their underline too (a misspelt phrase, a link).
+		under := fg
+		if style.UnderlineColor != nil {
+			under = rgbaOf(p.theme.cellColor(style.UnderlineColor))
+		}
+		p.shape(underlineShape(style.Underline, x, w, base+max(f.descent*0.35, 1), 1, y+line), under)
 	}
 }
 
-func (p *canvasPainter) cellShape(shape cellShape, style uv.Style, x, y, w float64) {
+// proseRun draws cells [from, to) of prose line y (layout.Text.Prose) at
+// the points op places them, in the UI font (code: the code font) at the
+// line's size, on the baseline of the grid's own font.
+func (p *canvasPainter) proseRun(op layout.CellsOp, text string, style uv.Style, from, to, y int, cell layout.CellSize, code bool) {
+	at, s := op.Cell(from, y, cell)
+	end, _ := op.Cell(to, y, cell)
+	f := p.text.proseFont(style.Attrs&uv.AttrBold != 0, style.Attrs&uv.AttrItalic != 0, code, s)
+	grid := p.text.faceFont(op.Face, layout.TextStyle{Role: layout.TextBody}, s)
+	p.cellRunIn(text, style, at.X, at.Y, end.X-at.X, at.H, f, at.Y+(at.H-(grid.ascent+grid.descent))/2+grid.ascent)
+}
+
+func (p *canvasPainter) cellShape(shape cellShape, style uv.Style, x, y, w, h float64) {
 	fg, bg, hasBG := p.cellColors(style)
 	if hasBG {
-		p.cellFill(bg, x, y, w, p.metrics.Line)
+		p.cellFill(bg, x, y, w, h)
 	}
 	if style.Attrs&uv.AttrConceal == 0 {
 		p.shape(shape, fg)
@@ -1062,6 +1234,13 @@ func (p *canvasPainter) cellsCaret(op layout.CellsOp) {
 	if c == nil || !p.caretOn || c.X < 0 || c.Y < 0 || c.X >= op.Cols || c.Y >= op.Lines {
 		return
 	}
+	cell := p.metrics.Cell(op.Face)
+	at, _ := op.Cell(c.X, c.Y, cell)
 	p.fill(p.theme.Accent)
-	p.ctx.Call("fillRect", op.Rect.X+float64(c.X)*p.metrics.Column, op.Rect.Y+float64(c.Y)*p.metrics.Line, 1.5, p.metrics.Line)
+	p.glowing(func() { p.ctx.Call("fillRect", at.X, at.Y, 1.5, at.H) })
+}
+
+// secondaryFill is a filled secondary button's fill (see theme.secondaryFill).
+func (p *canvasPainter) secondaryFill(st layout.TextStyle) rgba {
+	return secondaryFillOf(p.theme.look(), p.theme.palette(), st)
 }

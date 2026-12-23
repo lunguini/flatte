@@ -3,8 +3,11 @@ package flatte
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
+
+	"github.com/lunguini/flatte/flatui/layout"
 )
 
 type sessionRunState struct {
@@ -257,5 +260,42 @@ func TestCellDialogResizeRoutingPreservesHostMenuPolicy(t *testing.T) {
 	browser := newCell(true)
 	if got := routeCellEvent(browser, App[struct{}]{}, resize, ctx); len(got) != 1 || got[0] != resize || browser.menus.isOpen() {
 		t.Fatalf("browser dialog resize route = %v, menu open=%t; want resize delivered and menu closed", got, browser.menus.isOpen())
+	}
+}
+
+// The handler gets its own copy of a LayoutEvent, with every field.
+func TestSessionDeliversTheWholeLayoutEvent(t *testing.T) {
+	type st struct{ got LayoutEvent }
+	s := &st{}
+	session := NewSession(context.Background(), App[st]{State: s, View: func(*st, RenderContext) Frame { return Frame{} }, Handle: func(s *st, ev Event, _ Effects[st]) {
+		if le, ok := ev.(LayoutEvent); ok {
+			s.got = le
+		}
+	}})
+	sent := LayoutEvent{
+		Rects: map[string]layout.Rect{"a": {H: 2}}, Frame: layout.Rect{W: 80, H: 24}, FramePoints: layout.PointRect{W: 640, H: 480}, PointRects: map[string]layout.PointRect{"a": {H: 33}}, Line: 16.5, Window: "w",
+		Faces:        map[layout.Face]layout.CellSize{layout.FaceTerminal: {Column: 9, Line: 21}},
+		MeasureProse: func([]layout.Run, float64) []float64 { return []float64{42} },
+	}
+	// Every field is set, so a field the session drops fails below.
+	v := reflect.ValueOf(sent)
+	for i := range v.NumField() {
+		if v.Field(i).IsZero() {
+			t.Fatalf("sent leaves %s zero", v.Type().Field(i).Name)
+		}
+	}
+	session.Step(StepInput{Events: []Event{sent}})
+	got := s.got
+	if got.MeasureProse == nil || got.MeasureProse(nil, 1)[0] != 42 {
+		t.Fatal("the prose measure was dropped")
+	}
+	got.MeasureProse, sent.MeasureProse = nil, nil // funcs are never DeepEqual
+	if !reflect.DeepEqual(got, sent) {
+		t.Fatalf("got %+v, want %+v", got, sent)
+	}
+	got.Rects["a"] = layout.Rect{}
+	got.Faces[layout.FaceTerminal] = layout.CellSize{}
+	if sent.Rects["a"].H != 2 || sent.Faces[layout.FaceTerminal].Line != 21 {
+		t.Fatal("the handler's maps are the sender's")
 	}
 }

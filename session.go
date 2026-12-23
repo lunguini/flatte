@@ -24,6 +24,7 @@ type HostServices struct {
 	ReadClipboard func()
 	ShowDialog    func(Dialog, func(DialogResult))
 	Notify        func(Notification)
+	Beep          func()
 	Desktop       func(DesktopCommand)
 	// CellSurface enables the shared cell input, layout, dialog, menu, and
 	// secondary-window rules. Graphical hosts leave it false.
@@ -60,7 +61,7 @@ type Session struct {
 	caps          func() Capabilities
 	onExit        func()
 	menus         func() []Menu
-	contextMenu   func(string) []MenuItem
+	contextMenu   func(string, MouseEvent) []MenuItem
 	windows       func() []Window
 	nowPlaying    func() *NowPlaying
 	hasNowPlaying bool
@@ -220,9 +221,15 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		handlerEvent := ev
 		if layout, ok := ev.(LayoutEvent); ok {
 			handlerEvent = LayoutEvent{
-				Rects:      maps.Clone(layout.Rects),
-				PointRects: maps.Clone(layout.PointRects),
-				Window:     layout.Window,
+				Rects:       maps.Clone(layout.Rects),
+				Frame:       layout.Frame,
+				FramePoints: layout.FramePoints,
+				PointRects:  maps.Clone(layout.PointRects),
+				Line:        layout.Line,
+				Faces:       maps.Clone(layout.Faces),
+				Window:      layout.Window,
+
+				MeasureProse: layout.MeasureProse,
 			}
 		}
 		s.trace(ev)
@@ -248,13 +255,18 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		if host.Notify != nil {
 			fx = withHostNotifications(fx, host.Notify)
 		}
+		if host.Beep != nil {
+			fx.beep = host.Beep
+		}
 		if host.Desktop != nil {
 			fx = withHostDesktop(fx, host.Desktop)
 		}
 		s.cellSurface = host.CellSurface
 		s.publishMedia = host.PublishMedia
 	}
-	s.caps = func() Capabilities { return fx.Capabilities() }
+	// A closure, not the method value fx.Capabilities: that would copy fx
+	// now, before the host sets its capabilities.
+	s.caps = func() Capabilities { return fx.Capabilities() } //nolint:gocritic // see above
 	s.onExit = func() {
 		if app.OnExit != nil {
 			app.OnExit(app.State)
@@ -266,11 +278,8 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		}
 		return app.Menus(app.State)
 	}
-	s.contextMenu = func(target string) []MenuItem {
-		if app.ContextMenu == nil {
-			return nil
-		}
-		return app.ContextMenu(app.State, target)
+	s.contextMenu = func(target string, press MouseEvent) []MenuItem {
+		return contextMenuFor(app, target, press)
 	}
 	s.windows = func() []Window {
 		if app.Windows == nil {
@@ -286,7 +295,12 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		return app.NowPlaying(app.State)
 	}
 	s.step = func(input StepInput) StepResult { return stepSession(s, app, s.cell, input) }
+	var reportPanic func(string, any, []byte)
+	if catch != nil {
+		reportPanic = func(in string, value any, stack []byte) { catch.report(Panic{In: in, Value: value, Stack: stack}) }
+	}
 	sessionaccess.Register(s, sessionaccess.Access{
+		ReportPanic:         reportPanic,
 		SetQuitRequests:     func(on bool) { s.quitRequests = on },
 		SetPreciseScrolling: func(on bool) { s.preciseScrolling = on },
 		SetAsync: func(dispatch func(func()), clock sessionaccess.Clock) {
@@ -325,6 +339,7 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 			if config.Notify != nil {
 				fx.notify = func(notification Notification) { config.Notify(notification) }
 			}
+			fx.beep = config.Beep
 			fx.desktop = nil
 			if config.Desktop != nil {
 				fx.desktop = func(command DesktopCommand) { config.Desktop(command) }

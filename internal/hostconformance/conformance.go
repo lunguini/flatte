@@ -107,8 +107,10 @@ func Verify(adapter Adapter, want Expectations) error {
 	if err := d.Wait(func(s Snapshot) bool { return s.Exited }); err != nil {
 		return fmt.Errorf("Quit and OnExit: %w", err)
 	}
-	if !d.Finished() {
-		return fmt.Errorf("Quit did not end the host run")
+	// OnExit runs before the host's Run returns, so the run may still be
+	// unwinding here: wait for it rather than poll once.
+	if err := d.Wait(func(Snapshot) bool { return d.Finished() }); err != nil {
+		return fmt.Errorf("Quit did not end the host run: %w", err)
 	}
 	if got = state.Read(); !got.QuitRequested || !got.Exited {
 		return fmt.Errorf("Quit state = requested:%t exited:%t", got.QuitRequested, got.Exited)

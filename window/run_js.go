@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"math"
 	"strconv"
 	"strings"
 	"syscall/js"
@@ -64,12 +65,15 @@ type canvasPage struct {
 	blinkID                             js.Value
 	blinkFn                             js.Func
 	blinkPending                        bool
-	wheel                               wheelAccumulator
-	originalTitle                       string
-	title                               string
-	style                               js.Value
-	styles                              map[string]string
-	stop                                func()
+	// tipPending is a redraw scheduled for a resting pointer's tooltip.
+	tipPending    bool
+	wheel         wheelAccumulator
+	across        wheelAccumulator // sideways
+	originalTitle string
+	title         string
+	style         js.Value
+	styles        map[string]string
+	stop          func()
 }
 
 func runCanvas(ctx context.Context, session *flatte.Session, opts Options) error {
@@ -255,25 +259,30 @@ func (p *canvasPage) bind() {
 			button = flatte.MouseNone
 		}
 		p.host.surface.mouse(x, y, button, flatte.MouseMotion, canvasModifiers(ev))
-		pointer, tip := p.host.surface.hover(x, y)
+		pointer, _ := p.host.surface.hover(x, y)
 		p.canvas.Get("style").Set("cursor", canvasCursor(pointer))
-		p.canvas.Set("title", tip)
 	})
 	p.listen(p.canvas, "pointerleave", func(ev js.Value) {
 		p.canvas.Get("style").Set("cursor", "default")
-		p.canvas.Set("title", "")
+		p.host.surface.mouse(-1, -1, flatte.MouseNone, flatte.MouseMotion, canvasModifiers(ev))
 		p.host.surface.hover(-1, -1)
 	})
 	p.listen(p.canvas, "wheel", func(ev js.Value) {
 		ev.Call("preventDefault")
-		delta := ev.Get("deltaY").Float()
+		delta, across := ev.Get("deltaY").Float(), ev.Get("deltaX").Float()
 		switch ev.Get("deltaMode").Int() {
 		case 1:
 			delta *= p.host.metrics.Line
+			across *= p.host.metrics.Column
 		case 2:
 			delta *= p.height()
+			across *= p.width()
 		}
 		x, y := p.point(ev)
+		if math.Abs(across) > math.Abs(delta) { // one way at a time: a swipe is never quite straight
+			p.host.surface.scrollAcross(x, y, -across, &p.across, canvasModifiers(ev))
+			return
+		}
 		p.host.surface.scrollPoints(x, y, -delta, &p.wheel, canvasModifiers(ev))
 	})
 	p.listen(p.canvas, "dragover", func(ev js.Value) { ev.Call("preventDefault") })
@@ -289,6 +298,7 @@ func (p *canvasPage) bind() {
 		p.host.surface.drop(x, y, paths, dt.Call("getData", "text/plain").String())
 	})
 	p.listen(p.input, "keydown", p.keyDown)
+	p.listen(p.input, "keyup", p.keyUp)
 	p.listen(p.input, "input", func(js.Value) {
 		if p.composing {
 			return
@@ -335,7 +345,11 @@ func (p *canvasPage) bind() {
 	})
 	p.listen(p.mount, "focus", func(js.Value) { p.input.Call("focus", map[string]any{"preventScroll": true}) })
 	p.listen(p.win, "resize", func(js.Value) { p.setSize(true) })
-	if p.win.Get("matchMedia").Type() == js.TypeFunction && p.options.Theme == nil {
+	p.watchAppearance()
+}
+
+func (p *canvasPage) watchAppearance() {
+	if p.options.follows() && p.win.Get("matchMedia").Type() == js.TypeFunction {
 		p.mediaQuery = p.win.Call("matchMedia", "(prefers-color-scheme: dark)")
 		p.mediaFn = js.FuncOf(func(js.Value, []js.Value) any {
 			p.refreshTheme()
@@ -346,6 +360,7 @@ func (p *canvasPage) bind() {
 }
 
 func (p *canvasPage) keyDown(ev js.Value) {
+	p.updateModifiers(canvasModifiers(ev))
 	if p.composing || ev.Get("isComposing").Truthy() || ev.Get("keyCode").Int() == 229 {
 		return
 	}
@@ -357,6 +372,16 @@ func (p *canvasPage) keyDown(ev js.Value) {
 	if key, ok := canvasKeyEvent(name, mods, ev); ok {
 		ev.Call("preventDefault")
 		p.host.surface.key(key)
+	}
+}
+
+func (p *canvasPage) keyUp(ev js.Value) { p.updateModifiers(canvasModifiers(ev)) }
+
+func (p *canvasPage) updateModifiers(mod flatte.Mod) {
+	p.host.surface.modifiers(mod)
+	if p.host.surface.pointerKnown {
+		shape, _ := p.host.surface.hover(p.host.surface.pointerX, p.host.surface.pointerY)
+		p.canvas.Get("style").Set("cursor", canvasCursor(shape))
 	}
 }
 
@@ -447,12 +472,13 @@ func (p *canvasPage) restyle(design *ds.Theme) layout.Metrics {
 }
 
 func (p *canvasPage) refreshTheme() {
-	if p.closed {
+	if p.closed || !p.options.follows() {
 		return
 	}
 	p.host.metrics = p.restyle(p.design)
 	p.host.surface.delivered = nil
 	p.host.surface.deliveredPoints = nil
+	p.host.surface.deliveredFaces = nil
 	p.host.handle(flatte.ResizeEvent{Width: p.host.cols(p.width()), Height: p.host.lines(p.height())})
 }
 
@@ -492,9 +518,17 @@ func (p *canvasPage) draw() {
 	scene := p.host.surface.render()
 	p.painter.marked = p.marked
 	p.painter.caretOn = p.caretOn
-	p.painter.draw(scene, p.width(), p.height(), p.host.surface.presentation())
+	pres := p.host.surface.presentation()
+	p.host.survive("Draw", func() { p.painter.draw(p.host.surface.withTip(scene, pres), p.width(), p.height(), pres) })
+	if pres.tipWait > 0 && !p.tipPending {
+		// A resting pointer's tooltip is due: draw again then.
+		p.tipPending = true
+		var fn js.Func
+		fn = js.FuncOf(func(js.Value, []js.Value) any { fn.Release(); p.tipPending = false; p.invalidate(); return nil })
+		p.win.Call("setTimeout", fn, pres.tipWait.Milliseconds()+1)
+	}
 	if cursor := p.host.surface.frameCursor(); cursor != nil {
-		p.painter.drawCursor(*cursor)
+		p.host.survive("Draw", func() { p.painter.drawCursor(*cursor) })
 	}
 	title := p.host.surface.frameTitle()
 	if title == "" {
@@ -504,11 +538,15 @@ func (p *canvasPage) draw() {
 		title = p.originalTitle
 	}
 	p.doc.Set("title", title)
-	if p.painter.animated {
-		p.painter.animated = false
+	if p.painter.animated || p.painter.scrolling {
+		every := 80
+		if p.painter.scrolling {
+			every = 16
+		}
+		p.painter.animated, p.painter.scrolling = false, false
 		var fn js.Func
 		fn = js.FuncOf(func(js.Value, []js.Value) any { fn.Release(); p.invalidate(); return nil })
-		p.win.Call("setTimeout", fn, 80)
+		p.win.Call("setTimeout", fn, every)
 	}
 }
 
@@ -624,6 +662,10 @@ func canvasCursor(p pointer) string {
 		return "col-resize"
 	case pointerResizeRows:
 		return "row-resize"
+	case pointerGrab:
+		return "grab"
+	case pointerGrabbing:
+		return "grabbing"
 	default:
 		return "default"
 	}
@@ -749,6 +791,9 @@ func (n canvasNotifier) notify(notification flatte.Notification) {
 	}
 	ctor.New(notification.Title, map[string]any{"body": notification.Body})
 }
+
+// beep does nothing: a page has no system alert sound.
+func (canvasNotifier) beep() {}
 
 type canvasDialogs struct{ win js.Value }
 

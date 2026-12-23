@@ -3,10 +3,10 @@ package flatte
 import "github.com/lunguini/flatte/flatui/layout"
 
 // Event is the closed set of host inputs the loop delivers to Handle:
-// terminal input, resizes, and the solved layout of a Root frame. It is
-// sealed: the framework defines every implementation, apps only consume them
-// with a type switch. This is not TEA — events are host inputs, never
-// app-defined messages; async results remain StateUpdates.
+// terminal input, resizes, window appearance, and the solved layout of a
+// Root frame. It is sealed: the framework defines every implementation, apps
+// only consume them with a type switch. This is not TEA — events are host
+// inputs, never app-defined messages; async results remain StateUpdates.
 type Event interface{ isEvent() }
 
 type Key int
@@ -84,6 +84,10 @@ type ResizeEvent struct {
 	Height int
 }
 
+// AppearanceEvent reports the active light or dark appearance of a window
+// host. It arrives at startup and when the host's appearance changes.
+type AppearanceEvent struct{ Appearance Appearance }
+
 // PasteEvent is a bracketed paste (paste mode is on by default; see
 // WithoutBracketedPaste).
 type PasteEvent struct{ Text string }
@@ -95,6 +99,17 @@ type ClipboardEvent struct{ Text string }
 
 // FocusEvent reports terminal focus changes (see WithReportFocus).
 type FocusEvent struct{ Focused bool }
+
+// ModifiersEvent reports a change to the held modifier keys in a window.
+// A modifier pressed and released on its own arrives as two of them (Mod
+// with it held, then without), with no KeyEvent: that is how an app sees a
+// lone Shift tap, and what a double tap means is up to the app. Terminal
+// hosts do not report a lone modifier; they carry modifiers on KeyEvent and
+// MouseEvent only.
+type ModifiersEvent struct {
+	Mod    Mod
+	Window string
+}
 
 type MouseButton int
 
@@ -130,12 +145,32 @@ const (
 // Rects is the handler's own copy.
 type LayoutEvent struct {
 	Rects map[string]layout.Rect
+	// Frame is the size of the whole frame in cells (X and Y 0), for every
+	// window, the main one included: how an app reads a window's size
+	// without giving its root an ID. FramePoints is the same in points,
+	// set by window hosts only.
+	Frame       layout.Rect
+	FramePoints layout.PointRect
 	// PointRects preserves native point geometry before conversion to cells.
 	// Window hosts populate it; terminal hosts leave it nil. Like Rects,
 	// this is the handler's own copy. Prefer it for native measurements.
 	PointRects map[string]layout.PointRect
+	// Line is a window's line height in points: what a Scroll's OffsetY and
+	// a wheel's Scroll count, so an app can scroll by points
+	// (Scroll.OffsetPoints). Terminal hosts leave it 0.
+	Line float64
 	// Window is the window the rects are in ("" the main window).
 	Window string
+	// Faces is a window's cell of every grid face (layout.Face), in
+	// points, so an app can size a cell grid set in a face from its node's
+	// PointRect (CellSize.Cells). Terminal hosts leave it nil (a cell is a
+	// cell). Like Rects, this is the handler's own copy.
+	Faces map[layout.Face]layout.CellSize
+	// MeasureProse sets text as a window draws a grid's prose lines
+	// (layout.Text.Prose), in its current theme, so an app can place
+	// their columns and map clicks, carets and wrapping to them. It may be
+	// kept and called from Handle and View. Terminal hosts leave it nil.
+	MeasureProse layout.ProseMeasure
 }
 
 // MouseEvent is a mouse press/release/motion/wheel; X/Y are zero-based
@@ -180,6 +215,22 @@ type MouseEvent struct {
 	// cells only; read the pointer with Point to cover both.
 	PreciseX, PreciseY float64
 	HasPrecise         bool
+	// HasValue reports that Value is the value, from 0 to 1, that a
+	// layout.Slider with an ID (Target) takes at the pointer: set by a
+	// window on a left press on the slider and on every drag and release
+	// after it. The value follows the pointer exactly along the knob's
+	// travel (not by cell), snapped to the slider's stops. The window
+	// keeps the drag on the slider, wherever the pointer goes, until the
+	// button is released (Target and TargetRect stay the slider's), so an
+	// app needs no drag state: set the value from Value whenever HasValue.
+	// Terminal hosts leave it unset; use layout.Slider.ValueAt there.
+	Value    float64
+	HasValue bool
+	// Cancel marks the end of a slider drag by Escape: Action is
+	// MouseRelease, and Value is the slider's value when the drag began, to
+	// put back. The window consumes the Escape and sends nothing more for
+	// that button press.
+	Cancel bool
 }
 
 // ScrollLines is how many lines a wheel event scrolls, toward the end
@@ -220,11 +271,33 @@ type DropEvent struct {
 	Window string
 }
 
-func (KeyEvent) isEvent()       {}
-func (ResizeEvent) isEvent()    {}
-func (PasteEvent) isEvent()     {}
-func (ClipboardEvent) isEvent() {}
-func (FocusEvent) isEvent()     {}
-func (MouseEvent) isEvent()     {}
-func (LayoutEvent) isEvent()    {}
-func (DropEvent) isEvent()      {}
+// OpenFilesEvent reports files or folders the system asked the app to
+// open: a document double-clicked in Finder, dropped on the app's Dock
+// icon, or opened with `open -a App file`. A window on macOS sends it, also
+// for files a launch was asked to open (they arrive with Init's first
+// events, never before). Terminal and browser hosts never send it: their
+// apps get paths as arguments instead.
+type OpenFilesEvent struct{ Paths []string }
+
+// LeaveEvent reports that the pointer left the node ID, whose Box asked for
+// it (layout.Box.ReportLeave), in a window: what an app holds still while
+// the pointer is there can move again. Terminals never send it; an app gets
+// the pointer's moves there with MouseModeAllMotion.
+type LeaveEvent struct {
+	ID string
+	// Window is the node's window ("" the main window).
+	Window string
+}
+
+func (LeaveEvent) isEvent()      {}
+func (KeyEvent) isEvent()        {}
+func (ResizeEvent) isEvent()     {}
+func (PasteEvent) isEvent()      {}
+func (ClipboardEvent) isEvent()  {}
+func (FocusEvent) isEvent()      {}
+func (ModifiersEvent) isEvent()  {}
+func (MouseEvent) isEvent()      {}
+func (LayoutEvent) isEvent()     {}
+func (AppearanceEvent) isEvent() {}
+func (DropEvent) isEvent()       {}
+func (OpenFilesEvent) isEvent()  {}

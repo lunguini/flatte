@@ -35,6 +35,17 @@ type Theme struct {
 	// lines are measured in this type, so a larger size makes a larger
 	// window for the same Options.Width and Height.
 	FontSize, TitleSize, LineSpacing float64
+	// MonoSize is the cell grids' (code's) size in points, apart from the
+	// interface text: columns are its fixed-pitch advance and lines its
+	// pitch. Zero follows FontSize.
+	MonoSize float64
+	// TerminalFont, TerminalSize and TerminalLine are the terminal face's
+	// (layout.FaceTerminal) family, size and line height in points: its
+	// cells are the family's fixed-pitch advance at the size by the line.
+	// Empty or zero follow MonoFont, the code size, and the line the code
+	// grid would have at the size.
+	TerminalFont               string
+	TerminalSize, TerminalLine float64
 	// ControlHeight is the minimum Auto height of regular controls in points.
 	// Zero inherits the base theme (32pt); negative disables the minimum.
 	// Explicit node heights and Bare/multiline fields are unaffected.
@@ -81,6 +92,10 @@ func Light() Theme { return fromDesign(&defaultDesign, false) }
 
 var defaultDesign = ds.Default()
 
+// trackMix is how far a progress or slider track moves the content toward
+// the text: a neutral groove, apart from the selection's accent tint.
+const trackMix = 0.12
+
 // fromDesign is the window Theme for design's palette in an appearance.
 // The window ground is Chrome (an app that fills nothing reads as a
 // sidebar would); Surface is Raised; Subtle is TextSecondary; Border is
@@ -99,21 +114,42 @@ func fromDesign(design *ds.Theme, dark bool) Theme {
 		Background: p.Chrome, Surface: p.Raised,
 		Text: p.Text, Subtle: p.TextSecondary, Title: p.Text,
 		Border: p.ControlBorder, Field: p.Field,
-		Accent: p.Accent, Selection: p.SelectionActive, Track: p.SelectionInactive,
+		Accent: p.Accent, Selection: p.SelectionActive, Track: ds.Mix(p.Content, p.Text, trackMix),
 		Font: design.Font, MonoFont: design.MonoFont,
 		FontSize: design.Type.Body.Size, TitleSize: design.Type.Title.Size, LineSpacing: 1.25,
+		MonoSize:     design.Type.Code.Size,
+		TerminalFont: design.TerminalFont, TerminalSize: design.Type.Terminal.Size, TerminalLine: design.Type.Terminal.Line,
 		Radius: radius, ControlHeight: design.Size.Control,
 		ANSI:   pal,
 		design: design, dark: dark,
 	}
 }
 
-// palette is the design palette t's roles resolve in.
+// palette is the design palette t's roles resolve in, with the raised
+// surface and the field t sets itself: every fill and control that names
+// them (FillSurface, FillRaised, FillField) draws the one color.
 func (t Theme) palette() *ds.Palette {
+	var p *ds.Palette
 	if t.design == nil {
-		return defaultDesign.Palette(t.appearance() == flatte.AppearanceDark)
+		p = defaultDesign.Palette(t.appearance() == flatte.AppearanceDark)
+	} else {
+		p = t.design.Palette(t.dark)
 	}
-	return t.design.Palette(t.dark)
+	surface, field := nrgbaOr(t.Surface, p.Raised), nrgbaOr(t.Field, p.Field)
+	if surface == p.Raised && field == p.Field {
+		return p
+	}
+	own := *p
+	own.Raised, own.Field = surface, field
+	return &own
+}
+
+// nrgbaOr is c as an NRGBA, or or for nil.
+func nrgbaOr(c color.Color, or color.NRGBA) color.NRGBA {
+	if c == nil {
+		return or
+	}
+	return color.NRGBAModel.Convert(c).(color.NRGBA)
 }
 
 // typeScale is the design type scale t's text roles are set in.
@@ -126,8 +162,9 @@ func (t Theme) typeScale() ds.TypeScale {
 
 // spacing is the layout step (one Pad or Gap), the default component
 // insets and the token sizes in points, from the design's scales: step
-// space-2, control and item insets space-1 by space-2, panels space-3.
-func (t Theme) spacing() (step float64, in layout.Insets, sizes layout.Sizes) {
+// space-2, control and item insets space-1 by Sizes.ControlInset (else
+// space-2), panels space-3.
+func (t Theme) spacing() (step float64, in layout.Insets, sizes ds.Sizes) {
 	d := t.design
 	if d == nil {
 		d = &defaultDesign
@@ -137,11 +174,12 @@ func (t Theme) spacing() (step float64, in layout.Insets, sizes layout.Sizes) {
 	if step <= 0 {
 		step = stepPoints
 	}
-	z := d.Size
-	return step, layout.Insets{Vertical: sp[0], Horizontal: sp[1], Panel: sp[2]}, layout.Sizes{Row: z.Row, Control: z.Control, Bar: z.Bar, Header: z.Header}
+	horizontal := d.Size.ControlInset
+	if horizontal <= 0 {
+		horizontal = sp[1]
+	}
+	return step, layout.Insets{Vertical: sp[0], Horizontal: horizontal, Panel: sp[2]}, d.Size
 }
-
-func rgb(r, g, b uint8) color.Color { return color.RGBA{r, g, b, 0xff} }
 
 // over returns t with its zero fields taken from base.
 func (t Theme) over(base Theme) Theme {
@@ -183,7 +221,49 @@ func (t Theme) over(base Theme) Theme {
 		FontSize: num(t.FontSize, base.FontSize), TitleSize: num(t.TitleSize, base.TitleSize),
 		LineSpacing: num(t.LineSpacing, base.LineSpacing), Radius: num(t.Radius, base.Radius),
 		ControlHeight: num(t.ControlHeight, base.ControlHeight),
+		MonoSize:      t.monoOver(base),
+		TerminalFont:  str(t.TerminalFont, base.TerminalFont),
+		TerminalSize:  num(t.TerminalSize, base.TerminalSize), TerminalLine: num(t.TerminalLine, base.TerminalLine),
 	}
+}
+
+// monoOver is t's MonoSize over base: its own, else — when t sets
+// FontSize, which sized the grid before MonoSize — FontSize's (0), else
+// base's.
+func (t Theme) monoOver(base Theme) float64 {
+	switch {
+	case t.MonoSize > 0:
+		return t.MonoSize
+	case t.FontSize > 0:
+		return 0
+	}
+	return base.MonoSize
+}
+
+// monoSize is the grid's size: MonoSize, else FontSize.
+func (t Theme) monoSize() float64 {
+	if t.MonoSize > 0 {
+		return t.MonoSize
+	}
+	return t.FontSize
+}
+
+// terminalSize is the terminal face's size: TerminalSize, else the grid's.
+func (t Theme) terminalSize() float64 {
+	if t.TerminalSize > 0 && !math.IsInf(t.TerminalSize, 1) {
+		return t.TerminalSize
+	}
+	return t.monoSize()
+}
+
+// terminalLine is the terminal face's line height when set, on whole
+// points (cells stay on the pixel grid as code's pitch does); 0 for the
+// grid's pitch at its size.
+func (t Theme) terminalLine() float64 {
+	if t.TerminalLine > 0 && !math.IsInf(t.TerminalLine, 1) {
+		return max(math.Round(t.TerminalLine), 1)
+	}
+	return 0
 }
 
 // themeFor is the theme a window draws with: opts' theme over Dark, or —
@@ -194,7 +274,16 @@ func themeFor(opts *Theme, dark bool, design *ds.Theme) Theme {
 		design = &defaultDesign
 	}
 	if opts != nil {
-		return opts.over(fromDesign(design, true))
+		// The app's design in opts' appearance under it: Light() over an
+		// app's own design is that design's light palette, not its dark.
+		o, look := *opts, true
+		if o.design != nil {
+			look = o.dark
+		}
+		if o.design == &defaultDesign {
+			o.design = nil // the app's design, for its sizes and roles
+		}
+		return o.over(fromDesign(design, look))
 	}
 	return fromDesign(design, dark)
 }
@@ -202,14 +291,6 @@ func themeFor(opts *Theme, dark bool, design *ds.Theme) Theme {
 // fillColor is t's color for a Box.Fill role; nil for FillNone and roles
 // it does not know.
 func (t Theme) fillColor(f layout.Fill) color.Color {
-	switch f {
-	case layout.FillSurface:
-		return t.Surface
-	case layout.FillField:
-		return t.Field
-	case layout.FillSeparator:
-		return t.palette().Divider
-	}
 	if c, ok := layout.FillColor(t.palette(), f); ok {
 		return c
 	}

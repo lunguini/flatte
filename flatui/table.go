@@ -17,12 +17,17 @@ type Column struct {
 }
 
 // Table is a columnar, row-selectable, vertically-scrolling grid. The app owns
-// it (like the other flatui widgets): no goroutines, no key policy. Row
+// it (like the other flatui widgets): no goroutines; Handle gives it a
+// native table's keys and pointer (List's). Row
 // selection and keep-visible scrolling are delegated to an embedded List;
 // Table adds column alignment. Header and body are rendered separately so the
 // app controls placement and styling; row appearance (selection marker/style)
 // is the app's callback, so there is no policy in core.
 type Table struct {
+	// Unfocused gives selected rows the quieter fill in Rows. Set it on
+	// a view copy when another pane has the keyboard.
+	Unfocused bool
+
 	cols []Column
 	rows [][]string
 	list List
@@ -108,15 +113,20 @@ func (t Table) HeaderLayout(style layout.TextStyle) layout.Row {
 // proportional font too; it composes to the aligned text View renders.
 // Missing cells are blank.
 func (t Table) Cells(cells []string, style layout.TextStyle) layout.Row {
-	row := layout.Row{NodeBase: layout.NodeBase{Gap: 1}}
+	// A GUI sets the cells as a list row's content (kit.ListRow): a row
+	// the Row token tall, a step in from either side, so a selected row's
+	// fill stands clear of its text as a list's does; a terminal's cells
+	// are unchanged (one line, no inset).
+	cols := layout.Row{NodeBase: layout.NodeBase{Gap: 1, NoPadding: true}, Align: layout.AlignCenter}
 	for i, c := range t.cols {
 		text := ""
 		if i < len(cells) {
 			text = cells[i]
 		}
-		row.Children = append(row.Children, layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(max(c.Width, 0))}, Text: text, Style: style})
+		cols.Children = append(cols.Children, layout.Label{NodeBase: layout.NodeBase{W: layout.Fixed(max(c.Width, 0))}, Text: text, Style: style})
 	}
-	return row
+	side := layout.Col{NodeBase: layout.NodeBase{W: layout.Steps(1).Cells(0), NoPadding: true}}
+	return layout.Row{NodeBase: layout.NodeBase{H: layout.RowSize(), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{side, cols, side}}
 }
 
 // Rows returns the visible body rows as nodes, like List.Rows: row receives
@@ -124,6 +134,7 @@ func (t Table) Cells(cells []string, style layout.TextStyle) layout.Row {
 // selected, and the result is wrapped in a Row with ID "id:index" whose Box
 // is marked Selected for the selected row.
 func (t Table) Rows(id string, row func(cells []string, selected bool) layout.Node) layout.Col {
+	t.list.Unfocused = t.Unfocused
 	return t.list.Rows(id, func(i int, selected bool) layout.Node {
 		return row(t.rows[i], selected)
 	})

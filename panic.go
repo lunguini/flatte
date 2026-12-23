@@ -12,7 +12,8 @@ import (
 type Panic struct {
 	// In names what was running: "Init", "Handle KeyEvent", "View",
 	// "Menus", "update <name>", "work <name>" (off-loop Go, Latest or
-	// Stream work), and the like.
+	// Stream work), "Layout" and "Draw" (a window laying out or drawing
+	// the app's frame), and the like.
 	In    string
 	Value any
 	Stack []byte
@@ -103,7 +104,7 @@ func (c *catcher) read(in string, f func()) (ok bool) {
 
 // run calls f, catching a panic in it as in; it reports whether f
 // returned normally.
-func (c *catcher) run(in string, f func()) (ok bool) {
+func (c *catcher) run(in string, f func()) (ok bool) { //nolint:unparam // callers may branch on it; today they read the catcher
 	if c == nil || c.report == nil {
 		f()
 		return true
@@ -178,6 +179,13 @@ func guardApp[S any](app App[S], c *catcher) App[S] {
 		app.ContextMenu = func(s *S, target string) []MenuItem {
 			var m []MenuItem
 			c.read("ContextMenu", func() { m = context(s, target) })
+			return m
+		}
+	}
+	if context := app.ContextMenuAt; context != nil {
+		app.ContextMenuAt = func(s *S, target string, press MouseEvent) []MenuItem {
+			var m []MenuItem
+			c.read("ContextMenuAt", func() { m = context(s, target, press) })
 			return m
 		}
 	}
