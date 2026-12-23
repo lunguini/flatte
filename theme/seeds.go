@@ -122,7 +122,7 @@ const codeContrast = 7.0
 // They hold for those opaque colors: a terminal's rows, and a window's
 // when the app set its own. The translucent wash a window draws otherwise
 // (Palette.RowFill) is not held to them. In the default theme it stands
-// off the content by 1.18:1 focused and 1.08:1 unfocused in light, 1.62:1
+// off the content by 1.36:1 focused and 1.16:1 unfocused in light, 1.62:1
 // and 1.25:1 in dark. The focused row's mark is RowEdge, at 3:1 or more
 // (Check); an unfocused row, or any with Theme.HideSelectionEdge, has the
 // wash alone.

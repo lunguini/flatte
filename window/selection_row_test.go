@@ -16,7 +16,7 @@ func TestRowSelectionAppearance(t *testing.T) {
 			lk := fromDesign(&d, dark).look()
 			for _, b := range []layout.Box{{Selected: true, Round: true}, {Fill: layout.FillSelection, Round: true}} {
 				got := lk.selectionBox(b)
-				if got.Background != p.RowTint || p.RowTint.A != 56 || got.Selected || (got.Edge == layout.SideLeft) == hidden {
+				if got.Background != p.RowTint || p.RowTint.A == 0 || got.Selected || (got.Edge == layout.SideLeft) == hidden {
 					t.Errorf("dark %v hidden %v: %+v", dark, hidden, got)
 				}
 			}

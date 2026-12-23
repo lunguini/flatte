@@ -728,14 +728,14 @@ follow them when composing beyond the kit:
   `Focus`) or where a control must stand out; `theme.ControlsOutlined`
   outlines them all. `Default` buttons and on-switches take the accent.
 - **Row selection.** In a window, lists, trees, menus and selectable cards
-  draw a 22% wash (`Palette.RowTint`) over the current surface. Active rows
+  draw a 22–25% wash (`Palette.RowTint`) over the current surface. Active rows
   get a leading mark (`Palette.RowEdge`). Inactive rows use half the opacity
   and no mark. Set `design.HideSelectionEdge = true` on your `theme.Theme`
   to keep the wash alone. Neither choice changes layout or text selection.
   Themed terminals keep the opaque `SelectionActive` and `SelectionInactive`
   backgrounds, which stand off every surface by `theme.SelectionContrast`
   (1.6:1) and `SelectionInactiveContrast` (1.3:1). The wash is fainter: on
-  the default theme's content 1.18:1 focused and 1.08:1 unfocused in light,
+  the default theme's content 1.36:1 focused and 1.16:1 unfocused in light,
   1.62:1 and 1.25:1 in dark. `Check` holds the text on it and the leading
   mark (3:1) to their floors, not the wash itself. Set `SelectionActive` (or
   `SelectionInactive` alone) in your palette and windows draw that color

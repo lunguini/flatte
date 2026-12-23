@@ -73,12 +73,15 @@ var builtin = []Named{
 
 const rowAlpha = 56 // 22% of 255
 
+// duetRows is the turquoise wash. Light rows take a deeper teal, a little
+// stronger: the bright one barely stands off a white surface.
 func (p *Palette) duetRows(dark bool) {
-	p.RowTint, p.RowEdge = Hex("#00D6BE"), Hex("#007C75")
+	p.RowTint, p.RowEdge = Hex("#009688"), Hex("#007C75")
+	p.RowTint.A = 64 // 25% of 255
 	if dark {
 		p.RowTint, p.RowEdge = Hex("#00DCD6"), Hex("#30C2B8")
+		p.RowTint.A = rowAlpha
 	}
-	p.RowTint.A = rowAlpha
 	p.rowsDerived()
 }
 

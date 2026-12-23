@@ -621,7 +621,7 @@ func TestDefaultRowWashContrastIsAsDocumented(t *testing.T) {
 		name             string
 		p                Palette
 		focus, unfocused float64
-	}{{"light", d.Light, 1.18, 1.08}, {"dark", d.Dark, 1.62, 1.25}} {
+	}{{"light", d.Light, 1.36, 1.16}, {"dark", d.Dark, 1.62, 1.25}} {
 		for _, r := range []struct {
 			focused bool
 			want    float64
