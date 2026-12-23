@@ -2,6 +2,7 @@ package flatui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,5 +121,81 @@ func TestSegmentedResizeReleasesHiddenMenu(t *testing.T) {
 	s.Handle("width", flatte.LayoutEvent{Rects: c.Rects})
 	if s.IsOpen() || s.Selected() != 0 {
 		t.Fatal("restoring the wide track should dismiss the fallback without choosing")
+	}
+}
+
+// An app that forwards no LayoutEvent still gets a page of options: the
+// arrows move the highlight inside it before the page scrolls, and the
+// wheel leaves the highlight alone while it stays in the page.
+func TestSelectUnmeasuredKeepsItsPage(t *testing.T) {
+	open := func(options []string) *Select {
+		s := &Select{}
+		s.SetOptions(options)
+		s.Open()
+		return s
+	}
+	offset := func(s *Select) int { return s.list.Offset() }
+
+	short := open(manyOptions()[:5])
+	for i := 1; i < 5; i++ {
+		short.Handle("pick", key(flatte.KeyDown, 0))
+		if offset(short) != 0 || short.Highlighted() != i {
+			t.Fatalf("short menu, ↓ %d: offset %d, highlight %d", i, offset(short), short.Highlighted())
+		}
+	}
+	short.Handle("pick", wheelOn("pick:option:2", 1))
+	if offset(short) != 0 || short.Highlighted() != 4 {
+		t.Fatalf("short menu, wheel: offset %d, highlight %d", offset(short), short.Highlighted())
+	}
+
+	long := open(manyOptions())
+	for i := 1; i < selectPage; i++ {
+		long.Handle("pick", key(flatte.KeyDown, 0))
+		if offset(long) != 0 || long.Highlighted() != i {
+			t.Fatalf("long menu, ↓ %d: offset %d, highlight %d", i, offset(long), long.Highlighted())
+		}
+	}
+	long.Handle("pick", key(flatte.KeyDown, 0))
+	if offset(long) != 1 {
+		t.Fatalf("past the page: offset %d, want 1", offset(long))
+	}
+	long.Handle("pick", wheelOn("pick:option:5", 1))
+	if offset(long) <= 1 || long.Highlighted() != selectPage {
+		t.Fatalf("long menu, wheel: offset %d, highlight %d", offset(long), long.Highlighted())
+	}
+	// A search narrows it without shrinking the page.
+	long.SetSearchable(true)
+	long.Open()
+	long.Handle("pick", char('1', 0))
+	long.Handle("pick", key(flatte.KeyDown, 0))
+	if offset(long) != 0 {
+		t.Fatalf("filtered: offset %d", offset(long))
+	}
+}
+
+// Hover highlights the option under the pointer without moving the page,
+// even for a row only partly inside it, where moving the highlight alone
+// would scroll the option away from under the pointer.
+func TestSelectHoverKeepsThePage(t *testing.T) {
+	var s Select
+	s.SetOptions(manyOptions())
+	s.Open()
+	rects := map[string]layout.Rect{"pick:option": {W: 20, H: 6}}
+	for i := range 30 {
+		rects[optionPrefix("pick")+strconv.Itoa(i)] = layout.Rect{Y: i, W: 20, H: 1}
+	}
+	s.Handle("pick", flatte.LayoutEvent{Rects: rects})
+	s.Handle("pick", key(flatte.KeyDown, flatte.ModSuper))
+	s.Handle("pick", key(flatte.KeyUp, flatte.ModSuper))
+	s.Handle("pick", wheelOn("pick:option:2", 1))
+	at := s.list.Offset()
+	if at == 0 || s.list.Height() != 6 {
+		t.Fatalf("setup: offset %d, page %d", at, s.list.Height())
+	}
+	for _, row := range []int{at + 6, at - 1, at + 2} { // below, above and inside the page
+		s.Handle("pick", flatte.MouseEvent{Target: optionPrefix("pick") + strconv.Itoa(row), Action: flatte.MouseMotion})
+		if s.Highlighted() != row || s.list.Offset() != at {
+			t.Errorf("hover on %d: highlight %d, offset %d, want offset %d", row, s.Highlighted(), s.list.Offset(), at)
+		}
 	}
 }

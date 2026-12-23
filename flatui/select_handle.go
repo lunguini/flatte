@@ -50,8 +50,8 @@ import (
 // dismissal), nor does its release; the wheel elsewhere is taken too. A
 // window losing focus (FocusEvent) closes it, and the event stays the
 // app's; a resize leaves it open, anchored under its button. Pass LayoutEvent
-// as well when available so paging and wheel scrolling use the solved menu
-// height.
+// as well, so moving, paging and the wheel follow the solved menu height;
+// without it a menu counts as ten rows tall.
 func (s *Select) Handle(id string, ev flatte.Event) bool {
 	if s.disabled {
 		s.Close()
@@ -107,7 +107,8 @@ func (s *Select) SetDisabled(on bool) {
 // Disabled reports whether SetDisabled turned it off.
 func (s Select) Disabled() bool { return s.disabled }
 
-// selectPage is how far Page Up and Page Down move the highlight.
+// selectPage is the rows a menu shows at most, and its page until a
+// LayoutEvent reports how many fit.
 const selectPage = 10
 
 func (s *Select) handleKey(e flatte.KeyEvent) bool {
@@ -129,11 +130,7 @@ func (s *Select) handleKey(e flatte.KeyEvent) bool {
 		return true
 	}
 	lineKey := e.Key == flatte.KeyHome || e.Key == flatte.KeyEnd // a query's own
-	page := selectPage
-	if s.measured {
-		page = s.list.Height()
-	}
-	if to, ok := navTo(e, s.list.Cursor(), len(s.shown), page); ok && (!s.searchable || !lineKey) {
+	if to, ok := navTo(e, s.list.Cursor(), len(s.shown), s.list.Height()); ok && (!s.searchable || !lineKey) {
 		s.list.Select(to)
 		return true
 	}

@@ -29,7 +29,7 @@ type Select struct {
 	typed      typeBuffer // type-to-select's prefix so far
 	pop        Popup      // whether the list is open, and its dismissal
 	wheel      float64
-	measured   bool // a menu viewport has reported its height
+	measured   bool // a menu viewport has reported its height (else selectPage)
 	inline     bool // the arrows step the closed choice (SetInline)
 	disabled   bool
 }
@@ -75,7 +75,9 @@ func (s *Select) filter() {
 		}
 	}
 	s.list.SetCount(len(s.shown))
-	s.list.SetHeight(max(s.list.Height(), 1))
+	if !s.measured {
+		s.list.SetHeight(selectPage)
+	}
 	at := 0
 	for k, i := range s.shown {
 		if i == s.selected {
@@ -128,7 +130,6 @@ func (s *Select) Open() {
 	s.pop.Open()
 	s.pop.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
-	s.list.SetHeight(1)   // until the host reports the menu viewport
 	s.measured, s.wheel = false, 0
 	s.typed = typeBuffer{}
 	s.filter()
@@ -254,9 +255,15 @@ func (s Select) layoutWithButton(button layout.Button, segmented bool) layout.No
 	// The popover recipe (kit.Popover), as every menu's: a raised panel,
 	// its rows a step in from its edges, the query bare at its top over a
 	// hairline, the panel being the field.
+	offset := s.list.Offset()
+	if !s.measured && s.list.Cursor() == len(s.shown)-1 {
+		// Nobody said how much of the menu fits: past the end, which the
+		// solver clamps, the last option shows however little does.
+		offset = len(s.shown)
+	}
 	scroll := layout.Scroll{
 		NodeBase: layout.NodeBase{ID: id + ":option", NoPadding: true},
-		OffsetY:  s.list.Offset(), OffsetUnit: layout.MenuRowSize(),
+		OffsetY:  offset, OffsetUnit: layout.MenuRowSize(),
 		MaxH: layout.Points(300).Cells(selectPage), Child: rows,
 	}
 	menu := kit.Popover{ID: id + ":menu", Anchor: id, List: scroll}
