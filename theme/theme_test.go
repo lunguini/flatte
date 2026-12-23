@@ -532,3 +532,19 @@ func TestDuetDefault(t *testing.T) {
 		t.Fatal("default should use Duet")
 	}
 }
+
+// Blue's selected rows and their edge are its own accent's, as every
+// single-accent theme's are, not Duet's turquoise.
+func TestBlueRowsAreBlue(t *testing.T) {
+	b, ok := ByName("blue")
+	if !ok {
+		t.Fatal("no blue theme")
+	}
+	for _, p := range []Palette{b.Light, b.Dark} {
+		tint := p.RowTint
+		tint.A = 0xff
+		if tint != p.Accent || p.RowTint.A != rowAlpha || p.RowEdge != p.Accent {
+			t.Errorf("row tint %v, edge %v, want the accent %v", p.RowTint, p.RowEdge, p.Accent)
+		}
+	}
+}

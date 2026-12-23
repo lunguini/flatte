@@ -414,7 +414,6 @@ func (t paletteTable) build(dark bool) Palette {
 			t.ANSI[12].forAppearance(dark), t.ANSI[13].forAppearance(dark), t.ANSI[14].forAppearance(dark), t.ANSI[15].forAppearance(dark),
 		},
 	}, t.Accent.forAppearance(dark), dark) // the accent family derives from the one pair, as a seed's does
-	p.duetRows(dark)
 	deriveSyntaxExtras(&p)
 	return p
 }
