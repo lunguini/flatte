@@ -204,6 +204,7 @@ func TestPacerClose(t *testing.T) {
 // its window on screen, which refreshes it on the main thread; unregistering
 // frees the link.
 func TestWindowPacesOnDisplayLink(t *testing.T) {
+	needDisplay(t)
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +246,7 @@ func TestWindowPacesOnDisplayLink(t *testing.T) {
 // CADisplayLink is in a Go process) left every frame to the 250 ms grace
 // fallback, so a hover on an idle window showed half a second late.
 func TestVsyncRefreshesSoonAfterStart(t *testing.T) {
+	needDisplay(t)
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
 	}

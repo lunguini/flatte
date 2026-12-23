@@ -14,6 +14,7 @@ import (
 // their document and its edited dot; the main window hides, leaving its
 // tabs, when the app closes it.
 func TestNativeWindowsTabsAndDocuments(t *testing.T) {
+	needDisplay(t)
 	if err := loadFrameworks(); err != nil {
 		t.Fatal(err)
 	}
