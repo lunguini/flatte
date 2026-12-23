@@ -4,6 +4,13 @@ Generated from [Conventional Commits](https://www.conventionalcommits.org/)
 by [release-please](https://github.com/googleapis/release-please); entries
 below the first release are automated.
 
+## [0.5.1](https://github.com/lunguini/flatte/compare/v0.5.0...v0.5.1) (2026-12-23)
+
+
+### Build System
+
+* **window:** require flatte v0.5.0 ([#47](https://github.com/lunguini/flatte/issues/47)) ([d67f0e0](https://github.com/lunguini/flatte/commit/d67f0e0dd93776573cfe2c1e45e898639cb9f7ab))
+
 ## [0.5.0](https://github.com/lunguini/flatte/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
