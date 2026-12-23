@@ -385,6 +385,15 @@ func (s *State) openHandle(ev flatte.KeyEvent) bool {
 		if o, ok := c.(interface{ IsOpen() bool }); ok && o.IsOpen() {
 			used := c.Handle(id, ev)
 			s.used(id)
+			if id == idOpen && !used {
+				// The popover has the keyboard, as an open menu does: Tab
+				// closes it and moves on, and only Ctrl+C passes under it.
+				if ev.Key == flatte.KeyTab {
+					s.popover.Close()
+					return false
+				}
+				return ev.Key != flatte.KeyCtrlC
+			}
 			return used
 		}
 	}
@@ -515,14 +524,18 @@ func click(s *State, target string) {
 	}
 }
 
-// setPage clears component focus when the page containing those controls
-// is left, so keyboard input cannot keep going to a hidden control.
+// setPage clears component focus and closes open popups when the page
+// containing those controls is left, so input cannot keep going to a
+// hidden control.
 func (s *State) setPage(page int) {
 	if s.page == page {
 		return
 	}
 	s.page = page
 	s.focus, s.byKey = "", false
+	for _, id := range popups() {
+		s.control(id).(interface{ Close() }).Close()
+	}
 }
 
 // ring reports whether control id shows its focus ring: it has focus, and

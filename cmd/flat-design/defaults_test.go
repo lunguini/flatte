@@ -227,3 +227,55 @@ func TestSelectionEdgeToggleSurvivesRestyle(t *testing.T) {
 		t.Fatal("edge still hidden")
 	}
 }
+
+// An open popover has the keyboard: Enter works no control under it, and
+// Tab closes it before moving focus, so a menu never opens beside it.
+func TestOpenPopoverHasTheKeyboard(t *testing.T) {
+	d := start(t, 120, 40)
+	char(d, '5')
+	pressShown(t, d, idSelect) // the dropdown takes focus
+	key(d, flatte.KeyEscape)
+	pressShown(t, d, idOpen)
+	key(d, flatte.KeyEnter)
+	if s := d.State(); !s.popover.IsOpen() || s.dropdown.IsOpen() {
+		t.Fatalf("Enter: popover open %v, dropdown open %v", s.popover.IsOpen(), s.dropdown.IsOpen())
+	}
+	char(d, '1')
+	if s := d.State(); s.page != pageComponents {
+		t.Fatalf("a page key went under the popover, to page %d", s.page)
+	}
+	key(d, flatte.KeyTab)
+	if s := d.State(); s.popover.IsOpen() || s.focus == idSelect {
+		t.Fatalf("Tab: popover open %v, focus %q", s.popover.IsOpen(), s.focus)
+	}
+	for d.State().focus != idSelect {
+		key(d, flatte.KeyTab)
+	}
+	key(d, flatte.KeyEnter)
+	if s := d.State(); s.popover.IsOpen() || !s.dropdown.IsOpen() {
+		t.Fatalf("Tab then Enter: popover open %v, dropdown open %v", s.popover.IsOpen(), s.dropdown.IsOpen())
+	}
+	key(d, flatte.KeyEscape)
+	pressShown(t, d, idOpen)
+	key(d, flatte.KeyCtrlC)
+	if !d.Quit() {
+		t.Fatal("Ctrl+C under a popover did not quit")
+	}
+}
+
+// Leaving the page closes what is open on it: a hidden popover or menu
+// would swallow the next click.
+func TestPageChangeClosesOpenPopups(t *testing.T) {
+	s := NewState()
+	s.page = pageComponents
+	s.popover.Open()
+	s.dropdown.Open()
+	s.setPage(pageColors)
+	if s.popover.IsOpen() || s.dropdown.IsOpen() {
+		t.Fatalf("left open: popover %v, dropdown %v", s.popover.IsOpen(), s.dropdown.IsOpen())
+	}
+	Handle(s, flatte.MouseEvent{Button: flatte.MouseLeft, Action: flatte.MousePress, Target: pageID(pageType)}, flatte.Effects[State]{})
+	if s.page != pageType {
+		t.Fatalf("the next click was swallowed: page %d", s.page)
+	}
+}
