@@ -43,8 +43,8 @@ needs both module requirements (and a local `replace` for development):
 
 ```go
 require (
-	github.com/lunguini/flatte v0.1.0
-	github.com/lunguini/flatte/window v0.1.0
+	github.com/lunguini/flatte v0.5.0
+	github.com/lunguini/flatte/window v0.4.0
 )
 replace github.com/lunguini/flatte => ../flatte
 replace github.com/lunguini/flatte/window => ../flatte/window
