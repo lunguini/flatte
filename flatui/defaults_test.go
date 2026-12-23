@@ -585,3 +585,64 @@ func TestSetMultipleBeforeTheRows(t *testing.T) {
 		t.Fatalf("single again: selection %v", got)
 	}
 }
+
+// Motion over an open popover's own rows is the app's (its hover), also
+// while the press that opened it is held; elsewhere it is the gesture's.
+func TestPopupLeavesMotionOnItsRowsToTheApp(t *testing.T) {
+	var p Popup
+	p.Handle("open", pressMod("open", 0))
+	drag := flatte.MouseEvent{Button: flatte.MouseLeft, Action: flatte.MouseMotion}
+	for target, want := range map[string]bool{"open:menu:row": false, "open": true, "page": true, "openother": true} {
+		drag.Target = target
+		if got := p.Handle("open", drag); got != want {
+			t.Errorf("motion over %q taken %v, want %v", target, got, want)
+		}
+	}
+	if !p.Handle("open", flatte.MouseEvent{Target: "open", Button: flatte.MouseLeft, Action: flatte.MouseRelease}) {
+		t.Error("the opening press's release was not taken")
+	}
+}
+
+// A gesture whose release never came (the app stopped forwarding once
+// closed, or the window lost it) ends at the next press or at a motion
+// with no button held: later events are not swallowed.
+func TestPopupGestureEndsWithoutItsRelease(t *testing.T) {
+	var p Popup
+	var s Select
+	s.SetOptions([]string{"One", "Two"})
+	hover := flatte.MouseEvent{Target: "page", Action: flatte.MouseMotion}
+	release := flatte.MouseEvent{Target: "pop:menu:row", Button: flatte.MouseLeft, Action: flatte.MouseRelease}
+	for name, c := range map[string]interface {
+		Open()
+		Captures(flatte.MouseEvent) bool
+		Handle(string, flatte.Event) bool
+	}{"popup": &p, "select": &s} {
+		c.Open()
+		c.Handle("pop", pressMod("page", 0)) // dismissed; its release is lost
+		if c.Handle("pop", hover) {
+			t.Errorf("%s: a hover after the gesture was taken", name)
+		}
+		if c.Captures(release) || c.Handle("pop", release) {
+			t.Errorf("%s: a release after the gesture was taken", name)
+		}
+		c.Open()
+		c.Handle("pop", pressMod("page", 0))
+		// The next press is routed here, ends the old gesture and is the
+		// app's, with its release.
+		if next := pressMod("page", 0); !c.Captures(next) || c.Handle("pop", next) || c.Captures(release) {
+			t.Errorf("%s: the next press did not end the gesture", name)
+		}
+		c.Open()
+		c.Handle("pop", pressMod("page", 0))
+		c.Open() // from a key, say
+		if c.Handle("pop", release) && name == "popup" {
+			t.Errorf("%s: reopened, a release on its own rows was taken", name)
+		}
+	}
+	p.Open()
+	p.Handle("pop", pressMod("page", 0))
+	p.Handle("pop", pressMod("pop:menu:row", 0)) // the app's press
+	if p.Handle("pop", release) {
+		t.Error("the release of the app's own press was taken")
+	}
+}

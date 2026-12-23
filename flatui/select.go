@@ -125,6 +125,7 @@ func (s Select) Highlighted() int {
 // Open shows the list with the selected option highlighted; Close hides it
 // without choosing; Toggle does whichever applies.
 func (s *Select) Open() {
+	s.pop.Open()
 	s.pop.open = len(s.options) > 0
 	s.query = TextField{} // a fresh search each time
 	s.list.SetHeight(1)   // until the host reports the menu viewport

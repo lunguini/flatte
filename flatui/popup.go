@@ -14,15 +14,31 @@ type Popup struct {
 // IsOpen reports whether the popover is shown; Open, Close and Toggle
 // show or hide it.
 func (p Popup) IsOpen() bool { return p.open }
-func (p *Popup) Open()       { p.open = true }
+func (p *Popup) Open()       { p.open, p.pressed = true, false }
 func (p *Popup) Close()      { p.open = false }
-func (p *Popup) Toggle()     { p.open = !p.open }
+
+func (p *Popup) Toggle() {
+	if p.open {
+		p.Close()
+		return
+	}
+	p.Open()
+}
 
 // Captures reports whether this popup gets m before other controls. It
 // keeps a dismissing press through its drag and release, even after the
-// popup closes. Give Handle the trigger's own clicks as well.
+// popup closes. An event Handle then does not use is the app's. Give
+// Handle the trigger's own clicks as well.
 func (p Popup) Captures(m flatte.MouseEvent) bool {
-	return p.open || p.pressed && (m.Action == flatte.MouseRelease || m.Action == flatte.MouseMotion)
+	return p.open || p.pressed && !isWheel(m)
+}
+
+// endLost ends a gesture whose release never came (the app or the window
+// lost it): a new press, or motion with no button held, shows it is over.
+func (p *Popup) endLost(e flatte.MouseEvent) {
+	if e.Action == flatte.MousePress && !isWheel(e) || e.Action == flatte.MouseMotion && e.Button == flatte.MouseNone {
+		p.pressed = false
+	}
 }
 
 // Handle applies ev to the popover opened from the node with ID id (its
@@ -34,8 +50,9 @@ func (p Popup) Captures(m flatte.MouseEvent) bool {
 //
 //	a left press on id   opens or closes it
 //	Esc                  closes it
-//	a press elsewhere    closes it and goes no further, nor its release
-//	                     (as a macOS popover takes the click that dismisses it)
+//	a press elsewhere    closes it and goes no further, nor its drag and
+//	                     release (as a macOS popover takes the click that
+//	                     dismisses it)
 //	the wheel elsewhere  is taken: nothing scrolls under it
 //	FocusEvent off       closes it (the event stays the app's)
 func (p *Popup) Handle(id string, ev flatte.Event) bool {
@@ -46,6 +63,7 @@ func (p *Popup) Handle(id string, ev flatte.Event) bool {
 			return true
 		}
 	case flatte.MouseEvent:
+		p.endLost(e)
 		if e.Action == flatte.MousePress && e.Target == id && e.Button == flatte.MouseLeft {
 			p.open, p.pressed = !p.open, true
 			return true
@@ -60,11 +78,12 @@ func (p *Popup) Handle(id string, ev flatte.Event) bool {
 }
 
 // dismiss is what an open popover does with a pointer event that is not
-// its trigger's press: a press outside closes it and is taken, as is its
-// release and the wheel outside; events on its own nodes are not taken.
+// its trigger's press: a press outside closes it and is taken, as are its
+// drag and release and the wheel outside; events on its own nodes are not
+// taken, but for the release of a press it took.
 func (p *Popup) dismiss(id string, e flatte.MouseEvent) bool {
 	if e.Action == flatte.MouseMotion && p.pressed {
-		return true
+		return !p.open || e.Target == id || !over(id, e.Target)
 	}
 	if e.Action == flatte.MouseRelease && p.pressed {
 		p.pressed = false

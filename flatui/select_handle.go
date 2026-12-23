@@ -207,6 +207,7 @@ func (s *Select) typeAheadFrom(r rune, from int) int {
 }
 
 func (s *Select) handleMouse(id string, e flatte.MouseEvent) bool {
+	s.pop.endLost(e)
 	i, onOption := s.optionAt(id, e.Target)
 	left := e.Button == flatte.MouseLeft
 	switch {
