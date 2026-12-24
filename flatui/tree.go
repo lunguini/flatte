@@ -1,6 +1,7 @@
 package flatui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -38,8 +39,22 @@ type Tree struct {
 	offset   int
 	height   int
 	sticky   bool
+	shown    *treeRows  // the visible rows, made again when nodes or expanded change
 	typed    typeBuffer // type-to-select's prefix, for Handle
 	wheel    float64    // a trackpad's part rows, for Handle
+}
+
+// treeRows are a tree's visible rows and, once asked for, where each is.
+type treeRows struct {
+	rows []TreeRow
+	at   map[string]int
+}
+
+// reflow makes the visible rows again.
+func (t *Tree) reflow() {
+	rows := []TreeRow{}
+	t.appendVisibleRows(&rows, t.nodes, 0)
+	t.shown = &treeRows{rows: rows}
 }
 
 // SetSticky turns sticky folders on: Pinned reports them, and moving the
@@ -51,7 +66,9 @@ func (t *Tree) SetSticky(on bool) {
 
 // NewTree returns a tree with the given nodes.
 func NewTree(nodes []TreeNode) Tree {
-	return Tree{nodes: cloneTreeNodes(nodes), expanded: map[string]bool{}}
+	t := Tree{nodes: cloneTreeNodes(nodes), expanded: map[string]bool{}}
+	t.reflow()
+	return t
 }
 
 // SetHeight sets the number of visible rows, clamped to the supported widget
@@ -76,6 +93,7 @@ func (t *Tree) SetNodes(nodes []TreeNode) {
 		}
 	}
 	t.expanded = nextExpanded
+	t.reflow()
 	t.clamp(shown)
 }
 
@@ -85,50 +103,96 @@ func (t *Tree) Toggle(id string) {
 	if !treeHasChildren(t.nodes, id) {
 		return
 	}
-	shown, selected := t.cursorShown(), t.CursorID()
-	t.ensureExpanded()
-	if t.expanded[id] {
-		delete(t.expanded, id)
+	next := maps.Clone(t.expanded)
+	if next == nil {
+		next = map[string]bool{}
+	}
+	if next[id] {
+		delete(next, id)
 	} else {
-		t.expanded[id] = true
+		next[id] = true
 	}
-	// The cursor stays on its item as rows open or close above it; an item
-	// folded away leaves it on the folder.
-	rows := t.VisibleRows()
-	for i, r := range rows {
-		if r.ID == selected {
-			t.cursor = i
-			break
-		}
-		if r.ID == id && !t.expanded[id] && treeContains(t.nodes, id, selected) {
-			t.cursor = i
-			break
-		}
-	}
-	t.clampRows(len(rows), shown)
+	t.setExpanded(next)
 }
 
-// treeContains reports whether the node with id has a descendant with
-// the ID want.
-func treeContains(nodes []TreeNode, id, want string) bool {
+// Expand opens the nodes with ids, all at once: a node under a closed one is
+// open once that is. Unknown and leaf IDs are left out.
+func (t *Tree) Expand(ids ...string) {
+	expandable := map[string]bool{}
+	collectExpandable(expandable, t.nodes)
+	next := maps.Clone(t.expanded)
+	if next == nil {
+		next = map[string]bool{}
+	}
+	for _, id := range ids {
+		if expandable[id] {
+			next[id] = true
+		}
+	}
+	t.setExpanded(next)
+}
+
+// CollapseAll closes every node but those with the IDs keep (a list of
+// projects' own rows). The cursor goes to the row its item is folded into,
+// and into view.
+func (t *Tree) CollapseAll(keep ...string) {
+	next := map[string]bool{}
+	for _, id := range keep {
+		if t.expanded[id] {
+			next[id] = true
+		}
+	}
+	t.setExpanded(next)
+	t.moved()
+}
+
+// setExpanded opens exactly the nodes in next. The cursor stays on its item
+// as rows open or close above it; an item folded away leaves it on the
+// nearest row that holds it. A visible cursor stays visible.
+func (t *Tree) setExpanded(next map[string]bool) {
+	shown, selected := t.cursorShown(), t.CursorID()
+	t.expanded = next
+	t.reflow()
+	path := treePathTo(t.nodes, selected)
+	for i := len(path) - 1; i >= 0; i-- {
+		if at, ok := t.IndexOf(path[i]); ok {
+			t.cursor = at
+			break
+		}
+	}
+	t.clampRows(len(t.VisibleRows()), shown)
+}
+
+// treePathTo is the IDs from a top node down to the one with id, nil when
+// there is none.
+func treePathTo(nodes []TreeNode, id string) []string {
 	for _, n := range nodes {
 		if n.ID == id {
-			return treeHas(n.Children, want)
+			return []string{id}
 		}
-		if treeContains(n.Children, id, want) {
-			return true
+		if below := treePathTo(n.Children, id); below != nil {
+			return append([]string{n.ID}, below...)
 		}
 	}
-	return false
+	return nil
 }
 
-func treeHas(nodes []TreeNode, want string) bool {
-	for _, n := range nodes {
-		if n.ID == want || treeHas(n.Children, want) {
-			return true
+// IndexOf is the index among VisibleRows of the row with id; false while it
+// is not shown. It costs no walk of the rows after the first call.
+func (t Tree) IndexOf(id string) (int, bool) {
+	if t.shown == nil {
+		return 0, false
+	}
+	if t.shown.at == nil {
+		t.shown.at = make(map[string]int, len(t.shown.rows))
+		for i, r := range t.shown.rows {
+			if _, twice := t.shown.at[r.ID]; !twice {
+				t.shown.at[r.ID] = i
+			}
 		}
 	}
-	return false
+	i, ok := t.shown.at[id]
+	return i, ok
 }
 
 // MoveUp / MoveDown move the cursor by one visible row, keeping it visible.
@@ -164,10 +228,13 @@ func (t Tree) CursorID() string {
 func (t Tree) Offset() int { return t.offset }
 
 // VisibleRows returns all rows visible under the current expansion state.
+// The rows are the tree's own, made when it changes: read them, do not write
+// to them.
 func (t Tree) VisibleRows() []TreeRow {
-	rows := []TreeRow{}
-	t.appendVisibleRows(&rows, t.nodes, 0)
-	return rows
+	if t.shown == nil {
+		return []TreeRow{}
+	}
+	return slices.Clip(t.shown.rows)
 }
 
 // View renders the visible window of rows. The app decides each row's marker,
@@ -331,12 +398,6 @@ func (t *Tree) moved() {
 	t.clampRows(len(rows), true)
 	for t.canPin() && t.cursor < t.offset+len(t.pinned(rows)) {
 		t.offset--
-	}
-}
-
-func (t *Tree) ensureExpanded() {
-	if t.expanded == nil {
-		t.expanded = map[string]bool{}
 	}
 }
 

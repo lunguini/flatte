@@ -231,7 +231,8 @@ var iconNames = []string{"ChevronRight", "DisclosureClosed", "DisclosureOpen", "
 	"Ellipsis", "Folder", "File", "Play", "Pause", "Previous", "Next", "Shuffle", "Repeat", "Speaker", "Home", "Heart", "HeartOutline", "Clock",
 	"Equalizer", "Library", "RepeatOne", "Terminal", "PanelBottom", "SidebarLeft", "SidebarRight", "Sparkle", "Branch", "Reset", "Markdown", "Go",
 	"JavaScript", "TypeScript", "Python", "Rust", "Braces", "Sliders", "Image", "Containers", "Hammer", "Certificate", "Book", "Git", "Text",
-	"Outline", "Asterisk", "LightBulb", "ReplaceAll", "Hexagon", "Puzzle", "Folders"}
+	"Outline", "Asterisk", "LightBulb", "ReplaceAll", "Hexagon", "Puzzle", "Folders", "FolderClosed", "FolderOpen",
+	"Vue", "Svelte", "Astro", "React", "Code", "Hash", "Database", "Cup", "Kotlin", "C", "CPP", "CSharp", "Gem", "PHP", "Swift", "Lock", "Key", "Font", "Flask", "ExpandAll", "CollapseAll", "Target"}
 
 // iconsPage is every icon (kit.Icon: its shape in a window, its glyph in
 // a terminal) with its name, in a grid.

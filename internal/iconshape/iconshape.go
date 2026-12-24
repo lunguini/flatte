@@ -39,9 +39,10 @@ var FileTypes = []Shape{
 }
 
 // Shared are the shapes both hosts draw, in the order of layout's
-// IconMarkdown through IconFolders: the file-type marks, then the IDE
-// shapes defined here.
-var Shared = append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon(), puzzle(), folders())
+// IconMarkdown through IconTarget: the file-type marks, the IDE shapes
+// defined here, then a tree's folders and the later file-type marks
+// (fileshapes.go).
+var Shared = append(append(append([]Shape(nil), FileTypes...), outline(), asterisk(), lightBulb(), replaceAll(), hexagon(), puzzle(), folders()), MoreFileTypes...)
 
 func line(pts ...Point) Stroke { return Stroke{Pts: pts} }
 

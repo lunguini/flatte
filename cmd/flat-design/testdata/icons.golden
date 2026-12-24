@@ -17,10 +17,10 @@
                               ChevronRight      DisclosureClosed  DisclosureOpen    Dot                                █
   PATTERNS                                                                                                             █
                               ○                 •                 ✓                 ×                                  █
-  •  App shell                Circle            Blank             Check             Close                              █
-                                                                                                                       █
-                              +                 −                 ⌕                 ⚙                                  █
-                              Plus              Minus             Search            Gear                               █
+  •  App shell                Circle            Blank             Check             Close                              ░
+                                                                                                                       ░
+                              +                 −                 ⌕                 ⚙                                  ░
+                              Plus              Minus             Search            Gear                               ░
                                                                                                                        ░
                               i                 !                 ✕                 •                                  ░
                               Info              Warning           Error             ArrowUp                            ░

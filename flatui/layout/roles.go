@@ -27,7 +27,55 @@ const (
 	ColorSuccess
 	ColorWarning
 	ColorDanger
+	// The hues below say what kind a thing is (a file's icon), not how it
+	// is doing: quieter than the status colors, and moved toward the text
+	// color where a theme's surfaces need it to be seen. A terminal without
+	// a theme keeps its own color for them.
+	ColorBlue
+	ColorCyan
+	ColorGreen
+	ColorYellow
+	ColorOrange
+	ColorRed
+	ColorPink
+	ColorPurple
+	ColorSlate
 )
+
+// hues are ColorBlue through ColorSlate on a light and on a dark palette.
+var hues = [...][2]color.NRGBA{
+	{theme.Hex("#2f6fb0"), theme.Hex("#6fa8dc")},
+	{theme.Hex("#1b7f95"), theme.Hex("#5fb8c9")},
+	{theme.Hex("#1f7f55"), theme.Hex("#5db990")},
+	{theme.Hex("#846a00"), theme.Hex("#d6c06a")},
+	{theme.Hex("#b0561f"), theme.Hex("#dc8f66")},
+	{theme.Hex("#b03a3a"), theme.Hex("#dd7d79")},
+	{theme.Hex("#a83e78"), theme.Hex("#d88ab2")},
+	{theme.Hex("#6a50b8"), theme.Hex("#a998e4")},
+	{theme.Hex("#5f7388"), theme.Hex("#8fa3b8")},
+}
+
+// hueContrast is the least a hue has on the surfaces icons lie on (WCAG's
+// for graphics).
+const hueContrast = 3
+
+// hueOf is hue c in p: nearer p's text color until every surface shows it.
+func hueOf(p *theme.Palette, c TextColor) color.NRGBA {
+	at := 0
+	if isDark(p) {
+		at = 1
+	}
+	base := hues[c-ColorBlue][at]
+	out := base
+	for t := 0.0; t < 1; t += 0.1 {
+		out = theme.Mix(base, p.Text, t)
+		if min(theme.Contrast(out, p.Chrome), theme.Contrast(out, p.Content), theme.Contrast(out, p.Raised),
+			theme.Contrast(out, theme.Over(p.RowFill(true), p.Chrome)), theme.Contrast(out, theme.Over(p.RowFill(false), p.Chrome))) >= hueContrast {
+			break
+		}
+	}
+	return out
+}
 
 // The fills below follow FillSeparator; see theme.Palette for each one's
 // purpose.
@@ -232,6 +280,9 @@ func TextColorOf(p *theme.Palette, s TextStyle) color.Color {
 		return p.Warning
 	case ColorDanger:
 		return p.Danger
+	}
+	if s.Color >= ColorBlue && s.Color <= ColorSlate {
+		return hueOf(p, s.Color)
 	}
 	switch s.Role {
 	case TextSubtle, TextMeta:

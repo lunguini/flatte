@@ -120,6 +120,40 @@ const (
 	// IconFolders is two folders, one behind the other: a group of
 	// folders (a workspace).
 	IconFolders
+	// IconFolderClosed and IconFolderOpen are a filled folder, shut and
+	// with its front leaning out: a tree's folders, told at a glance from
+	// the outlined marks of its files.
+	IconFolderClosed
+	IconFolderOpen
+	// More file-type marks, after IconText's. IconVue is a V within a V,
+	// IconReact three orbits around a dot (JSX); IconSvelte, IconAstro,
+	// IconKotlin, IconC, IconCPP, IconCSharp, IconPHP and IconSwift are the
+	// letters S, A, K, C, C+, C#, PH and SW.
+	IconVue
+	IconSvelte
+	IconAstro
+	IconReact
+	IconCode     // </>: markup, or source code of no kind above
+	IconHash     // #: a style sheet
+	IconDatabase // a cylinder: SQL, a database file
+	IconCup      // a steaming cup: Java
+	IconKotlin
+	IconC
+	IconCPP
+	IconCSharp
+	IconGem // a cut stone: Ruby
+	IconPHP
+	IconSwift
+	IconLock  // a padlock: a lock file
+	IconKey   // a key: secrets, an environment file
+	IconFont  // Aa: a font
+	IconFlask // a flask: a test
+	// A tree's actions: two chevrons pointing apart (open what is in it)
+	// and at each other (fold it all), and a ring with four marks around it
+	// (find the open file).
+	IconExpandAll
+	IconCollapseAll
+	IconTarget
 )
 
 // Icon is a small symbol with a terminal spelling: the terminal shows Text

@@ -639,7 +639,8 @@ func TestDivider(t *testing.T) {
 }
 
 func TestNameEnd(t *testing.T) {
-	for name, want := range map[string]int{"a.go": 3, ".gitignore": 0, "README": 0, "x.": 0, "a.tar.gz": 3, "v1.2 notes here": 0, "a.verylongextension": 0} {
+	for name, want := range map[string]int{"a.go": 3, ".gitignore": 0, "README": 0, "x.": 0, "a.tar.gz": 3, "v1.2 notes here": 0, "a.verylongextension": 0,
+		"invoice_test.go": 8, "Table.spec.ts": 8, "env.d.ts": 5, "_test.go": 3} {
 		if got := NameEnd(name); got != want {
 			t.Errorf("%s: %d, want %d", name, got, want)
 		}
@@ -773,6 +774,60 @@ func TestTreeRowDisclosure(t *testing.T) {
 	c := layout.Compose(col, 30, 2)
 	if !strings.HasPrefix(stripANSI(c.Frame), " ▾") {
 		t.Errorf("cells: %q", c.Frame)
+	}
+}
+
+// A tree's row draws a line for each folder above it under that folder's
+// chevron, unbroken from row to row, and marks the one asked for.
+func TestTreeRowGuides(t *testing.T) {
+	rows := []layout.Node{
+		ListRow{ID: "a", Icon: layout.IconFolderOpen, Title: "a", Disclosure: DisclosureOpen, Level: 1}.Layout(),
+		ListRow{ID: "b", Icon: layout.IconFolderOpen, Title: "b", Disclosure: DisclosureOpen, Level: 2, DisclosureID: "chevron"}.Layout(),
+		ListRow{ID: "c", Icon: layout.IconVue, IconColor: layout.ColorGreen, Title: "c.vue", Disclosure: DisclosureLeaf, Level: 3, LitLevel: 2}.Layout(),
+		ListRow{ID: "d", Icon: layout.IconVue, IconColor: layout.ColorGreen, Title: "d.vue", TitleColor: layout.ColorDisabled, Disclosure: DisclosureLeaf, Level: 3}.Layout(),
+	}
+	s := layout.LayoutScene(layout.Col{Children: rows}, 300, 200, points)
+	var lines, lit []layout.PointRect
+	var icons []layout.IconOp
+	for _, op := range s.Ops {
+		switch op := op.(type) {
+		case layout.BoxOp:
+			if op.Rect.W == 1 {
+				lines = append(lines, op.Rect)
+				if op.Box.Fill == layout.FillAccent {
+					lit = append(lit, op.Rect)
+				}
+			}
+		case layout.IconOp:
+			if op.Name != layout.IconBlank {
+				icons = append(icons, op)
+			}
+		}
+	}
+	if len(lines) != 5 || len(lit) != 1 {
+		t.Fatalf("%d lines, %d marked; want 0+1+2+2 and one", len(lines), len(lit))
+	}
+	c, d := s.Rects["c"], s.Rects["d"]
+	if lit[0].Y != c.Y || lit[0].H != c.H {
+		t.Errorf("line %+v does not fill its row %+v", lit[0], c)
+	}
+	chevron := s.Rects["chevron"]
+	if mid := chevron.X + chevron.W/2; math.Abs(lit[0].X+0.5-mid) > 1 {
+		t.Errorf("line at %v, its folder's chevron centred at %v", lit[0].X, mid)
+	}
+	if got := icons[len(icons)-2]; got.Style.Color != layout.ColorGreen || got.Rect.Y < c.Y {
+		t.Errorf("icon %+v, want its own color", got)
+	}
+	if got := icons[len(icons)-1]; got.Style.Color != layout.ColorDisabled || got.Rect.Y < d.Y {
+		t.Errorf("a dimmed row's icon %+v keeps its color", got)
+	}
+	// Cells: as an indented row has always been.
+	for i, r := range []ListRow{{Title: "a", Disclosure: DisclosureOpen}, {Title: "b", Disclosure: DisclosureOpen, Indent: 2}, {Title: "c.vue", Disclosure: DisclosureLeaf, Indent: 4}} {
+		want := layout.Compose(r.Layout(), 30, 1).Frame
+		r.Level, r.Indent = r.Indent/2+1, 0
+		if got := layout.Compose(r.Layout(), 30, 1).Frame; got != want {
+			t.Errorf("row %d in cells %q, want %q", i, got, want)
+		}
 	}
 }
 

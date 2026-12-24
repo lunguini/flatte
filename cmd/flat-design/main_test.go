@@ -602,8 +602,8 @@ func TestWindowGlides(t *testing.T) {
 
 // iconNames name every icon layout has, in order.
 func TestIconNamesMatchLayout(t *testing.T) {
-	if len(iconNames) != int(layout.IconFolders) {
-		t.Fatalf("%d icon names for %d icons", len(iconNames), layout.IconFolders)
+	if len(iconNames) != int(layout.IconTarget) {
+		t.Fatalf("%d icon names for %d icons", len(iconNames), layout.IconTarget)
 	}
 	if iconNames[layout.IconSearch-1] != "Search" || iconNames[layout.IconGo-1] != "Go" {
 		t.Fatal("icon names out of order")

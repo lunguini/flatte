@@ -11,12 +11,13 @@ import (
 // wash under its icon, in a terminal its glyph. With IconNone, Glyph is text
 // in both hosts and a window sizes the action to that text. Its node ID is ID.
 type Action struct {
-	ID      string
-	Icon    layout.IconName
-	Glyph   string // the terminal spelling ("": the icon's glyph); IconNone also draws it as window text
-	Tooltip string
-	Focused bool             // keyboard focus rings the action and accents its glyph
-	Color   layout.TextColor // of the icon (the default: secondary)
+	ID       string
+	Icon     layout.IconName
+	Glyph    string // the terminal spelling ("": the icon's glyph); IconNone also draws it as window text
+	Tooltip  string
+	Disabled bool             // it can do nothing now: dimmed, with no hover; its tooltip stays
+	Focused  bool             // keyboard focus rings the action and accents its glyph
+	Color    layout.TextColor // of the icon (the default: secondary)
 	// Bleed puts the icon's box on the node's edges, so its ink lines up
 	// with the text above and below it, and its hover wash reaches out
 	// past them (layout.Box.Bleed): for an action at the start or end of a
@@ -35,11 +36,14 @@ func (a Action) Layout() layout.Node {
 	if a.Focused {
 		c = layout.ColorAccent
 	}
+	if a.Disabled {
+		c = layout.ColorDisabled
+	}
 	g := a.Glyph
 	if g == "" {
 		g = glyph(a.Icon)
 	}
-	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Access: layout.Access{Label: a.Label}, Box: layout.Box{Round: true, Focused: a.Focused, Interactive: a.ID != ""}}
+	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Access: layout.Access{Label: a.Label}, Box: layout.Box{Round: true, Focused: a.Focused, Interactive: a.ID != "" && !a.Disabled}}
 	inset := layout.Points(actionTextInsetPoints).Cells(0)
 	if a.Bleed {
 		nb.W, nb.Box.Bleed = layout.Points(actionIconPoints).Cells(2), layout.Points((actionPoints-actionIconPoints)/2).Cells(0)
