@@ -261,10 +261,10 @@ func dependsOnWidth(n Node) bool {
 		}
 	}
 	if f, ok := n.(Fit); ok {
-		return dependsOnWidth(f.Preferred) || dependsOnWidth(f.Fallback)
+		return f.dependsOnWidth()
 	}
 	if f, ok := n.(*Fit); ok && f != nil {
-		return dependsOnWidth(f.Preferred) || dependsOnWidth(f.Fallback)
+		return f.dependsOnWidth()
 	}
 	if sc, ok := n.(scroller); ok {
 		child, _ := sc.scroll()
@@ -274,6 +274,19 @@ func dependsOnWidth(n Node) bool {
 		return anyDependsOnWidth(c.GetChildren())
 	}
 	return false
+}
+
+// dependsOnWidth: with two branches the choice itself does, even when
+// neither branch's own height would.
+func (f Fit) dependsOnWidth() bool {
+	if f.Preferred != nil && f.Fallback != nil {
+		return true
+	}
+	n := f.Preferred
+	if n == nil {
+		n = f.Fallback
+	}
+	return n != nil && dependsOnWidth(n)
 }
 
 // anyDependsOnWidth reports whether a non-overlay child depends on width.

@@ -211,3 +211,31 @@ func TestFitNeedsItsMinWidthAndItsMeasuredWidth(t *testing.T) {
 		t.Fatal("a preferred tree that fit its minimum was not chosen")
 	}
 }
+
+// A Fit's height follows its choice even when neither branch wraps: one
+// line where there is room, two where there is not.
+func TestFitHeightFollowsTheChoice(t *testing.T) {
+	line := func(id, text string) Node { return Label{NodeBase: NodeBase{ID: id}, Text: text} }
+	fit := Fit{
+		Preferred: Row{Children: []Node{line("one", "command and its result")}},
+		Fallback:  Col{Children: []Node{line("a", "command"), line("b", "result")}},
+	}
+	for name, n := range map[string]Node{"value": fit, "pointer": &fit} {
+		page := Scroll{Child: Col{NodeBase: NodeBase{ID: "page"}, Children: []Node{n, line("after", "after")}}}
+		for width, after := range map[int]int{30: 1, 12: 2} {
+			c := Compose(page, width, 8)
+			if got := c.Rects["after"].Y; got != after {
+				t.Errorf("%s, %d wide: the next line is at %d, want %d", name, width, got, after)
+			}
+			s := LayoutScene(page, float64(width)*pt.Column, 200, pt.Metrics)
+			if got := s.Rects["after"].Y; got != float64(after)*pt.Line {
+				t.Errorf("%s, %d wide: the next line is at %vpt, want %v lines", name, width, got, after)
+			}
+		}
+		// In a Row, at the width the Row gives it.
+		row := Col{Children: []Node{Row{NodeBase: NodeBase{ID: "row"}, Children: []Node{Text{NodeBase: NodeBase{W: Fixed(18)}}, Col{NodeBase: NodeBase{W: Grow(1)}, Children: []Node{n}}}}, NewSpacer()}}
+		if got := Solve(row, 30, 8)["row"].H; got != 2 {
+			t.Errorf("%s in a row: %d lines, want 2", name, got)
+		}
+	}
+}
