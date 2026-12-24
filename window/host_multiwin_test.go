@@ -190,7 +190,7 @@ func TestFocusWindowAndFullScreen(t *testing.T) {
 	h.windows = f
 	h.start(400, 200)
 	for _, r := range "xom" {
-		h.surface.key(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: r})
+		h.key(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: r})
 		b.drain(t, 1)
 	}
 	if !slices.Equal(f.focused, []string{"notes", ""}) {
@@ -203,7 +203,7 @@ func TestFocusWindowAndFullScreen(t *testing.T) {
 		t.Error("full screen draws no new frame")
 	}
 	notes.render()
-	h.surface.render()
+	h.render()
 	if !s.views["notes"] || s.views[""] {
 		t.Errorf("full screen told %v", s.views)
 	}
