@@ -1069,7 +1069,8 @@ A pane is a `PaneHeader` over a body Col with `PanePadding: true`; rows
 and an `Inline` empty state inside it add no inset of their own.
 A tree's row says its `Level` (1 at the top): a window draws a line down from
 each folder above it and marks `LitLevel`'s, the way to the open file; `Mark`
-and `Field` stand in the icon's and the title's place.
+and `Field` stand in the icon's and the title's place. `ShowWhole` (`layout.Label`'s)
+shows a cut-off name whole, over its place, as soon as the pointer is on it.
 Stateless: selection and values are app state, clicks are MouseEvents on
 the IDs. Buttons stay `layout.Button` (`Default` primary, plain secondary,
 `Plain` quiet).

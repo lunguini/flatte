@@ -78,3 +78,42 @@ func TestHoverScrollsCutOffText(t *testing.T) {
 		t.Errorf("through an overlay: %q", tip)
 	}
 }
+
+// A name set to be shown whole is, as soon as the pointer is on it and over
+// its own place; not one that fits, nor once it moved from under the pointer.
+func TestCutOffNameIsShownWholeAtOnce(t *testing.T) {
+	h, _ := newTestHost(t, controlsState())
+	now := time.Unix(1000, 0)
+	h.clock = func() time.Time { return now }
+	h.start(400, 300)
+	h.render()
+	s := h.surface
+	rect := layout.PointRect{X: 40, Y: 60, W: 50, H: 20}
+	name := layout.TextOp{Text: "InvoiceTableHeader.vue", Truncate: true, ShowWhole: true, Rect: rect, Clip: rect}
+	below := name
+	below.Rect.Y, below.Clip.Y = 80, 80
+	s.scene.Ops = []layout.Op{name, below}
+	h.hover(50, 70)
+	p := h.presentation()
+	if p.tip != name.Text || p.tipWait != 0 || s.pres.scroll.text != "" {
+		t.Fatalf("tip %q, wait %v, scrolling %q", p.tip, p.tipWait, s.pres.scroll.text)
+	}
+	op, ok := tipText(s.withTip(s.scene, p), len(s.scene.Ops))
+	if !ok || op.Text != name.Text || op.Rect.X != rect.X || op.Rect.Y >= rect.Y+rect.H || op.Rect.Y+op.Rect.H <= rect.Y {
+		t.Errorf("shown at %+v, want over %+v", op.Rect, rect)
+	}
+	h.hover(50, 90) // the same name on the next row
+	if p = h.presentation(); p.tipWhole.Rect != below.Rect {
+		t.Errorf("the next row shows %+v", p.tipWhole.Rect)
+	}
+	s.scene.Ops = s.scene.Ops[:1] // scrolled away
+	if p = h.presentation(); p.tip != "" {
+		t.Errorf("still shows %q", p.tip)
+	}
+	name.Text = "a"
+	s.scene.Ops = []layout.Op{name}
+	h.hover(50, 70)
+	if p = h.presentation(); p.tip != "" {
+		t.Errorf("a name that fits shows %q", p.tip)
+	}
+}

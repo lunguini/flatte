@@ -142,6 +142,7 @@ type TextOp struct {
 	Selectable bool
 	Truncate   bool // a line too long for Rect ends in "…" (not with Wrap)
 	KeepEnd    int  // but keeps this many bytes at its end after it (TruncatedTail)
+	ShowWhole  bool // cut off, it is shown whole under the pointer at once (Label.ShowWhole)
 	ID         string
 	HoverFg    color.Color
 	Align      Align
@@ -1097,7 +1098,7 @@ func (p *scenePainter) leaf(n Node, r, clip rect[float64]) []hitOf[float64] {
 	case Label:
 		p.box(r, clip, l.box())
 		content := p.content(n, r)
-		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ID: l.ID, HoverFg: l.HoverFg, Align: l.Align}
+		op := TextOp{Rect: content, Clip: PointRect(clip), Text: cased(l.Text, l.Style), Style: l.Style, Wrap: l.Wrap, Selectable: l.Selectable, Truncate: l.Truncate && !l.Wrap, KeepEnd: l.KeepEnd, ShowWhole: l.ShowWhole && l.Truncate && !l.Wrap, ID: l.ID, HoverFg: l.HoverFg, Align: l.Align}
 		if len(l.Runs) > 0 {
 			op.Text, op.Runs = l.plain(), l.runs()
 			hits = p.runHits(l, content, clip)

@@ -140,6 +140,10 @@ type Label struct {
 	// after the "…" (a file's extension: "agentli….go"); in a box too narrow
 	// for that the text is cut at its end as usual. One line only.
 	KeepEnd int
+	// ShowWhole shows a cut-off line whole over its place as soon as the
+	// pointer is on it, in a window, instead of scrolling it and waiting
+	// with the tooltip: names in a narrow tree. With Truncate.
+	ShowWhole bool
 	// HoverFg is the native foreground color while the pointer rests over
 	// this named label. It colors the whole label, including Runs; nil keeps
 	// the label's normal and per-run colors. Terminals ignore it.

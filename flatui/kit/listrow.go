@@ -101,6 +101,9 @@ type ListRow struct {
 	// KeepEnd keeps that many bytes at the end of a cut-off title (a file's
 	// extension, NameEnd): see layout.Label.
 	KeepEnd int
+	// ShowWhole shows a cut-off title whole as soon as the pointer is on it
+	// (layout.Label.ShowWhole).
+	ShowWhole bool
 	// Runs makes the title rich text in Title's place (a quick open's match
 	// highlights): a run with a zero Style takes the title's own.
 	Runs []layout.Run
@@ -219,7 +222,7 @@ func (r ListRow) Layout() layout.Node {
 	case r.Strong:
 		title.Role = layout.TextStrong
 	}
-	label := layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd}
+	label := layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd, ShowWhole: r.ShowWhole}
 	if r.Field != nil {
 		kids = append(kids, r.Field)
 	} else if r.Detail != "" {
