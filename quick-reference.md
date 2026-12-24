@@ -423,7 +423,7 @@ shared geometry and add their own fields.
 | `Over` | `bool` | With `Anchor`, place the `Overlay` over the anchor instead of below it: centered on it across, level with its top, at its own size, inside the frame (a title bar search field opening into its results). `Beside` wins. |
 | `At` | `*Point` | For an `Overlay`: place its top-left at this point (columns and lines, fractional in a window, rounded down in a terminal) from the frame's top-left, or from the `Anchor`'s when it is laid out; kept inside the frame (a dragged item under the pointer, a preview over part of a pane). Placed on a laid-out `Anchor`, `Grow` and `Auto` share the anchor's size, so `Grow(1)` covers it in the frame being drawn. |
 | `Tooltip` | `string` | Help text a window shows while the pointer rests on the node (the innermost one with a tooltip): a raised bubble the window draws near the pointer after about 0.6s, hidden by a press or moving off; the terminal ignores it. |
-| `Access` | `Access` | What the node is to a screen reader (VoiceOver), where its kind does not say: `Role` (`AccessRow`, `AccessTab`, `AccessTabGroup`, `AccessList`, `AccessMenu`/`AccessMenuItem`, `AccessGroup`, `AccessHidden`, or a control role), `Label`, `Value`, `Selected`, `Checked`. Usually none: see [Accessibility](#accessibility). The terminal ignores it. |
+| `Access` | `Access` | What the node is to a screen reader (VoiceOver), where its kind does not say: `Role` (`AccessRow`, `AccessTab`, `AccessTabGroup`, `AccessList`, `AccessMenu`/`AccessMenuItem`, `AccessGroup`, `AccessHidden`, or a control role), `Label`, `Value`, `Selected`, `Checked`, and a tree row's `Level`, `Expandable`, `Expanded`. Usually none: see [Accessibility](#accessibility). The terminal ignores it. |
 | `ID` | `string` | Record this node's solved rect under `ID` for hit-testing. |
 | `Chrome` | `func(Rect) string` | Custom container decoration (styled border, background, title) painted under the children in place of the default `Pad`/`Box` fill; layout inset still comes from `Pad` and the border. Terminal-only: prefer `Box` when it can say what you need. |
 | `Box` | `Box` | Semantic decoration: `Border` (`BorderNone`, `BorderRounded`, `BorderNormal`), `BorderColor`, `Background`, `Selected`, `Round`, `Title`, `TitleStyle`. A border adds one inset cell per side; `Box.Border` wins over `Bordered`. `Background` is behind the content: leaf cells without their own background keep it. `Selected` makes a window highlight the node; the terminal adds nothing (the app's markers show selection). `Round` asks a window to round a background's corners (a pill when one line tall); the terminal draws it square. `Title` labels a border: the terminal writes ` Title ` in `TitleStyle` into the top rule, a window sets it in the stroke. `Fill` (`FillSurface`, `FillField`, `FillSeparator`) is a background by theme role when `Background` is nil: a window paints the current theme's color and follows the light/dark switch; terminals ignore it. Give a `FillSeparator` node a hairline size such as `Points(1)`. |
@@ -1172,14 +1172,18 @@ app code for most of it. Roles come from the nodes: a `Button` is a
 button (its `Label`, else its `Tooltip`, is what VoiceOver reads), a
 `Toggle` a checkbox, switch or radio button, a `Slider` a slider, an
 `Input` a text field (a text area when `Multiline`), a `Label` static
-text, a `Text` with a caret a text area (its visible text and caret line),
+text, a `Text` that is `Focused` or has a caret or a selection a text area
+(its visible text, caret line and selection),
 a `Meter` a progress indicator, and a container with an `ID` and an
 `Interactive` box a button. Kit components set their own roles: `ListRow`
 is a row, `CardRow` a row, `Tabs` a tab group of tabs, `Segmented` a
 group of radio buttons, a `Setting` a group named by its name, and a
 `Section` with a `Title` a group named by it. A row, a tab or a button
 reads the text inside it as its label; buttons inside it (a tab's close)
-stay buttons of their own. Pressing an element (a button, a toggle, a
+stay buttons of their own (`Close main.go`: `kit.Action.Label` names one
+whose tooltip does not say which). A tree's rows (`flatui.Tree.Rows`, a
+`ListRow` with a `Disclosure`) say their level and whether they are open
+(`Access.Level`, `Expandable`, `Expanded`). Pressing an element (a button, a toggle, a
 row, a tab or a menu item with an `ID`: `AccessRole.Pressable`) delivers
 a press and release on that node at its middle, so the app sees an
 ordinary `MouseEvent` targeting it even where a child covers the middle;
@@ -1194,6 +1198,19 @@ layout.Col{NodeBase: layout.NodeBase{Access: layout.Access{Role: layout.AccessLi
 layout.Label{NodeBase: layout.NodeBase{Access: layout.Access{Label: "3 problems"}}, Text: "⚠ 3"}
 layout.Col{NodeBase: layout.NodeBase{Access: layout.Access{Role: layout.AccessHidden}}, Children: decoration}
 ```
+
+An editor drawn as a cell grid says it has the keyboard and what is
+selected, in content cells (either end first, and past the lines shown
+where the selection goes on); neither draws anything:
+
+```go
+layout.Text{String: lines, Focused: s.focused, Caret: caret,
+	SelStart: layout.Caret{X: 4, Y: 0}, SelEnd: layout.Caret{X: 2, Y: 3}}
+```
+
+VoiceOver reads the grid as shown, line numbers in it included. It is not
+yet told where on the screen a range of the text is, and cannot move the
+caret or the selection itself.
 
 An icon-only control needs a `Tooltip` (or `Access.Label`) to be named.
 The tree is built only after an assistive app asks for it

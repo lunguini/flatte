@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"strings"
+
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -327,11 +329,12 @@ func (t Tabs) tab(tab Tab, active bool) layout.Node {
 		label.W, w = layout.Grow(1), tab.W
 	}
 	parts = append(parts, label)
+	closing := strings.TrimSpace("Close " + tab.Label) // which tab's, to a screen reader
 	switch {
 	case tab.Modified:
-		parts = append(parts, Action{ID: tab.Close, Icon: layout.IconDot, Glyph: "●", Tooltip: "Unsaved — close", Color: layout.ColorWarning}.Layout())
+		parts = append(parts, Action{ID: tab.Close, Icon: layout.IconDot, Glyph: "●", Tooltip: "Unsaved — close", Label: closing, Color: layout.ColorWarning}.Layout())
 	case tab.Close != "":
-		parts = append(parts, Action{ID: tab.Close, Icon: layout.IconClose, Glyph: "✕", Tooltip: "Close"}.Layout())
+		parts = append(parts, Action{ID: tab.Close, Icon: layout.IconClose, Glyph: "✕", Tooltip: "Close", Label: closing}.Layout())
 	}
 	// The close action is inset from the right edge as the tab's start is
 	// from the left.

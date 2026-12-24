@@ -223,10 +223,14 @@ func (r ListRow) Layout() layout.Node {
 	if r.Menu {
 		h = layout.MenuRowSize()
 	}
+	access := layout.Access{Role: layout.AccessRow, Selected: r.Selected}
+	if r.Disclosure != DisclosureNone { // a tree's row
+		access.Level = 1 + max(r.Indent, 0)
+		access.Expandable, access.Expanded = r.Disclosure != DisclosureLeaf, r.Disclosure == DisclosureOpen
+	}
 	return layout.Row{
-		NodeBase: layout.NodeBase{ID: r.ID, H: h, Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip,
-			Access: layout.Access{Role: layout.AccessRow, Selected: r.Selected}},
-		Align: layout.AlignCenter, Children: kids,
+		NodeBase: layout.NodeBase{ID: r.ID, H: h, Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip, Access: access},
+		Align:    layout.AlignCenter, Children: kids,
 	}
 }
 

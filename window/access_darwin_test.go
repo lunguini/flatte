@@ -8,6 +8,8 @@ import (
 	"github.com/ebitengine/purego/objc"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/kit"
+	"github.com/lunguini/flatte/flatui/layout"
 )
 
 // The view exposes its scene's elements to VoiceOver as AppKit
@@ -183,6 +185,92 @@ func TestAccessPressReachesTheElement(t *testing.T) {
 			s.events = nil
 			if allowed(e) || objc.Send[bool](e, sel("accessibilityPerformPress")) || len(pressTargets(s.events)) != 0 {
 				t.Errorf("%s: a group pressed %v", id, pressTargets(s.events))
+			}
+		}
+	})
+}
+
+// AppKit is told a grid's text is focused, its selection and its lines,
+// and a tree row's depth and whether it is open; other elements offer
+// neither.
+func TestAccessTextAndTreeInAppKit(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	s := &testState{root: func(*testState) layout.Node {
+		return layout.Col{Children: []layout.Node{
+			layout.Text{NodeBase: layout.NodeBase{ID: "ed", W: layout.Fixed(5), H: layout.Fixed(2)}, String: "hello\nworld",
+				Focused: true, Caret: &layout.Caret{X: 2, Y: 1}, SelStart: layout.Caret{X: 3}, SelEnd: layout.Caret{X: 2, Y: 1}},
+			kit.ListRow{ID: "dir", Title: "src", Disclosure: kit.DisclosureOpen}.Layout(),
+			kit.ListRow{ID: "file", Title: "a.go", Disclosure: kit.DisclosureLeaf, Indent: 1}.Layout(),
+			kit.ListRow{ID: "flat", Title: "flat"}.Layout(),
+		}}
+	}}
+	m := metrics()
+	b := &fakeBackend{}
+	h := newHost(context.Background(), testApp(s), m, b.post, func() {}, func() {})
+	t.Cleanup(func() { h.cancel(); h.session.Cancel() })
+	h.start(300, 300)
+	h.render()
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		cls, err := registerViewClass()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		win, view := makeWindow(cls, m, "a11y", 40, 20, 20, 4, "", chrome{})
+		defer win.Send(sel("release"))
+		defer view.Send(sel("release"))
+		st := &windowState{view: view, window: win, ui: h.surface, m: m}
+		register(st)
+		defer unregister(st)
+		st.drawn = &drawnFrame{scene: h.scene}
+
+		kids := view.Send(sel("accessibilityChildren"))
+		els := map[string]objc.ID{}
+		for i := range int(objc.Send[uint](kids, sel("count"))) {
+			e := kids.Send(sel("objectAtIndex:"), uint(i))
+			els[plainString(e.Send(sel("accessibilityIdentifier")))] = e
+		}
+		ed := els["ed"]
+		if ed == 0 || els["dir"] == 0 || els["file"] == 0 || els["flat"] == 0 {
+			t.Errorf("elements %v", els)
+			return
+		}
+		if view.Send(sel("accessibilityFocusedUIElement")) != ed || !objc.Send[bool](ed, sel("isAccessibilityFocused")) {
+			t.Error("the focused text is not the focused element")
+		}
+		if r := objc.Send[NSRange](ed, sel("accessibilitySelectedTextRange")); r != (NSRange{Location: 3, Length: 5}) {
+			t.Errorf("selected range %+v", r)
+		}
+		if got := plainString(ed.Send(sel("accessibilitySelectedText"))); got != "lo\nwo" {
+			t.Errorf("selected text %q", got)
+		}
+		line := objc.Send[int](ed, sel("accessibilityLineForIndex:"), 8)
+		r := objc.Send[NSRange](ed, sel("accessibilityRangeForLine:"), line)
+		if got := plainString(ed.Send(sel("accessibilityStringForRange:"), r)); line != 1 || got != "world" {
+			t.Errorf("line %d %+v reads %q", line, r, got)
+		}
+		allowed := func(id, name string) bool {
+			return objc.Send[bool](els[id], sel("isAccessibilitySelectorAllowed:"), sel(name))
+		}
+		for id, want := range map[string]struct {
+			subrole                string
+			level                  int
+			open, leveled, folding bool
+		}{
+			"dir": {"AXOutlineRow", 0, true, true, true}, "file": {"AXOutlineRow", 1, false, true, false}, "flat": {"", 0, false, false, false},
+		} {
+			e := els[id]
+			if sub := plainString(e.Send(sel("accessibilitySubrole"))); sub != want.subrole {
+				t.Errorf("%s: subrole %q", id, sub)
+			}
+			if objc.Send[int](e, sel("accessibilityDisclosureLevel")) != want.level || objc.Send[bool](e, sel("isAccessibilityExpanded")) != want.open || objc.Send[bool](e, sel("isAccessibilityDisclosed")) != want.open {
+				t.Errorf("%s: level or open state wrong", id)
+			}
+			if allowed(id, "accessibilityDisclosureLevel") != want.leveled || allowed(id, "isAccessibilityExpanded") != want.folding || allowed(id, "accessibilityStringForRange:") {
+				t.Errorf("%s: offers the wrong attributes", id)
 			}
 		}
 	})

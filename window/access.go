@@ -2,6 +2,7 @@ package window
 
 import (
 	"strconv"
+	"strings"
 	"unicode/utf16"
 
 	"github.com/lunguini/flatte/flatui/layout"
@@ -48,6 +49,14 @@ func axRole(r layout.AccessRole) (role, subrole string) {
 	return "AXGroup", ""
 }
 
+// axRoleOf is axRole for n: a row with a level is an outline's.
+func axRoleOf(n layout.AccessNode) (role, subrole string) {
+	if n.Role == layout.AccessRow && n.Level > 0 {
+		return "AXRow", "AXOutlineRow"
+	}
+	return axRole(n.Role)
+}
+
 // axToggles reports whether an element of the role has an on/off value
 // (AppKit's checkbox and radio values are numbers, 0 or 1).
 func axToggles(r layout.AccessRole) bool {
@@ -85,8 +94,58 @@ func axCaret(n layout.AccessNode) (int, bool) {
 	if !axText(n.Role) || n.Caret < 0 {
 		return 0, false
 	}
-	c := min(n.Caret, len(n.Value))
-	return len(utf16.Encode([]rune(n.Value[:c]))), true
+	return axUnits(n.Value, n.Caret), true
+}
+
+// axUnits is byte offset at of text as a UTF-16 index.
+func axUnits(text string, at int) int {
+	return len(utf16.Encode([]rune(text[:min(max(at, 0), len(text))])))
+}
+
+// axSelection is n's selected text as a UTF-16 start and length: the
+// caret, 0 long, without a selection; false with neither.
+func axSelection(n layout.AccessNode) (start, length int, ok bool) {
+	if axText(n.Role) && n.SelStart < n.SelEnd {
+		start = axUnits(n.Value, n.SelStart)
+		return start, axUnits(n.Value, n.SelEnd) - start, true
+	}
+	start, ok = axCaret(n)
+	return start, 0, ok
+}
+
+// axSubstring is the length UTF-16 units of text from start on, cut to it.
+func axSubstring(text string, start, length uint) string {
+	u := utf16.Encode([]rune(text))
+	from := min(start, uint(len(u)))
+	return string(utf16.Decode(u[from : from+min(length, uint(len(u))-from)]))
+}
+
+// axLineAt is the line (0-based) of text that UTF-16 index at is on.
+func axLineAt(text string, at int) int {
+	u := utf16.Encode([]rune(text))
+	line := 0
+	for _, c := range u[:min(max(at, 0), len(u))] {
+		if c == '\n' {
+			line++
+		}
+	}
+	return line
+}
+
+// axLineRange is line's UTF-16 start and length in text, its line break
+// included; false past the last line.
+func axLineRange(text string, line int) (start, length int, ok bool) {
+	i := 0
+	for l := range strings.Lines(text) {
+		n := axUnits(l, len(l))
+		if i == line {
+			return start, n, true
+		}
+		start += n
+		i++
+	}
+	// The empty line after a last break, or of an empty text.
+	return start, 0, line == i && (text == "" || strings.HasSuffix(text, "\n"))
 }
 
 // axKeys are stable identities for nodes' elements across frames, so a

@@ -194,8 +194,11 @@ func (t Tree) Rows(id string, row func(row TreeRow, selected bool) layout.Node) 
 	rows, cursor := t.window()
 	var col layout.Col
 	for i, r := range rows {
+		nb := selectionRow(id+":"+r.ID, i == cursor, t.Unfocused)
+		nb.Access.Role, nb.Access.Level = layout.AccessRow, r.Depth+1
+		nb.Access.Expandable, nb.Access.Expanded = r.Expandable, r.Expanded
 		col.Children = append(col.Children, layout.Row{
-			NodeBase: selectionRow(id+":"+r.ID, i == cursor, t.Unfocused),
+			NodeBase: nb,
 			Children: []layout.Node{row(r, i == cursor)},
 		})
 	}

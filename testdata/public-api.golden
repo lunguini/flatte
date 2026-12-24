@@ -1190,7 +1190,8 @@ flatui/kit package kit
   field Action.Focused bool [order=4]
   field Action.Color layout.TextColor [order=5]
   field Action.Bleed bool [order=6]
-  struct Action fields=7 comparable=true
+  field Action.Label string [order=7]
+  struct Action fields=8 comparable=true
   type Badge struct
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
@@ -1732,7 +1733,10 @@ flatui/layout package layout
   field Access.Value string [order=2]
   field Access.Selected bool [order=3]
   field Access.Checked bool [order=4]
-  struct Access fields=5 comparable=true
+  field Access.Level int [order=5]
+  field Access.Expandable bool [order=6]
+  field Access.Expanded bool [order=7]
+  struct Access fields=8 comparable=true
   type AccessNode struct
   field AccessNode.Role AccessRole [order=0]
   field AccessNode.ID string [order=1]
@@ -1748,7 +1752,12 @@ flatui/layout package layout
   field AccessNode.Focused bool [order=11]
   field AccessNode.Caret int [order=12]
   field AccessNode.CaretLine int [order=13]
-  struct AccessNode fields=14 comparable=true
+  field AccessNode.SelStart int [order=14]
+  field AccessNode.SelEnd int [order=15]
+  field AccessNode.Level int [order=16]
+  field AccessNode.Expandable bool [order=17]
+  field AccessNode.Expanded bool [order=18]
+  struct AccessNode fields=19 comparable=true
   type AccessRole int
   type Align int
   type Backdrop struct
@@ -2146,7 +2155,10 @@ flatui/layout package layout
   field Text.Below map[int] Node [order=8]
   field Text.Bands []Band [order=9]
   field Text.Prose []ProseLine [order=10]
-  struct Text fields=11 comparable=false
+  field Text.Focused bool [order=11]
+  field Text.SelStart Caret [order=12]
+  field Text.SelEnd Caret [order=13]
+  struct Text fields=14 comparable=false
   type TextColor int
   type TextLook struct
   field TextLook.Style TextStyle [order=0]

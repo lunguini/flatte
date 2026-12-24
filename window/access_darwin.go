@@ -117,7 +117,7 @@ func (st *windowState) accessFrameDrawn() {
 		if after.node.Value != before.node.Value {
 			axNotify(after.elem, "AXValueChanged")
 		}
-		if after.node.Caret != before.node.Caret {
+		if a, b := after.node, before.node; a.Caret != b.Caret || a.SelStart != b.SelStart || a.SelEnd != b.SelEnd {
 			axNotify(after.elem, "AXSelectedTextChanged")
 		}
 	}
@@ -293,11 +293,11 @@ func accessElementMethods() []objc.MethodDef {
 	return []objc.MethodDef{
 		{Cmd: sel("isAccessibilityElement"), Fn: func(objc.ID, objc.SEL) bool { return true }},
 		{Cmd: sel("accessibilityRole"), Fn: func(self objc.ID, _ objc.SEL) objc.ID {
-			role, _ := axRole(node(self).Role)
+			role, _ := axRoleOf(node(self))
 			return nsString(role)
 		}},
 		{Cmd: sel("accessibilitySubrole"), Fn: str(func(n layout.AccessNode) string {
-			_, sub := axRole(n.Role)
+			_, sub := axRoleOf(n)
 			return sub
 		})},
 		{Cmd: sel("accessibilityLabel"), Fn: str(axLabel)},
@@ -365,11 +365,36 @@ func accessElementMethods() []objc.MethodDef {
 			return utf16Len(node(self).Value)
 		}},
 		{Cmd: sel("accessibilitySelectedTextRange"), Fn: func(self objc.ID, _ objc.SEL) NSRange {
-			if c, ok := axCaret(node(self)); ok {
-				return NSRange{Location: uint(c)}
+			if at, n, ok := axSelection(node(self)); ok {
+				return NSRange{Location: uint(at), Length: uint(n)}
 			}
 			return NSRange{Location: nsNotFound}
 		}},
+		{Cmd: sel("accessibilitySelectedText"), Fn: str(func(n layout.AccessNode) string {
+			if !axText(n.Role) || n.SelStart >= n.SelEnd {
+				return ""
+			}
+			return n.Value[min(n.SelStart, len(n.Value)):min(n.SelEnd, len(n.Value))]
+		})},
+		// The text by line and by range, which VoiceOver reads as the caret
+		// moves.
+		{Cmd: sel("accessibilityStringForRange:"), Fn: func(self objc.ID, _ objc.SEL, r NSRange) objc.ID {
+			return nsString(axSubstring(node(self).Value, r.Location, r.Length))
+		}},
+		{Cmd: sel("accessibilityLineForIndex:"), Fn: func(self objc.ID, _ objc.SEL, at int) int {
+			return axLineAt(node(self).Value, at)
+		}},
+		{Cmd: sel("accessibilityRangeForLine:"), Fn: func(self objc.ID, _ objc.SEL, line int) NSRange {
+			if at, n, ok := axLineRange(node(self).Value, line); ok {
+				return NSRange{Location: uint(at), Length: uint(n)}
+			}
+			return NSRange{Location: nsNotFound}
+		}},
+		// A tree's row, by its depth (AppKit counts from 0) and whether it
+		// is open.
+		{Cmd: sel("accessibilityDisclosureLevel"), Fn: func(self objc.ID, _ objc.SEL) int { return max(node(self).Level-1, 0) }},
+		{Cmd: sel("isAccessibilityDisclosed"), Fn: func(self objc.ID, _ objc.SEL) bool { return node(self).Expanded }},
+		{Cmd: sel("isAccessibilityExpanded"), Fn: func(self objc.ID, _ objc.SEL) bool { return node(self).Expanded }},
 		{Cmd: sel("accessibilityVisibleCharacterRange"), Fn: func(self objc.ID, _ objc.SEL) NSRange {
 			return NSRange{Length: uint(utf16Len(node(self).Value))}
 		}},
@@ -383,8 +408,15 @@ func accessElementMethods() []objc.MethodDef {
 		// element's own node: a list or a group is not pressed, nor one
 		// of the rows or options under its middle.
 		{Cmd: sel("isAccessibilitySelectorAllowed:"), Fn: func(self objc.ID, _ objc.SEL, s objc.SEL) bool {
-			if s == sel("accessibilityPerformPress") {
+			switch s {
+			case sel("accessibilityPerformPress"):
 				return axPressable(node(self))
+			case sel("accessibilityDisclosureLevel"):
+				return node(self).Level > 0
+			case sel("isAccessibilityDisclosed"), sel("isAccessibilityExpanded"):
+				return node(self).Expandable
+			case sel("accessibilityStringForRange:"), sel("accessibilityLineForIndex:"), sel("accessibilityRangeForLine:"), sel("accessibilitySelectedText"):
+				return axText(node(self).Role)
 			}
 			return true
 		}},

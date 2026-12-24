@@ -63,6 +63,13 @@ import (
 // i's columns from ScaleFrom at the points X gives and sets them in the
 // theme's UI font (see ProseLine). Carets, Bands and Below follow it;
 // terminals, Auto sizes and line counts ignore it.
+//
+// Focused, SelStart and SelEnd are for a screen reader (Scene.Access) and
+// draw nothing: the text has the keyboard, and the content cells its
+// selection runs from and up to (either order; equal: none). A selection
+// that goes on past the lines shown may lie outside them. With any of them,
+// or a Caret, the text is read as a text area whose value is the lines of
+// String shown.
 type Text struct {
 	NodeBase
 	String    string
@@ -75,6 +82,9 @@ type Text struct {
 	Below     map[int]Node
 	Bands     []Band
 	Prose     []ProseLine
+
+	Focused          bool
+	SelStart, SelEnd Caret
 }
 
 // ProseLine is a grid line set in proportional type (Text.Prose). X[c] is
@@ -142,6 +152,15 @@ func (t Text) shift() float64 {
 
 // Caret is a cell in a Text's content: column X of line Y, from 0.
 type Caret struct{ X, Y int }
+
+// within is content cell c in the grid of a node with insets in; a cell
+// before the content is its start.
+func (c Caret) within(in sides) Caret {
+	if c.Y < 0 {
+		c = Caret{}
+	}
+	return Caret{X: satAdd(max(c.X, 0), in.left), Y: satAdd(c.Y, in.top)}
+}
 
 // caret places t's caret in r, t's rect; ok is false without a caret or
 // when it falls outside the content.

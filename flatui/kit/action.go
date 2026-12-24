@@ -22,6 +22,9 @@ type Action struct {
 	// past them (layout.Box.Bleed): for an action at the start or end of a
 	// content column rather than between others in a bar.
 	Bleed bool
+	// Label is what a screen reader calls it, where the Tooltip does not
+	// say which ("Close main.go"); "" is the Tooltip.
+	Label string
 }
 
 func (a Action) Layout() layout.Node {
@@ -36,7 +39,7 @@ func (a Action) Layout() layout.Node {
 	if g == "" {
 		g = glyph(a.Icon)
 	}
-	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Box: layout.Box{Round: true, Focused: a.Focused, Interactive: a.ID != ""}}
+	nb := layout.NodeBase{ID: a.ID, W: layout.Points(actionPoints), NoPadding: true, Tooltip: a.Tooltip, Access: layout.Access{Label: a.Label}, Box: layout.Box{Round: true, Focused: a.Focused, Interactive: a.ID != ""}}
 	inset := layout.Points(actionTextInsetPoints).Cells(0)
 	if a.Bleed {
 		nb.W, nb.Box.Bleed = layout.Points(actionIconPoints).Cells(2), layout.Points((actionPoints-actionIconPoints)/2).Cells(0)

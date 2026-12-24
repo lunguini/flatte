@@ -21,6 +21,15 @@ func TestAXRoles(t *testing.T) {
 	}
 }
 
+// A row with a level is an outline's; one without is a list's.
+func TestAXRowsOfATree(t *testing.T) {
+	for level, want := range map[int]string{0: "", 1: "AXOutlineRow", 3: "AXOutlineRow"} {
+		if role, sub := axRoleOf(layout.AccessNode{Role: layout.AccessRow, Level: level}); role != "AXRow" || sub != want {
+			t.Errorf("level %d: %s %q, want AXRow %q", level, role, sub, want)
+		}
+	}
+}
+
 func TestAXCaretCountsUTF16(t *testing.T) {
 	n := layout.AccessNode{Role: layout.AccessTextArea, Value: "a😀b", Caret: 5} // after the emoji
 	if c, ok := axCaret(n); !ok || c != 3 {
@@ -75,5 +84,44 @@ func TestAXHitPrefersTheInnermostTopmost(t *testing.T) {
 		if got := axHit(nodes, c.x, c.y); got != c.want {
 			t.Errorf("(%v, %v): %d, want %d", c.x, c.y, got, c.want)
 		}
+	}
+}
+
+// Text's ranges count UTF-16 units: the selection, a substring, and the
+// line of an index and its range, its break included.
+func TestAXTextRanges(t *testing.T) {
+	const text = "a😀b\n\nend"
+	n := layout.AccessNode{Role: layout.AccessTextArea, Value: text, Caret: 5, SelStart: 1, SelEnd: 6}
+	if at, l, ok := axSelection(n); !ok || at != 1 || l != 3 {
+		t.Errorf("selection %d+%d %v, want 1+3", at, l, ok)
+	}
+	n.SelStart = n.SelEnd
+	if at, l, ok := axSelection(n); !ok || at != 3 || l != 0 {
+		t.Errorf("caret %d+%d %v, want 3+0", at, l, ok)
+	}
+	if _, _, ok := axSelection(layout.AccessNode{Role: layout.AccessTextArea, Value: text, Caret: -1}); ok {
+		t.Error("a selection with neither caret nor selection")
+	}
+	if got := axSubstring(text, 1, 3); got != "😀b" {
+		t.Errorf("substring %q", got)
+	}
+	if got := axSubstring(text, 7, ^uint(0)); got != "nd" {
+		t.Errorf("substring past the end %q", got)
+	}
+	for at, want := range map[int]int{0: 0, 4: 0, 5: 1, 6: 2, 99: 2, -1: 0} {
+		if got := axLineAt(text, at); got != want {
+			t.Errorf("index %d on line %d, want %d", at, got, want)
+		}
+	}
+	for line, want := range map[int][2]int{0: {0, 5}, 1: {5, 1}, 2: {6, 3}} {
+		if at, l, ok := axLineRange(text, line); !ok || at != want[0] || l != want[1] {
+			t.Errorf("line %d: %d+%d %v, want %v", line, at, l, ok, want)
+		}
+	}
+	if _, _, ok := axLineRange(text, 3); ok {
+		t.Error("a line past the last")
+	}
+	if at, l, ok := axLineRange("a\n", 1); !ok || at != 2 || l != 0 {
+		t.Errorf("the empty last line: %d+%d %v", at, l, ok)
 	}
 }

@@ -92,3 +92,21 @@ func TestTreeRowsAreTheVisibleWindowAsNodes(t *testing.T) {
 		t.Fatalf("Rows composed %q, want View %q", got, want)
 	}
 }
+
+// The rows tell a screen reader their depth and whether they are open.
+func TestTreeRowsAccess(t *testing.T) {
+	tree := NewTree([]TreeNode{{ID: "src", Label: "src", Children: []TreeNode{{ID: "a", Label: "a.go"}}}, {ID: "docs", Label: "docs", Children: []TreeNode{{ID: "b", Label: "b.md"}}}})
+	tree.SetHeight(10)
+	tree.Toggle("src")
+	rows := tree.Rows("t", func(row TreeRow, _ bool) layout.Node { return layout.Label{Text: row.Label} })
+	got := layout.LayoutScene(rows, 200, 200, layout.Metrics{Column: 8, Line: 16, Step: 8, Access: true}).Access
+	want := []layout.AccessNode{{ID: "t:src", Label: "src", Level: 1, Expandable: true, Expanded: true, Selected: true}, {ID: "t:a", Label: "a.go", Level: 2}, {ID: "t:docs", Label: "docs", Level: 1, Expandable: true}}
+	if len(got) != len(want) {
+		t.Fatalf("elements %+v", got)
+	}
+	for i, w := range want {
+		if g := got[i]; g.Role != layout.AccessRow || g.ID != w.ID || g.Label != w.Label || g.Level != w.Level || g.Expandable != w.Expandable || g.Expanded != w.Expanded || g.Selected != w.Selected {
+			t.Errorf("row %d: %+v, want %+v", i, g, w)
+		}
+	}
+}

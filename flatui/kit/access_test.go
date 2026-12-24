@@ -59,7 +59,7 @@ func TestKitComponentsNeedNoAccessCode(t *testing.T) {
 			t.Errorf("%s: parent %d, want %s (%d)", c.id, n.Parent, c.parent, index(c.parent))
 		}
 	}
-	// A tab's close action stays a button of its own, named by its tooltip.
+	// A tab's close action stays a button of its own, named for its tab.
 	strip := Tabs{ID: "s", Tabs: []Tab{{ID: "x", Label: "a.go", Close: "x.close"}}}.Layout()
 	var closer layout.AccessNode
 	for _, n := range layout.LayoutScene(strip, 600, 100, points).Access {
@@ -67,7 +67,7 @@ func TestKitComponentsNeedNoAccessCode(t *testing.T) {
 			closer = n
 		}
 	}
-	if closer.Role != layout.AccessButton || closer.Label != "Close" || closer.Parent < 0 {
+	if closer.Role != layout.AccessButton || closer.Label != "Close a.go" || closer.Help != "" || closer.Parent < 0 {
 		t.Errorf("tab close: %+v", closer)
 	}
 }
@@ -102,5 +102,32 @@ func TestCardRowsAndSectionsAccess(t *testing.T) {
 		if n.Role != want.Role || n.Label != want.Label || n.Selected != want.Selected || n.Parent < 0 || nodes[n.Parent].ID != "repos" {
 			t.Errorf("%s: %+v", id, n)
 		}
+	}
+}
+
+// A tree's rows say how deep they are and whether they are open; a list's
+// do not. An unsaved tab's dot closes it, and says why it is a dot.
+func TestTreeRowsAndUnsavedTabsAccess(t *testing.T) {
+	points := points
+	points.Access = true
+	byID := map[string]layout.AccessNode{}
+	for _, n := range layout.LayoutScene(layout.Col{Children: []layout.Node{
+		ListRow{ID: "open", Title: "src", Disclosure: DisclosureOpen}.Layout(),
+		ListRow{ID: "closed", Title: "kit", Disclosure: DisclosureClosed, Indent: 1}.Layout(),
+		ListRow{ID: "leaf", Title: "a.go", Disclosure: DisclosureLeaf, Indent: 2}.Layout(),
+		ListRow{ID: "flat", Title: "a.go", Indent: 1}.Layout(),
+		Tabs{Tabs: []Tab{{ID: "t", Label: "b.go", Modified: true, Close: "t.close"}}}.Layout(),
+	}}, 600, 400, points).Access {
+		byID[n.ID] = n
+	}
+	for id, want := range map[string]layout.AccessNode{
+		"open": {Level: 1, Expandable: true, Expanded: true}, "closed": {Level: 2, Expandable: true}, "leaf": {Level: 3}, "flat": {},
+	} {
+		if n := byID[id]; n.Role != layout.AccessRow || n.Level != want.Level || n.Expandable != want.Expandable || n.Expanded != want.Expanded {
+			t.Errorf("%s: %+v", id, n)
+		}
+	}
+	if n := byID["t.close"]; n.Label != "Close b.go" || n.Help != "Unsaved — close" {
+		t.Errorf("unsaved tab's close: %+v", n)
 	}
 }

@@ -53,12 +53,19 @@ const (
 // the text inside it. Value replaces the derived value (an input's text,
 // a slider's or meter's percentage). Selected marks the node chosen (a
 // Box that is Selected already is); Checked, a container toggle on.
+//
+// Level is how deep a row of a tree is, 1 for the outermost (0: not a
+// tree's); Expandable says the row opens and closes, and Expanded that it
+// is open. flatui.Tree.Rows and a kit.ListRow with a Disclosure set them.
 type Access struct {
-	Role     AccessRole
-	Label    string
-	Value    string
-	Selected bool
-	Checked  bool
+	Role       AccessRole
+	Label      string
+	Value      string
+	Selected   bool
+	Checked    bool
+	Level      int
+	Expandable bool
+	Expanded   bool
 }
 
 // AccessNode is one element of a Scene's accessibility tree (Scene.Access),
@@ -67,7 +74,9 @@ type Access struct {
 // visible part, in the scene's points. Layer is the overlay layer it is in
 // (0: the page; later layers are drawn over earlier ones). Caret is the
 // caret's byte offset into Value for a text field or text area (-1: none),
-// and CaretLine its line (0-based) in Value.
+// and CaretLine its line (0-based) in Value; SelStart and SelEnd are the
+// selection's bytes there, in order (equal: none). Level, Expandable and
+// Expanded are a tree row's (Access).
 type AccessNode struct {
 	Role                                 AccessRole
 	ID                                   string
@@ -76,6 +85,9 @@ type AccessNode struct {
 	Parent, Layer                        int
 	Checked, Selected, Disabled, Focused bool
 	Caret, CaretLine                     int
+	SelStart, SelEnd                     int
+	Level                                int
+	Expandable, Expanded                 bool
 }
 
 // Pressable reports whether assistive technology can press an element of
@@ -204,6 +216,20 @@ func (t *accessTree) enter(n Node, r PointRect) {
 	if tn, ok := n.(tooltipNode); ok {
 		tip = tn.tooltip()
 	}
+	if p := t.absorbing(); p >= 0 && role == AccessRow && id == "" && a.Label == "" && t.nodes[p].Role == AccessRow {
+		// A row drawn as a list's row (a kit.ListRow in flatui.Tree.Rows) is
+		// that row: its text is the list row's.
+		row := &t.nodes[p]
+		row.Selected = row.Selected || a.Selected || b.Selected
+		if row.Level == 0 {
+			row.Level, row.Expandable, row.Expanded = max(a.Level, 0), a.Expandable, a.Expanded
+		}
+		if row.Help == "" {
+			row.Help = tip
+		}
+		t.stack = append(t.stack, accessFrame{index: -1})
+		return
+	}
 	label, derived := a.Label, false
 	if label == "" && role.absorbs() {
 		label, derived = tip, tip == ""
@@ -211,10 +237,11 @@ func (t *accessTree) enter(n Node, r PointRect) {
 		label = tip
 	}
 	help := ""
-	if tip != "" && tip != label {
+	if !strings.HasPrefix(label, tip) { // "Close" says nothing more of "Close main.go"
 		help = tip
 	}
-	i := t.add(AccessNode{Role: role, ID: id, Label: label, Value: a.Value, Help: help, Rect: r, Selected: a.Selected || b.Selected, Checked: a.Checked, Caret: -1}, derived)
+	i := t.add(AccessNode{Role: role, ID: id, Label: label, Value: a.Value, Help: help, Rect: r, Selected: a.Selected || b.Selected, Checked: a.Checked, Caret: -1,
+		Level: max(a.Level, 0), Expandable: a.Expandable, Expanded: a.Expanded}, derived)
 	t.stack = append(t.stack, accessFrame{index: i})
 }
 
@@ -259,6 +286,7 @@ func (t *accessTree) leaf(n Node, r PointRect, grid *CellsOp) {
 		}
 		e.Caret = min(max(l.Caret, 0), len(l.Value))
 		e.CaretLine = strings.Count(l.Value[:e.Caret], "\n")
+		e.SelStart, e.SelEnd = l.selection()
 	case Label:
 		if a.Role == AccessAuto && a.Label == "" {
 			s := l.Text
@@ -281,14 +309,22 @@ func (t *accessTree) leaf(n Node, r PointRect, grid *CellsOp) {
 			return
 		}
 		value := ansi.Strip(grid.Content)
-		if l.Caret == nil && a.Role == AccessAuto && a.Label == "" {
+		selected := l.SelStart != l.SelEnd
+		if l.Caret == nil && !l.Focused && !selected && a.Role == AccessAuto && a.Label == "" {
 			t.text(value, r, e.ID)
 			return
 		}
-		e.Role, e.Value = AccessText, value
-		if grid.Caret != nil {
+		e.Role, e.Value, e.Focused = AccessText, value, l.Focused
+		if l.Focused || selected || grid.Caret != nil {
 			e.Role = AccessTextArea
+		}
+		if grid.Caret != nil {
 			e.Caret, e.CaretLine = gridOffset(value, *grid.Caret), grid.Caret.Y
+		}
+		if selected {
+			in := l.insetSides()
+			from, to := gridOffset(value, l.SelStart.within(in)), gridOffset(value, l.SelEnd.within(in))
+			e.SelStart, e.SelEnd = min(from, to), max(from, to)
 		}
 	default:
 		if a.Role == AccessAuto {

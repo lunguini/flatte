@@ -172,6 +172,62 @@ func TestAccessTextWithCaretIsATextArea(t *testing.T) {
 	}
 }
 
+// A grid says it is focused and what is selected, by the value read: with
+// the caret scrolled out of view too, and with a selection either way
+// round, past the lines shown or in a padded node.
+func TestAccessTextFocusAndSelection(t *testing.T) {
+	grid := func(edit func(*Text)) AccessNode {
+		tx := Text{NodeBase: NodeBase{ID: "ed", W: Fixed(5), H: Fixed(3)}, String: "one\ntwo\nthree"}
+		edit(&tx)
+		_, n := findAccess(t, accessOf(t, Col{Children: []Node{tx}}), "ed")
+		return n
+	}
+	if n := grid(func(x *Text) { x.Focused = true }); n.Role != AccessTextArea || !n.Focused || n.Caret != -1 {
+		t.Errorf("focused, its caret out of view: %+v", n)
+	}
+	if n := grid(func(*Text) {}); n.Role != AccessText || n.Focused {
+		t.Errorf("plain text: %+v", n)
+	}
+	for name, c := range map[string]struct {
+		from, to Caret
+		pad      int
+		want     string
+	}{
+		"in a line":       {Caret{X: 1, Y: 1}, Caret{X: 3, Y: 1}, 0, "wo"},
+		"backwards":       {Caret{X: 3, Y: 1}, Caret{X: 1, Y: 1}, 0, "wo"},
+		"from above":      {Caret{X: 4, Y: -7}, Caret{X: 2}, 0, "on"},
+		"to below":        {Caret{X: 3, Y: 2}, Caret{Y: 40}, 0, "ee"},
+		"in a padded box": {Caret{X: 1, Y: 1}, Caret{X: 3, Y: 1}, 1, "wo"},
+	} {
+		n := grid(func(x *Text) {
+			x.SelStart, x.SelEnd = c.from, c.to
+			if c.pad > 0 {
+				x.PadLeft, x.PadTop, x.W, x.H = c.pad, c.pad, Fixed(12), Fixed(6)
+			}
+		})
+		if got := n.Value[n.SelStart:n.SelEnd]; n.Role != AccessTextArea || got != c.want {
+			t.Errorf("%s: %q selected in %+v, want %q", name, got, n, c.want)
+		}
+	}
+	_, in := findAccess(t, accessOf(t, Col{Children: []Node{Input{NodeBase: NodeBase{ID: "in"}, Value: "flatte", SelStart: 4, SelEnd: 1}}}), "in")
+	if in.SelStart != 1 || in.SelEnd != 4 {
+		t.Errorf("a field's selection %+v", in)
+	}
+}
+
+// A row drawn as a list's row is one row: the outer one, with its text,
+// depth and tooltip.
+func TestAccessRowInARowIsOne(t *testing.T) {
+	inner := Row{NodeBase: NodeBase{Tooltip: "src/a.go", Access: Access{Role: AccessRow, Selected: true, Level: 2, Expandable: true, Expanded: true}}, Children: []Node{Label{Text: "a.go"}}}
+	nodes := accessOf(t, Col{Children: []Node{Row{NodeBase: NodeBase{ID: "row", Access: Access{Role: AccessRow}}, Children: []Node{inner}}}})
+	if len(nodes) != 1 {
+		t.Fatalf("elements %+v, want one row", nodes)
+	}
+	if n := nodes[0]; n.ID != "row" || n.Label != "a.go" || !n.Selected || n.Level != 2 || !n.Expandable || !n.Expanded || n.Help != "src/a.go" {
+		t.Errorf("row %+v", n)
+	}
+}
+
 func TestAccessOverlayIsALaterLayer(t *testing.T) {
 	root := Col{Children: []Node{
 		Button{NodeBase: NodeBase{ID: "page", H: Fixed(1)}, Label: "Page"},
