@@ -1477,6 +1477,9 @@ func Windows(s *State) []flatte.Window {
 | `HideTitleBar` | Opens with the main window's title bar (`Options.HideTitleBar`, `TitleBarHeight`), for the same app-drawn header in every window | Ignored |
 | `File`, `Edited` | The title bar's proxy icon and the close button's unsaved dot, kept current | Ignored |
 | `WindowEvent{Kind: WindowNewTab, Window}` | The tab bar's "+" in `Window`: declare one with `TabWith: Window` | Never sent |
+| `fx.FocusWindow(id)` | Brings a declared window to the front with the keyboard, out of the Dock too; a `WindowFocused` follows | Ignored |
+| `RenderContext.FullScreen` | The window fills the screen and shows no buttons: a header beside them starts at the edge | False |
+| `Menu{Title: "Window"}` | Joins the system's Window menu, under its commands | A menu like the others |
 | `WindowEvent{Kind: WindowReopen}` | The Dock icon clicked with no window showing: an app that declares its main window opens one; otherwise the main window shows again by itself | Never sent |
 | `OpenFilesEvent` | Files from Finder or the Dock: the app picks the window (the focused one, from `WindowFocused`) | Never sent |
 | `QuitRequest` (`WithQuitRequests`) | ⌘Q: ask about every edited window, then `fx.Quit()` | Ctrl+C |

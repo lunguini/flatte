@@ -345,6 +345,17 @@ func (n nativeWindows) apply(st *windowState, w flatte.Window) {
 	st.window.Send(sel("setDocumentEdited:"), w.Edited)
 }
 
+func (n nativeWindows) focusWindow(id string) {
+	st := stateByID(id)
+	if st == nil {
+		return
+	}
+	if objc.Send[bool](st.window, sel("isMiniaturized")) {
+		st.window.Send(sel("deminiaturize:"), objc.ID(0))
+	}
+	orderFront(st.window)
+}
+
 func (n nativeWindows) closeWindow(id string) {
 	st := stateByID(id)
 	if st == nil {
@@ -622,6 +633,16 @@ func newDelegate(stop func()) (objc.ID, error) {
 					}
 					return fullScreenPresentation(proposed)
 				}},
+				// The window's buttons go as it starts to fill the screen, and
+				// are back as it starts to leave.
+				{Cmd: sel("windowWillEnterFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
+					fullScreenIs(note.Send(sel("object")), true)
+				}},
+				{Cmd: sel("windowDidFailToEnterFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, win objc.ID) { fullScreenIs(win, false) }},
+				{Cmd: sel("windowWillExitFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
+					fullScreenIs(note.Send(sel("object")), false)
+				}},
+				{Cmd: sel("windowDidFailToExitFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, win objc.ID) { fullScreenIs(win, true) }},
 				{Cmd: sel("windowWillClose:"), Fn: func(_ objc.ID, _ objc.SEL, note objc.ID) {
 					if st := byWindow[note.Send(sel("object"))]; st != nil && st.id != "" {
 						return

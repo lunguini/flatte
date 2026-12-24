@@ -34,6 +34,7 @@ func Sub[S, T any](fx Effects[S], at func(*S) *T) Effects[T] {
 		dialogs:       fx.dialogs,
 		notify:        fx.notify,
 		beep:          fx.beep,
+		focusWindow:   fx.focusWindow,
 		desktop:       fx.desktop,
 		caps:          fx.caps,
 		catch:         fx.catch,

@@ -169,3 +169,35 @@ func TestMainMenuSettings(t *testing.T) {
 		t.Errorf("chosen %q, want the app's MenuEvent ID", chosen)
 	}
 }
+
+// An app's own Window menu joins the system's, under its commands.
+func TestAppWindowMenuJoinsTheSystems(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	withPool(func() {
+		bar := mainMenu("Demo", []flatte.Menu{{Title: "Window", Items: []flatte.MenuItem{{ID: "next", Label: "Next Tab"}, {ID: "merge", Label: "Merge", Disabled: true}}}, {Title: "File", Items: []flatte.MenuItem{{ID: "a", Label: "A"}}}})
+		defer bar.Send(sel("release"))
+		if n := objc.Send[int](bar, sel("numberOfItems")); n != 3 {
+			t.Fatalf("%d menus, want app, File, Window", n)
+		}
+		win := bar.Send(sel("itemAtIndex:"), 2).Send(sel("submenu"))
+		var titles []string
+		for i := range objc.Send[int](win, sel("numberOfItems")) {
+			it := win.Send(sel("itemAtIndex:"), i)
+			switch title := plainString(it.Send(sel("title"))); {
+			case objc.Send[bool](it, sel("isSeparatorItem")):
+				titles = append(titles, "-")
+			case title == "Next Tab" && barIDs[objc.Send[int](it, sel("tag"))] != "next":
+				t.Error("Next Tab chooses another item")
+			case title == "Merge" && objc.Send[bool](it, sel("isEnabled")):
+				t.Error("a disabled item is enabled")
+			default:
+				titles = append(titles, title)
+			}
+		}
+		if want := []string{"Minimize", "Zoom", "-", "Enter Full Screen", "-", "Close", "-", "Next Tab", "Merge"}; !slices.Equal(titles, want) {
+			t.Errorf("Window menu %q, want %q", titles, want)
+		}
+	})
+}

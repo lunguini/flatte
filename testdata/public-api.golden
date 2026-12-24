@@ -128,6 +128,7 @@ flatte package flatte
   method Effects[S].Capabilities() Capabilities
   method Effects[S].Ctx() context.Context
   method Effects[S].Desktop(command DesktopCommand)
+  method Effects[S].FocusWindow(id string)
   method Effects[S].Notify(n Notification)
   method Effects[S].Print(s string)
   method Effects[S].Printf(format string, args ... any)
@@ -250,10 +251,11 @@ flatte package flatte
   field Effects.<unexported> func(Dialog, func(DialogResult)) [order=12]
   field Effects.<unexported> func(Notification) [order=13]
   field Effects.<unexported> func() [order=14]
-  field Effects.<unexported> func(DesktopCommand) [order=15]
-  field Effects.<unexported> Capabilities [order=16]
-  field Effects.<unexported> *catcher [order=17]
-  struct Effects fields=18 comparable=false
+  field Effects.<unexported> func(string) [order=15]
+  field Effects.<unexported> func(DesktopCommand) [order=16]
+  field Effects.<unexported> Capabilities [order=17]
+  field Effects.<unexported> *catcher [order=18]
+  struct Effects fields=19 comparable=false
   type Event interface
   interface Event method isEvent()
   type FileSelection struct
@@ -285,10 +287,11 @@ flatte package flatte
   field HostServices.ShowDialog func(Dialog, func(DialogResult)) [order=3]
   field HostServices.Notify func(Notification) [order=4]
   field HostServices.Beep func() [order=5]
-  field HostServices.Desktop func(DesktopCommand) [order=6]
-  field HostServices.CellSurface bool [order=7]
-  field HostServices.PublishMedia func(*NowPlaying) [order=8]
-  struct HostServices fields=9 comparable=false
+  field HostServices.FocusWindow func(id string) [order=6]
+  field HostServices.Desktop func(DesktopCommand) [order=7]
+  field HostServices.CellSurface bool [order=8]
+  field HostServices.PublishMedia func(*NowPlaying) [order=9]
+  struct HostServices fields=10 comparable=false
   type HostState struct
   field HostState.Capabilities Capabilities [order=0]
   field HostState.Menus []Menu [order=1]
@@ -415,11 +418,12 @@ flatte package flatte
   field RenderContext.ColorProfile colorprofile.Profile [order=2]
   field RenderContext.Window string [order=3]
   field RenderContext.Graphical bool [order=4]
-  field RenderContext.Capabilities Capabilities [order=5]
-  field RenderContext.Appearance Appearance [order=6]
-  field RenderContext.Theme *theme.Theme [order=7]
-  field RenderContext.Palette *theme.Palette [order=8]
-  struct RenderContext fields=9 comparable=true
+  field RenderContext.FullScreen bool [order=5]
+  field RenderContext.Capabilities Capabilities [order=6]
+  field RenderContext.Appearance Appearance [order=7]
+  field RenderContext.Theme *theme.Theme [order=8]
+  field RenderContext.Palette *theme.Palette [order=9]
+  struct RenderContext fields=10 comparable=true
   type ResizeEvent struct
   field ResizeEvent.Width int [order=0]
   field ResizeEvent.Height int [order=1]

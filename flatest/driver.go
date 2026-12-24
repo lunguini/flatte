@@ -6,6 +6,7 @@ package flatest
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -95,7 +96,15 @@ func StartWith[S any](app flatte.App[S], opts Options) *Driver[S] {
 		Notify: func(notification flatte.Notification) {
 			d.notifications = append(d.notifications, notification)
 		},
-		Beep:         func() { d.beeps++ },
+		Beep: func() { d.beeps++ },
+		// Its WindowFocused comes later, as a host's does: on Settle.
+		FocusWindow: func(id string) {
+			d.pending = append(d.pending, func() {
+				if id == "" || slices.ContainsFunc(d.session.State().Windows, func(w flatte.Window) bool { return w.ID == id }) {
+					d.step(flatte.WindowEvent{Window: id, Kind: flatte.WindowFocused})
+				}
+			})
+		},
 		SetClipboard: func(text string) { d.clipboard = text },
 		// The answer comes later, as a host's does: on Settle.
 		ReadClipboard: func() {

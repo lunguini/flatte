@@ -110,6 +110,9 @@ type Effects[S any] struct {
 	notify func(Notification)
 	// beep plays the alert sound; nil: the terminal's bell.
 	beep func()
+	// focusWindow brings a declared window to the front; nil: the host has
+	// one window.
+	focusWindow func(string)
 	// desktop routes background utility commands to a native host.
 	desktop func(DesktopCommand)
 	// caps is what the host supports.

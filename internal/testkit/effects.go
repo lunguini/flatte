@@ -81,6 +81,7 @@ func NewHarnessEffectsWithServices[S any](ctx context.Context, updates chan<- fl
 		ShowDialog:    dialogs,
 		Notify:        notify,
 		Beep:          services.Beep,
+		FocusWindow:   services.FocusWindow,
 		Desktop:       desktop,
 	})
 	start := flatte.ResizeEvent{}

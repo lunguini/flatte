@@ -152,11 +152,23 @@ func mainMenu(title string, menus []flatte.Menu) objc.ID {
 	sep()
 	addItem("Quit "+title, sel("terminate:"), "q", macCommand)
 	add(appMenu)
+	var own []flatte.MenuItem // the app's Window menus, which join the system's
 	for _, m := range menus {
+		if m.Title == "Window" {
+			own = append(own, m.Items...)
+			continue
+		}
 		add(buildMenu(m.Title, m.Items, sel("chooseBar:"), &barIDs))
 	}
 	// The Window menu: AppKit's own actions, sent to the key window.
-	winMenu := alloc("NSMenu").Send(sel("initWithTitle:"), nsString("Window"))
+	winMenu := buildMenu("Window", own, sel("chooseBar:"), &barIDs)
+	if len(own) == 0 {
+		winMenu.Send(sel("setAutoenablesItems:"), true) // the system's own are, by the key window
+	} else {
+		winMenu.Send(sel("insertItem:atIndex:"), class("NSMenuItem").Send(sel("separatorItem")), 0)
+	}
+	next := 0
+	put := func(item objc.ID) { winMenu.Send(sel("insertItem:atIndex:"), item, next); next++ }
 	for _, it := range []struct {
 		title, action, key string
 		mask               uint
@@ -169,14 +181,14 @@ func mainMenu(title string, menus []flatte.Menu) objc.ID {
 		{"Close", "performClose:", "w", macCommand},
 	} {
 		if it.title == "" {
-			winMenu.Send(sel("addItem:"), class("NSMenuItem").Send(sel("separatorItem")))
+			put(class("NSMenuItem").Send(sel("separatorItem")))
 			continue
 		}
 		item := alloc("NSMenuItem").Send(sel("initWithTitle:action:keyEquivalent:"), nsString(it.title), sel(it.action), nsString(it.key))
 		if it.key != "" {
 			item.Send(sel("setKeyEquivalentModifierMask:"), it.mask)
 		}
-		winMenu.Send(sel("addItem:"), item)
+		put(item)
 		item.Send(sel("release"))
 	}
 	class("NSApplication").Send(sel("sharedApplication")).Send(sel("setWindowsMenu:"), winMenu)

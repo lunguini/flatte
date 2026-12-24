@@ -26,7 +26,11 @@ type RenderContext struct {
 	// Points sizes, images, and icon shapes show as themselves. False in a
 	// terminal, where they round up to whole cells and show their text, so
 	// a view can size generously for one and compactly for the other.
-	Graphical    bool
+	Graphical bool
+	// FullScreen reports that Window fills the screen: a macOS window then
+	// shows no buttons at its top left, so an app-drawn title strip
+	// (window.Options.HideTitleBar) starts at the edge. False elsewhere.
+	FullScreen   bool
 	Capabilities Capabilities
 	// Appearance is whether the host draws on a light or a dark background,
 	// for colors the app must choose itself (a syntax palette, say) where a

@@ -46,6 +46,13 @@ func tallTitleBar(win objc.ID, h float64) {
 	bar.Send(sel("release"))
 }
 
+// fullScreenIs tells win's surface that it fills the screen, or no longer.
+func fullScreenIs(win objc.ID, on bool) {
+	if st := byWindow[win]; st != nil {
+		st.ui.setFullScreen(on)
+	}
+}
+
 // fullScreenPresentation is the full-screen presentation for what AppKit
 // proposes: a toolbar (tallTitleBar's, empty) shows with the menu bar only,
 // not over the app's own strip.

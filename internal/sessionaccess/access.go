@@ -32,6 +32,7 @@ type HarnessEffects struct {
 	ShowDialog    func(any, func(any))
 	Notify        func(any)
 	Beep          func()
+	FocusWindow   func(string)
 	Desktop       func(any)
 }
 

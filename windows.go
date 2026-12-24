@@ -47,6 +47,18 @@ type Window struct {
 	HideTitleBar        bool
 }
 
+// FocusWindow brings the window the app declares as id ("" the main window)
+// to the front with the keyboard, out of the Dock if it was minimized; a
+// WindowFocused tells when it has it. One declared by the same event opens
+// first; an ID that is not open does nothing. It does not bring the app in
+// front of others. Loop-goroutine-only, like Quit. No-op in a terminal and a
+// browser and on a zero Effects value.
+func (fx Effects[S]) FocusWindow(id string) {
+	if fx.focusWindow != nil {
+		fx.focusWindow(id)
+	}
+}
+
 func (w Window) size() (int, int) {
 	cols, lines := w.Width, w.Height
 	if cols <= 0 {

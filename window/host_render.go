@@ -108,7 +108,7 @@ func (h *host) faces() map[layout.Face]layout.CellSize {
 func (s *surface) view() flatte.Frame {
 	return s.h.session.Step(flatte.StepInput{FrameDue: true, RenderContext: flatte.RenderContext{
 		Width: s.h.cols(s.width), Height: s.h.lines(s.height), ColorProfile: colorprofile.TrueColor,
-		Window: s.id, Graphical: true, Capabilities: s.h.state.Capabilities, Appearance: s.appearance,
+		Window: s.id, Graphical: true, FullScreen: s.fullScreen, Capabilities: s.h.state.Capabilities, Appearance: s.appearance,
 	}}).Frame
 }
 

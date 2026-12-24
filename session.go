@@ -25,7 +25,10 @@ type HostServices struct {
 	ShowDialog    func(Dialog, func(DialogResult))
 	Notify        func(Notification)
 	Beep          func()
-	Desktop       func(DesktopCommand)
+	// FocusWindow brings the declared window with the ID to the front with the
+	// keyboard; nil where a host has one window.
+	FocusWindow func(id string)
+	Desktop     func(DesktopCommand)
 	// CellSurface enables the shared cell input, layout, dialog, menu, and
 	// secondary-window rules. Graphical hosts leave it false.
 	CellSurface bool
@@ -258,6 +261,9 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 		if host.Beep != nil {
 			fx.beep = host.Beep
 		}
+		if host.FocusWindow != nil {
+			fx.focusWindow = host.FocusWindow
+		}
 		if host.Desktop != nil {
 			fx = withHostDesktop(fx, host.Desktop)
 		}
@@ -339,7 +345,7 @@ func newSession[S any](ctx context.Context, app App[S]) *Session {
 			if config.Notify != nil {
 				fx.notify = func(notification Notification) { config.Notify(notification) }
 			}
-			fx.beep = config.Beep
+			fx.beep, fx.focusWindow = config.Beep, config.FocusWindow
 			fx.desktop = nil
 			if config.Desktop != nil {
 				fx.desktop = func(command DesktopCommand) { config.Desktop(command) }

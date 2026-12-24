@@ -86,6 +86,7 @@ type surface struct {
 
 	// appearance is the active theme's, passed to View.
 	appearance    flatte.Appearance
+	fullScreen    bool    // it fills the screen, passed to View
 	width, height float64 // view size in points
 	scene         layout.Scene
 	title         string
@@ -176,6 +177,7 @@ type menuBackend interface {
 // surface.
 type ui interface {
 	resize(width, height float64)
+	setFullScreen(on bool)
 	key(flatte.KeyEvent)
 	paste()
 	modifiers(flatte.Mod)
@@ -230,6 +232,8 @@ type windowBackend interface {
 	updateWindow(w flatte.Window)
 	// closeWindow closes window id; the main window ("") it hides.
 	closeWindow(id string)
+	// focusWindow brings window id to the front with the keyboard.
+	focusWindow(id string)
 }
 
 // presentation is what a backend draws on its own.
@@ -371,6 +375,14 @@ func (h *host) services() flatte.HostServices {
 			if h.notes != nil {
 				h.notes.notify(n)
 			}
+		},
+		// After the handler, when a window it declared is open.
+		FocusWindow: func(id string) {
+			h.post(func() {
+				if _, ok := h.open[id]; h.windows != nil && (id == "" || ok) {
+					h.windows.focusWindow(id)
+				}
+			})
 		},
 		Beep: func() {
 			if h.notes != nil {

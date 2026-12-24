@@ -23,6 +23,15 @@ func (s *surface) resize(width, height float64) {
 	s.invalidate()
 }
 
+// setFullScreen has View told that the window fills the screen, or no longer.
+func (s *surface) setFullScreen(on bool) {
+	if on == s.fullScreen {
+		return
+	}
+	s.fullScreen, s.dirty = on, true
+	s.invalidate()
+}
+
 // key delivers a key event. Up and Down (plain or with Shift) over a
 // focused multi-line Input carry the caret one visual row away in the
 // backend's layout, keeping the x a run of vertical moves started at.

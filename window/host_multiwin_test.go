@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/lunguini/flatte"
@@ -14,6 +15,7 @@ type fakeWindows struct {
 	surface map[string]ui
 	closed  []string
 	redraws map[string]int
+	focused []string
 }
 
 func (f *fakeWindows) updateWindow(w flatte.Window) { f.updated = append(f.updated, w) }
@@ -25,6 +27,8 @@ func (f *fakeWindows) openWindow(w flatte.Window, s ui) func() {
 }
 
 func (f *fakeWindows) closeWindow(id string) { f.closed = append(f.closed, id) }
+
+func (f *fakeWindows) focusWindow(id string) { f.focused = append(f.focused, id) }
 
 type multiState struct {
 	stats  bool
@@ -151,5 +155,60 @@ func TestHostKeepsAWindowTheAppKeeps(t *testing.T) {
 	h.close()
 	if len(f.closed) != 1 {
 		t.Fatal("closing the host left the window open")
+	}
+}
+
+// A handler brings a window to the front, one it declares as it asks too;
+// one that is not open is no window to bring. A window that fills the screen
+// tells its own View so.
+func TestFocusWindowAndFullScreen(t *testing.T) {
+	type state struct {
+		open  bool
+		views map[string]bool
+	}
+	s := &state{views: map[string]bool{}}
+	h, b := newTestHostWithApp(t, flatte.App[state]{
+		State: s,
+		Handle: func(s *state, ev flatte.Event, fx flatte.Effects[state]) {
+			if k, ok := ev.(flatte.KeyEvent); ok {
+				s.open = s.open || k.Rune == 'o'
+				fx.FocusWindow(map[rune]string{'o': "notes", 'm': "", 'x': "gone"}[k.Rune])
+			}
+		},
+		View: func(s *state, ctx flatte.RenderContext) flatte.Frame {
+			s.views[ctx.Window] = ctx.FullScreen
+			return flatte.Frame{Root: layout.Label{Text: "x"}}
+		},
+		Windows: func(s *state) []flatte.Window {
+			if s.open {
+				return []flatte.Window{{ID: "notes"}}
+			}
+			return nil
+		},
+	})
+	f := &fakeWindows{surface: map[string]ui{}, redraws: map[string]int{}}
+	h.windows = f
+	h.start(400, 200)
+	for _, r := range "xom" {
+		h.surface.key(flatte.KeyEvent{Key: flatte.KeyCharacter, Rune: r})
+		b.drain(t, 1)
+	}
+	if !slices.Equal(f.focused, []string{"notes", ""}) {
+		t.Fatalf("focused %q", f.focused)
+	}
+	notes := f.surface["notes"]
+	notes.resize(300, 100)
+	notes.setFullScreen(true)
+	if f.redraws["notes"] == 0 {
+		t.Error("full screen draws no new frame")
+	}
+	notes.render()
+	h.surface.render()
+	if !s.views["notes"] || s.views[""] {
+		t.Errorf("full screen told %v", s.views)
+	}
+	notes.setFullScreen(false)
+	if notes.render(); s.views["notes"] {
+		t.Error("still told it fills the screen")
 	}
 }
