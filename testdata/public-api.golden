@@ -1264,17 +1264,18 @@ flatui/kit package kit
   field ListRow.Strong bool [order=20]
   field ListRow.Italic bool [order=21]
   field ListRow.KeepEnd int [order=22]
-  field ListRow.Runs []layout.Run [order=23]
-  field ListRow.Detail string [order=24]
-  field ListRow.DetailKeepEnd int [order=25]
-  field ListRow.Code bool [order=26]
-  field ListRow.Tooltip string [order=27]
-  field ListRow.Group string [order=28]
-  field ListRow.Menu bool [order=29]
-  field ListRow.Bleed bool [order=30]
-  field ListRow.<unexported> []string [order=31]
-  field ListRow.<unexported> bool [order=32]
-  struct ListRow fields=33 comparable=false
+  field ListRow.ShowWhole bool [order=23]
+  field ListRow.Runs []layout.Run [order=24]
+  field ListRow.Detail string [order=25]
+  field ListRow.DetailKeepEnd int [order=26]
+  field ListRow.Code bool [order=27]
+  field ListRow.Tooltip string [order=28]
+  field ListRow.Group string [order=29]
+  field ListRow.Menu bool [order=30]
+  field ListRow.Bleed bool [order=31]
+  field ListRow.<unexported> []string [order=32]
+  field ListRow.<unexported> bool [order=33]
+  struct ListRow fields=34 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -2020,10 +2021,11 @@ flatui/layout package layout
   field Label.Selectable bool [order=5]
   field Label.Truncate bool [order=6]
   field Label.KeepEnd int [order=7]
-  field Label.HoverFg color.Color [order=8]
-  field Label.Align Align [order=9]
-  field Label.Reserve []Run [order=10]
-  struct Label fields=11 comparable=false
+  field Label.ShowWhole bool [order=8]
+  field Label.HoverFg color.Color [order=9]
+  field Label.Align Align [order=10]
+  field Label.Reserve []Run [order=11]
+  struct Label fields=12 comparable=false
   type LayerOp struct
   field LayerOp.Rect PointRect [order=0]
   field LayerOp.SeeThrough bool [order=1]
@@ -2225,10 +2227,11 @@ flatui/layout package layout
   field TextOp.Selectable bool [order=6]
   field TextOp.Truncate bool [order=7]
   field TextOp.KeepEnd int [order=8]
-  field TextOp.ID string [order=9]
-  field TextOp.HoverFg color.Color [order=10]
-  field TextOp.Align Align [order=11]
-  struct TextOp fields=12 comparable=false
+  field TextOp.ShowWhole bool [order=9]
+  field TextOp.ID string [order=10]
+  field TextOp.HoverFg color.Color [order=11]
+  field TextOp.Align Align [order=12]
+  struct TextOp fields=13 comparable=false
   type TextRole int
   type TextStyle struct
   field TextStyle.Role TextRole [order=0]

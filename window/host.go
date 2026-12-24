@@ -254,6 +254,7 @@ type presentation struct {
 	tip        string
 	tipX, tipY float64
 	tipWait    time.Duration
+	tipWhole   layout.TextOp // the cut-off text the tooltip shows whole, over it
 }
 
 // textSel is the bytes from..to (either order) selected in the text of the

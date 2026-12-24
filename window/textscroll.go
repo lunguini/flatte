@@ -52,6 +52,18 @@ func (s *surface) cutOffAt(x, y float64) (layout.TextOp, bool) {
 	return layout.TextOp{}, false
 }
 
+// wholeAt is the cut-off text at (x, y) that is shown whole at once.
+func (s *surface) wholeAt(x, y float64) (layout.TextOp, bool) {
+	if x < 0 || y < 0 {
+		return layout.TextOp{}, false
+	}
+	op, ok := s.cutOffAt(x, y)
+	if !ok || !op.ShowWhole {
+		return layout.TextOp{}, false
+	}
+	return op, true
+}
+
 // textWidth is op's width in the window's fonts.
 func (s *surface) textWidth(op layout.TextOp) float64 {
 	m := s.h.metrics
@@ -86,7 +98,7 @@ func (s *surface) scrollAt(x, y float64, tooltip string) (string, bool) {
 	case !strings.Contains(tooltip, op.Text):
 		tooltip = op.Text + "\n" + tooltip
 	}
-	if op.Selectable { // a drag selects it: it stays put
+	if op.Selectable || op.ShowWhole { // a drag selects it, or it is shown whole: it stays put
 		s.pres.scroll = textScroll{}
 		return tooltip, false
 	}

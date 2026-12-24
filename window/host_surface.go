@@ -165,9 +165,13 @@ func (s *surface) hover(x, y float64) (pointer, string) {
 	tooltip, changed := s.scrollAt(x, y, tooltip)
 	changed = changed || id != s.pres.hovered
 	s.pres.hovered = id
-	if tooltip != s.tip.text {
-		changed = changed || s.tip.shown(s.now())
-		s.tip = tipState{text: tooltip, x: x, y: y, since: s.now()}
+	whole, _ := s.wholeAt(x, y)
+	if whole.ShowWhole {
+		tooltip = whole.Text
+	}
+	if tooltip != s.tip.text || whole.Rect != s.tip.whole.Rect {
+		changed = changed || whole.ShowWhole || s.tip.shown(s.now())
+		s.tip = tipState{text: tooltip, x: x, y: y, since: s.now(), whole: whole}
 	}
 	var left []string
 	if over := s.idsAt(x, y); !maps.Equal(over, s.over) {
@@ -309,7 +313,12 @@ func (s *surface) presentation() presentation {
 	p.presses, moved = s.presses.levels(p.now)
 	p.moving = p.moving || moved
 	if t := s.tip; t.text != "" && !t.off {
-		if wait := tipDelay - p.now.Sub(t.since); wait > 0 {
+		if t.whole.ShowWhole {
+			// The text may have moved or gone from under a resting pointer.
+			if now, ok := s.wholeAt(s.pointerX, s.pointerY); ok && now.Text == t.whole.Text && now.Rect == t.whole.Rect {
+				p.tip, p.tipX, p.tipY, p.tipWhole = t.text, t.x, t.y, now
+			}
+		} else if wait := tipDelay - p.now.Sub(t.since); wait > 0 {
 			p.tipWait = wait
 		} else {
 			p.tip, p.tipX, p.tipY = t.text, t.x, t.y

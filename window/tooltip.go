@@ -18,11 +18,12 @@ type tipState struct {
 	x, y  float64
 	since time.Time
 	off   bool
+	whole layout.TextOp // a cut-off text shown whole in its place, at once (TextOp.ShowWhole)
 }
 
 // shown reports whether the tooltip is drawn at now.
 func (t tipState) shown(now time.Time) bool {
-	return t.text != "" && !t.off && now.Sub(t.since) >= tipDelay
+	return t.text != "" && !t.off && (t.whole.ShowWhole || now.Sub(t.since) >= tipDelay)
 }
 
 // Tooltip placement, in points: below the pointer (clear of the arrow),
@@ -49,10 +50,14 @@ func (s *surface) withTip(scene layout.Scene, p presentation) layout.Scene {
 	// step from the sides (the design's tokens, so density restyles it):
 	// a little wider than tall around it, as a control's label is.
 	padY, padX := tokenOr(m.Sizes.MenuInset, 6), tokenOr(m.Step, 8)
+	style, widest := layout.TextStyle{Role: layout.TextMeta}, float64(tipMaxW)
+	if p.tipWhole.ShowWhole { // as its text is set, on one line where it can be
+		style, widest = p.tipWhole.Style, s.width
+	}
 	bubble := func(w float64) layout.Col {
 		edge := layout.Col{NodeBase: layout.NodeBase{H: layout.Points(int(math.Round(padY))), NoPadding: true}}
 		side := layout.Col{NodeBase: layout.NodeBase{W: layout.Points(int(math.Round(padX))), NoPadding: true}}
-		text := layout.Label{NodeBase: layout.NodeBase{W: layout.Points(int(math.Ceil(w)))}, Text: p.tip, Style: layout.TextStyle{Role: layout.TextMeta}, Wrap: true}
+		text := layout.Label{NodeBase: layout.NodeBase{W: layout.Points(int(math.Ceil(w)))}, Text: p.tip, Style: style, Wrap: true}
 		return layout.Col{
 			NodeBase: layout.NodeBase{ID: "tip", NoPadding: true, Box: layout.Box{Border: layout.BorderRounded, Fill: layout.FillRaised}},
 			Children: []layout.Node{edge, layout.Row{NodeBase: layout.NodeBase{NoPadding: true}, Children: []layout.Node{side, text, side}}, edge},
@@ -60,13 +65,20 @@ func (s *surface) withTip(scene layout.Scene, p presentation) layout.Scene {
 	}
 	// Measure the bubble at the text's width (bounded), then place it.
 	w, _ := tipTextSize(m, p.tip)
-	w = max(min(w, tipMaxW, s.width-2*tipMargin-2*padX), 0)
+	if p.tipWhole.ShowWhole {
+		w = s.textWidth(layout.TextOp{Text: p.tip, Style: style})
+	}
+	w = max(min(w, widest, s.width-2*tipMargin-2*padX), 0)
 	probe := layout.LayoutScene(layout.Row{Align: layout.AlignStart, Children: []layout.Node{bubble(w)}}, s.width, s.height, m)
 	r := probe.Rects["tip"]
 	x := min(max(p.tipX, tipMargin), s.width-r.W-tipMargin)
 	y := p.tipY + tipBelow
 	if y+r.H > s.height-tipMargin {
 		y = p.tipY - tipAbove - r.H
+	}
+	if t := p.tipWhole; t.ShowWhole { // over its own place, the text where it was within its hairline
+		x = min(max(t.Rect.X-padX-1, tipMargin), s.width-r.W-tipMargin)
+		y = min(t.Rect.Y+(t.Rect.H-r.H)/2, s.height-tipMargin-r.H)
 	}
 	y = max(y, tipMargin)
 	x = max(x, 0)
