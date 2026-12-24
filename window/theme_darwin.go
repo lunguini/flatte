@@ -128,7 +128,7 @@ func (th theme) metrics() layout.Metrics {
 		Line:           th.font(fontKey{size: th.monoSize}).pitch(),
 		Step:           th.step,
 		Insets:         th.insets,
-		Sizes:          th.sizes,
+		Sizes:          th.sizes.Fit(th.font(fontKey{}).pitch()),
 		Border:         0, // the GUI stroke overlays Rect and takes no layout space
 		MeasureText: func(text string, style layout.TextStyle, maxWidth float64) (float64, float64) {
 			f := th.styleFont(style)

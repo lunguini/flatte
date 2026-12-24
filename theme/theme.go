@@ -281,6 +281,10 @@ type Sizes struct {
 	// picked row's text, whose fill stands MenuInset inside the card, all
 	// land on it (layout.CardInsetSize).
 	CardInset float64
+	// Line is one line of the interface text (layout.TextLineSize): what a
+	// chip in a line of text is as tall as. A window sets it to its body
+	// font's line (Fit).
+	Line float64
 }
 
 // Radii are corner radii in points.

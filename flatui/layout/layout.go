@@ -115,7 +115,8 @@ const (
 	SizePoints
 
 	// SizeToken is a design-system length (Value is a Token): a GUI reads
-	// it in points from its Metrics.Sizes, so density restyles it; a
+	// it in points from its Metrics.Sizes, so density restyles it (and a
+	// window's larger text grows the heights that hold it, theme.Sizes.Fit); a
 	// terminal reads a height as one line and a width as the token's
 	// regular points in columns. Otherwise it behaves like SizeFixed.
 	SizeToken
@@ -145,6 +146,7 @@ const (
 	TokenCardInset                     // a card's content inset from its edges (16)
 	TokenCardRowInset                  // a picked card row's content inset in its fill: CardInset − MenuInset (10)
 	TokenTab                           // tab strips (36)
+	TokenTextLine                      // one line of the interface text (19)
 	tokenEnd
 )
 
@@ -156,6 +158,11 @@ func BarSize() Size     { return Size{Kind: SizeToken, Value: int(TokenBar)} }
 func TabSize() Size     { return Size{Kind: SizeToken, Value: int(TokenTab)} }
 func HeaderSize() Size  { return Size{Kind: SizeToken, Value: int(TokenHeader)} }
 func IconSize() Size    { return Size{Kind: SizeToken, Value: int(TokenIcon)} }
+
+// TextLineSize is one line of the interface text tall (theme.Sizes.Line),
+// a line in a terminal: what sits in a line of text (a kit.Chip). Fixed(1)
+// is a line of the code grid, whose size is set apart from the text's.
+func TextLineSize() Size { return Size{Kind: SizeToken, Value: int(TokenTextLine)} }
 
 // MenuRowSize is a popover's or menu's row height (theme.Sizes.MenuRow), a
 // line in a terminal.
@@ -213,6 +220,8 @@ func (t Token) of(s theme.Sizes) float64 {
 		return s.SwitchHeight
 	case TokenCardInset:
 		return s.CardInset
+	case TokenTextLine:
+		return s.Line
 	case TokenCardRowInset:
 		return max(s.CardInset-s.MenuInset, 0)
 	}

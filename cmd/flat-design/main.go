@@ -3,7 +3,8 @@
 // the icons, every flatui/kit component and control in its states, and an
 // app shell, restyled live by the toolbar's theme, density, shape, accent
 // and appearance dials, in a terminal (themed cells), with -gui in a native
-// window, and compiled to WebAssembly on a browser canvas.
+// window (-text 18 sets its text larger, and the rows that hold it), and
+// compiled to WebAssembly on a browser canvas.
 package main
 
 import (
@@ -136,6 +137,7 @@ type State struct {
 	// appearance (0 follows the system, 1 light, 2 dark).
 	dials         [dialCount]flatui.Select
 	theme         theme.Theme
+	text          float64 // the interface text's size in a window (0: the theme's)
 	selectionEdge flatui.Toggle
 
 	// scroll is each page's place: the lines scrolled past, whole in a
@@ -224,6 +226,12 @@ func (s *State) restyle() {
 	}
 	s.theme = theme.Builtin()[s.dial(dialTheme)].Theme.With(seeds)
 	s.theme.HideSelectionEdge = !s.selectionEdge.Checked
+	if ts := &s.theme.Type; s.text > 0 { // every role but code's, in proportion
+		k := s.text / ts.Body.Size
+		for _, spec := range []*theme.TextSpec{&ts.PageTitle, &ts.Title, &ts.Body, &ts.Meta, &ts.Caption} {
+			spec.Size, spec.Line = spec.Size*k, spec.Line*k
+		}
+	}
 	switch s.dial(dialMode) { // one palette for both appearances pins the look
 	case 1:
 		s.theme.Dark = s.theme.Light
@@ -663,8 +671,10 @@ func main() {
 		flag.BoolVar(&gui, "gui", false, "run in a native window instead of the terminal")
 	}
 	edge := flag.Bool("selection-edge", true, "show a leading edge on selected rows")
+	text := flag.Float64("text", 0, "a window's interface text size in points (0: the theme's)")
 	flag.Parse()
 	s := NewState()
+	s.text = *text
 	s.selectionEdge.Checked = *edge
 	s.restyle()
 	app := flatte.App[State]{State: s, Handle: Handle, View: View, ContextMenu: ContextMenu}

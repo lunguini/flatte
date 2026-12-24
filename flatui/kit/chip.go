@@ -5,7 +5,7 @@ import (
 )
 
 // Chip is a small button shaped like a Badge: its text (and an optional
-// leading icon) on its tone's tint, rounded, one line tall, with the hover
+// leading icon) on its tone's tint, rounded, one line of the interface text tall, with the hover
 // wash over it. It sits in a line of text, beside badges, where a full
 // Button would be too tall and a link too faint. Its node ID is ID:
 // clicks arrive on it. ToneNeutral (accent text on the neutral tint) is
@@ -43,7 +43,7 @@ func (c Chip) Layout() layout.Node {
 	kids = append(kids, layout.Label{Text: c.Text, Style: style})
 	return layout.Row{
 		NodeBase: layout.NodeBase{
-			ID: c.ID, H: layout.Fixed(1), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: c.Tooltip,
+			ID: c.ID, H: layout.TextLineSize(), PadLeft: 1, PadRight: 1, NoPadding: true, Tooltip: c.Tooltip,
 			Box: layout.Box{Fill: c.chipFill(), Round: true, Interactive: c.ID != ""},
 		},
 		Align:    layout.AlignCenter,

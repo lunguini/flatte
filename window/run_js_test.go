@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lunguini/flatte"
+	"github.com/lunguini/flatte/flatui/kit"
 	"github.com/lunguini/flatte/flatui/layout"
 	"github.com/lunguini/flatte/internal/hostconformance"
 	ds "github.com/lunguini/flatte/theme"
@@ -313,5 +314,35 @@ func (d *canvasConformanceDriver) pollDone() {
 	case <-d.done:
 		d.finished.Store(true)
 	default:
+	}
+}
+
+// The canvas fits its sizes to its own text: nothing moves at the default
+// text, and larger text keeps every row, strip and chip as tall as its line.
+func TestCanvasSizesFitTheText(t *testing.T) {
+	ctx := js.Global().Get("document").Call("createElement", "canvas").Call("getContext", "2d")
+	for _, body := range []float64{13, 15, 18} {
+		for _, d := range []ds.Density{ds.Regular, ds.Compact, ds.Comfortable} {
+			design := ds.Default().With(ds.Seeds{Density: d})
+			design.Type.Body.Size = body
+			text := canvasTextLayout{ctx: ctx, theme: fromDesign(&design, false)}
+			m := text.metrics()
+			line := text.font(layout.TextStyle{}).pitch
+			if m.Sizes != design.Size.Fit(line) || m.Sizes.Row < line+2 || m.Sizes.Line != line {
+				t.Errorf("%vpt density %v: sizes %+v for a line of %v", body, d, m.Sizes, line)
+			}
+			if want := design.Size; body == 13 {
+				want.Line = line
+				if m.Sizes != want {
+					t.Errorf("density %v: the default text moved the sizes: %+v, want %+v", d, m.Sizes, want)
+				}
+			}
+			s := layout.LayoutScene(layout.Col{Children: []layout.Node{
+				kit.ListRow{ID: "row", Title: "gypsy", Trailing: []layout.Node{kit.Chip{ID: "chip", Text: "12"}.Layout()}}.Layout(),
+			}}, 400, 200, m)
+			if s.Rects["row"].H != m.Sizes.Row || s.Rects["chip"].H != line {
+				t.Errorf("%vpt density %v: row %+v chip %+v", body, d, s.Rects["row"], s.Rects["chip"])
+			}
+		}
 	}
 }

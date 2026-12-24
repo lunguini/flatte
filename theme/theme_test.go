@@ -632,3 +632,38 @@ func TestDefaultRowWashContrastIsAsDocumented(t *testing.T) {
 		}
 	}
 }
+
+// Heights that hold text follow it: at the default text nothing moves in
+// any density, and larger text keeps its line and the design's smallest
+// margin, a bar and a header still clearing a control.
+func TestSizesFitTheText(t *testing.T) {
+	for _, d := range []Density{Regular, Compact, Comfortable} {
+		s := Default().With(Seeds{Density: d}).Size
+		if got := s.Fit(19); got != s {
+			t.Errorf("density %v: the default text moved %+v to %+v", d, s, got)
+		}
+		for _, line := range []float64{22, 26} {
+			got := s.Fit(line)
+			for name, h := range map[string][3]float64{
+				"row": {got.Row, s.Row, line + 2}, "menu row": {got.MenuRow, s.MenuRow, line + 6}, "control": {got.Control, s.Control, line + 8},
+				"tab": {got.Tab, s.Tab, line + 12}, "bar": {got.Bar, s.Bar, got.Control + 8}, "header": {got.Header, s.Header, got.Control + 14},
+			} {
+				if h[0] != max(h[1], h[2]) {
+					t.Errorf("density %v line %v: %s %v, was %v, needs %v", d, line, name, h[0], h[1], h[2])
+				}
+			}
+			if got.Line != line || got.Icon != s.Icon || got.MenuInset != s.MenuInset || got.CardInset != s.CardInset {
+				t.Errorf("density %v line %v: %+v", d, line, got)
+			}
+		}
+	}
+	if got := (Sizes{}).Fit(19); got.Row != regularSizes.Row || got.Header != regularSizes.Header {
+		t.Errorf("sizes not set: %+v, want the regular heights", got)
+	}
+	s := regularSizes
+	for _, line := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		if got := s.Fit(line); got != s {
+			t.Errorf("line %v changed the sizes: %+v", line, got)
+		}
+	}
+}

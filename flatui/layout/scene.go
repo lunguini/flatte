@@ -39,7 +39,9 @@ type Metrics struct {
 	// item rows, 12pt for decorated panels).
 	Insets Insets
 	// Sizes are the design system's lengths SizeToken reads, in points (a
-	// zero field: its regular size — row 24, control 28, bar 36, header 44).
+	// zero field: its regular size — row 26, control 34, bar 42, header 48).
+	// A host fits them to its body font's line first (theme.Sizes.Fit), so
+	// a row is never too short for its text.
 	Sizes theme.Sizes
 	// Faces are the cells of the faces other than FaceCode, whose cell is
 	// Column by Line; a face missing here is set in that cell (Cell).
@@ -844,6 +846,9 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		return w, h
 	case Input:
 		height := p.Line
+		if l.Bare && !l.Multiline { // its text alone: its own line, not the grid's
+			_, height = p.text("M", l.Style, 0)
+		}
 		if !l.Bare && !l.Multiline && p.ControlHeight > 0 {
 			_, textHeight := p.text("M", l.Style, 0)
 			height = max(height, textHeight)

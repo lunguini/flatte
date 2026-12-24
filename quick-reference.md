@@ -944,6 +944,14 @@ above and below the label (6.2/9.2/10.2pt around a 13pt line), never
 twice it; `layout.ControlInsetSize()` is that inset as a width (a
 column in a terminal), for content set as a control's label is (a
 `kit.CardRow`'s). Bars keep 4pt and the header 7pt around a control.
+Those are the heights at the default text. A window fits them to its body
+font's line (`theme.Sizes.Fit`), so with larger interface text a row, a
+control, a tab strip, a bar and a header are never shorter than the line
+and the smallest margin around it (2, 8, 12, 16 and 22pt; a menu row 6):
+18pt text makes a Compact row 28pt. Size by the token, not by reading
+`Theme.Size`, which stays the design's. `layout.TextLineSize()` is one
+line of that text (19pt by default), what a `kit.Chip` is as tall as;
+`Fixed(1)` is a line of code, whose size is set apart.
 `window.Options.Appearance` fixes light or dark instead of following the
 system (Snapshot draws dark by default) while keeping the design's colors.
 
@@ -1037,7 +1045,7 @@ a page and on a card alike (a terminal paints its cells accent); the
 control's focus ring lands on it), `ToggleButton` (an on/off
 button with a short `Label` or an `Icon`: a control-sized square in a
 window, bare while off and pressed in (`FillInset`) while `On`; flipping it on a click, Space or Enter is
-the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line tall, optional leading icon, for actions inside a line of text; a neutral one is lifted like a button, a toned one on its tone's tint), `Section`, `Divider` (a titled line between a list's
+the app's), `Badge` with a `Tone`, `Keys` (a command's shortcuts, each chord on its own keycap: a small rounded tile on the pressed wash, spaced apart in a terminal; `Disabled` greys them), `Chip` (a badge-shaped button, one line of text tall, optional leading icon, for actions inside a line of text; a neutral one is lifted like a button, a toned one on its tone's tint), `Section`, `Divider` (a titled line between a list's
 groups),
 `Setting` (name, description, control right-aligned in a fixed column, `ControlW` points, so every row's text ends at one edge; a row too narrow for it stacks by itself, `Stacked` forces that; `Modified` draws the name in the accent with `NameTip` as its tooltip, and `Reset` — a `kit.ResetAction(id, tooltip)`, a small round button, while the value is not its default — shows in a gutter at the row's end that is reserved by default (`NoReset` reclaims the space in forms without row resets), so a change moves nothing and every row's control ends at one edge; the words are the app's), `Section` (a caption over rows; `Card` sets them on a rounded `FillTint` group with hairline washes between them in a GUI, its rows a step in from the sides as a step sits above and below them; `Gutter` keeps the Settings' gutter inside the card's right margin, so the reset sits in the card beside its row's control, and `kit.WithGutter` gives another row (a tree) that column; `Flush` lets rows reach the card's sides for `CardRow`s — rows that are picked, whose rounded selection (`FillSelection` when `Active`, else `FillSelectionRaised`) stands the menu inset (`layout.MenuInsetSize()`) inside the card's sides and hairlines on all four sides, as a popover's rows do, their content set in it as a control's label is in its bezel: the control inset (`layout.ControlInsetSize()`) across and a step above and below), `EmptyState` and `Popover` (a raised overlay under `Anchor` — or beside it with `Beside`, on its right, its left when only that has room, or over it with `Over`, centered on it and level with its top, so a title bar's search field opens into its results as one surface, its `Field` row at the field's height — as tall as its content, `Width`
 wide or, zero, as wide as its rows' titles in the host's font: from the

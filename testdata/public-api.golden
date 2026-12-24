@@ -1553,6 +1553,7 @@ flatui/layout package layout
   const TokenSwitchHeight Token = 11
   const TokenSwitchWidth Token = 10
   const TokenTab Token = 14
+  const TokenTextLine Token = 15
   func Auto() Size
   func BarSize() Size
   func CardInsetSize() Size
@@ -1585,6 +1586,7 @@ flatui/layout package layout
   func Steps(n int) Size
   func TabSize() Size
   func TextColorOf(p*theme.Palette, s TextStyle) color.Color
+  func TextLineSize() Size
   func ToggleIndicator(s theme.Sizes, k ToggleKind)(w float64, h float64)
   func TruncatedTail(text string, keep int) string
   func UseCellTheme(p*theme.Palette)
@@ -2213,6 +2215,7 @@ theme package theme
   method *Theme.Palette(dark bool) *Palette
   method Problem.String() string
   method Scheme.Theme() Theme
+  method Sizes.Fit(line float64) Sizes
   method Theme.Check()[]Problem
   method Theme.With(s Seeds) Theme
   type ControlStyle int
@@ -2346,7 +2349,8 @@ theme package theme
   field Sizes.SwitchWidth float64 [order=10]
   field Sizes.SwitchHeight float64 [order=11]
   field Sizes.CardInset float64 [order=12]
-  struct Sizes fields=13 comparable=true
+  field Sizes.Line float64 [order=13]
+  struct Sizes fields=14 comparable=true
   type Strokes struct
   field Strokes.Divider float64 [order=0]
   field Strokes.Control float64 [order=1]

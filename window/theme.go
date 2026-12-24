@@ -161,7 +161,8 @@ func (t Theme) typeScale() ds.TypeScale {
 }
 
 // spacing is the layout step (one Pad or Gap), the default component
-// insets and the token sizes in points, from the design's scales: step
+// insets and the token sizes in points (the hosts' metrics fit those to
+// their body font's line, theme.Sizes.Fit), from the design's scales: step
 // space-2, control and item insets space-1 by Sizes.ControlInset (else
 // space-2), panels space-3.
 func (t Theme) spacing() (step float64, in layout.Insets, sizes ds.Sizes) {

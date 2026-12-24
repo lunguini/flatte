@@ -65,14 +65,41 @@ var (
 	// density moves the room around them, not the glyph. A card pads its
 	// content two steps (CardInset 12/16/20) on every side; every inset
 	// is on the 4pt grid.
-	regularSizes     = Sizes{Row: 26, Control: 34, Bar: 42, Tab: 36, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 16}
-	compactSizes     = Sizes{Row: 22, Control: 28, Bar: 36, Tab: 32, Header: 42, Icon: 14, MenuRow: 26, MenuInset: 4, ControlInset: 8, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 12}
-	comfortableSizes = Sizes{Row: 30, Control: 36, Bar: 44, Tab: 40, Header: 50, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 20}
+	regularSizes     = Sizes{Row: 26, Control: 34, Bar: 42, Tab: 36, Header: 48, Icon: 16, MenuRow: 30, MenuInset: 6, ControlInset: 12, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 16, Line: 19}
+	compactSizes     = Sizes{Row: 22, Control: 28, Bar: 36, Tab: 32, Header: 42, Icon: 14, MenuRow: 26, MenuInset: 4, ControlInset: 8, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 12, Line: 19}
+	comfortableSizes = Sizes{Row: 30, Control: 36, Bar: 44, Tab: 40, Header: 50, Icon: 16, MenuRow: 34, MenuInset: 8, ControlInset: 14, Check: 14, SwitchWidth: 28, SwitchHeight: 16, CardInset: 20, Line: 19}
 
 	subtleRadii = Radii{Sm: 6, Md: 8, Lg: 12}
 	squareRadii = Radii{}
 	roundRadii  = Radii{Sm: 10, Md: 12, Lg: 18}
 )
+
+// Fit is s for interface text whose line is line points tall: Line is
+// that line, and the heights that hold text (Row, MenuRow, Control, Bar,
+// Tab, Header) are never less than it and the smallest margin the design
+// leaves around one, Compact's around the default text. A bar and a header
+// still clear a control by as much as they do there. At the default text
+// no density's height moves. A window fits its sizes to its own font, so
+// layout.Metrics.Sizes, and every node sized by a token, already are.
+func (s Sizes) Fit(line float64) Sizes {
+	if !(line > 0) || math.IsInf(line, 0) {
+		return s
+	}
+	s.Line = line
+	hold := func(v *float64, regular, margin float64) {
+		if !(*v > 0) { // not set: the regular size, as layout reads it
+			*v = regular
+		}
+		*v = max(*v, line+margin)
+	}
+	hold(&s.Row, regularSizes.Row, 2)
+	hold(&s.MenuRow, regularSizes.MenuRow, 6)
+	hold(&s.Control, regularSizes.Control, 8) // a control's 4pt inset, above and below
+	hold(&s.Tab, regularSizes.Tab, 12)
+	hold(&s.Bar, regularSizes.Bar, 16)
+	hold(&s.Header, regularSizes.Header, 22)
+	return s
+}
 
 // With is t with the seeds applied.
 func (t Theme) With(s Seeds) Theme {

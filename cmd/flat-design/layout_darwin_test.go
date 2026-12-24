@@ -30,13 +30,15 @@ type gallery struct {
 	rects map[string]layout.PointRect
 }
 
-// renderPage draws page p at density d in look, in a window tall enough for
-// the whole page, so nothing scrolls.
-func renderPage(t *testing.T, p, d int, look flatte.Appearance) gallery {
+// renderPage draws page p at density d in look, its text at text points (0:
+// the theme's), in a window tall enough for the whole page, so nothing
+// scrolls.
+func renderPage(t *testing.T, p, d int, look flatte.Appearance, text float64) gallery {
 	t.Helper()
 	s := NewState()
 	s.page = p
 	s.dials[dialDensity].Select(d)
+	s.text = text
 	s.restyle()
 	app := flatte.App[State]{State: s, Handle: Handle, View: View}
 	opts := window.Options{Width: 140, Height: 40, Appearance: look}
@@ -203,7 +205,7 @@ func TestGalleryLayout(t *testing.T) {
 		for d, name := range densityNames {
 			for p := range pageCount {
 				t.Run(fmt.Sprintf("%s/%s/%s", look, name, pageNames[p]), func(t *testing.T) {
-					g := renderPage(t, p, d, looks[look])
+					g := renderPage(t, p, d, looks[look], 0)
 					if dir := os.Getenv("FLAT_GALLERY_PAGES"); dir != "" { // to look at
 						writePNG(t, filepath.Join(dir, fmt.Sprintf("%s-%s-%d.png", look, name, p)), g.img)
 					}
@@ -212,6 +214,21 @@ func TestGalleryLayout(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// The Components page keeps its lines at larger text too, in every
+// density: no row, control or strip is too short for it.
+func TestGalleryLayoutLargerText(t *testing.T) {
+	for _, text := range []float64{15, 18} {
+		for d, name := range densityNames {
+			t.Run(fmt.Sprintf("%s/%g", name, text), func(t *testing.T) {
+				g := renderPage(t, pageComponents, d, flatte.AppearanceLight, text)
+				for _, msg := range g.check([]float64{12, 16, 20}[d]) {
+					t.Error(msg)
+				}
+			})
 		}
 	}
 }
