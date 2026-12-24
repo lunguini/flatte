@@ -763,6 +763,8 @@ flatui package flatui
   method *Timer.Reset()
   method *Timer.Tick(delta time.Duration)
   method *Toggle.Handle(id string, ev flatte.Event) bool
+  method *Tree.CollapseAll(keep ... string)
+  method *Tree.Expand(ids ... string)
   method *Tree.Handle(id string, ev flatte.Event) bool
   method *Tree.MoveDown()
   method *Tree.MoveUp()
@@ -872,6 +874,7 @@ flatui package flatui
   method Timer.Remaining() time.Duration
   method Toggle.Layout(id string, kind layout.ToggleKind, label string, focused bool) layout.Toggle
   method Tree.CursorID() string
+  method Tree.IndexOf(id string)(int, bool)
   method Tree.Offset() int
   method Tree.Pinned()[]TreeRow
   method Tree.Rows(id string, row func(row TreeRow, selected bool) layout.Node) layout.Col
@@ -1098,9 +1101,10 @@ flatui package flatui
   field Tree.<unexported> int [order=4]
   field Tree.<unexported> int [order=5]
   field Tree.<unexported> bool [order=6]
-  field Tree.<unexported> typeBuffer [order=7]
-  field Tree.<unexported> float64 [order=8]
-  struct Tree fields=9 comparable=false
+  field Tree.<unexported> *treeRows [order=7]
+  field Tree.<unexported> typeBuffer [order=8]
+  field Tree.<unexported> float64 [order=9]
+  struct Tree fields=10 comparable=false
   type TreeNode struct
   field TreeNode.ID string [order=0]
   field TreeNode.Label string [order=1]
@@ -1188,11 +1192,12 @@ flatui/kit package kit
   field Action.Icon layout.IconName [order=1]
   field Action.Glyph string [order=2]
   field Action.Tooltip string [order=3]
-  field Action.Focused bool [order=4]
-  field Action.Color layout.TextColor [order=5]
-  field Action.Bleed bool [order=6]
-  field Action.Label string [order=7]
-  struct Action fields=8 comparable=true
+  field Action.Disabled bool [order=4]
+  field Action.Focused bool [order=5]
+  field Action.Color layout.TextColor [order=6]
+  field Action.Bleed bool [order=7]
+  field Action.Label string [order=8]
+  struct Action fields=9 comparable=true
   type Badge struct
   field Badge.Text string [order=0]
   field Badge.Tone Tone [order=1]
@@ -1234,32 +1239,38 @@ flatui/kit package kit
   type ListRow struct
   field ListRow.ID string [order=0]
   field ListRow.Icon layout.IconName [order=1]
-  field ListRow.Glyph string [order=2]
-  field ListRow.Leading []layout.Node [order=3]
-  field ListRow.Title string [order=4]
-  field ListRow.Meta string [order=5]
-  field ListRow.Trailing []layout.Node [order=6]
-  field ListRow.Selected bool [order=7]
-  field ListRow.Active bool [order=8]
-  field ListRow.Indent int [order=9]
-  field ListRow.Disabled bool [order=10]
-  field ListRow.Disclosure Disclosure [order=11]
-  field ListRow.TitleColor layout.TextColor [order=12]
-  field ListRow.Plain bool [order=13]
-  field ListRow.Strong bool [order=14]
-  field ListRow.Italic bool [order=15]
-  field ListRow.KeepEnd int [order=16]
-  field ListRow.Runs []layout.Run [order=17]
-  field ListRow.Detail string [order=18]
-  field ListRow.DetailKeepEnd int [order=19]
-  field ListRow.Code bool [order=20]
-  field ListRow.Tooltip string [order=21]
-  field ListRow.Group string [order=22]
-  field ListRow.Menu bool [order=23]
-  field ListRow.Bleed bool [order=24]
-  field ListRow.<unexported> []string [order=25]
-  field ListRow.<unexported> bool [order=26]
-  struct ListRow fields=27 comparable=false
+  field ListRow.IconColor layout.TextColor [order=2]
+  field ListRow.Mark layout.Node [order=3]
+  field ListRow.Field layout.Node [order=4]
+  field ListRow.Glyph string [order=5]
+  field ListRow.Leading []layout.Node [order=6]
+  field ListRow.Title string [order=7]
+  field ListRow.Meta string [order=8]
+  field ListRow.Trailing []layout.Node [order=9]
+  field ListRow.Selected bool [order=10]
+  field ListRow.Active bool [order=11]
+  field ListRow.Indent int [order=12]
+  field ListRow.Disabled bool [order=13]
+  field ListRow.Disclosure Disclosure [order=14]
+  field ListRow.DisclosureID string [order=15]
+  field ListRow.Level int [order=16]
+  field ListRow.LitLevel int [order=17]
+  field ListRow.TitleColor layout.TextColor [order=18]
+  field ListRow.Plain bool [order=19]
+  field ListRow.Strong bool [order=20]
+  field ListRow.Italic bool [order=21]
+  field ListRow.KeepEnd int [order=22]
+  field ListRow.Runs []layout.Run [order=23]
+  field ListRow.Detail string [order=24]
+  field ListRow.DetailKeepEnd int [order=25]
+  field ListRow.Code bool [order=26]
+  field ListRow.Tooltip string [order=27]
+  field ListRow.Group string [order=28]
+  field ListRow.Menu bool [order=29]
+  field ListRow.Bleed bool [order=30]
+  field ListRow.<unexported> []string [order=31]
+  field ListRow.<unexported> bool [order=32]
+  struct ListRow fields=33 comparable=false
   type PaneHeader struct
   field PaneHeader.ID string [order=0]
   field PaneHeader.Title string [order=1]
@@ -1322,13 +1333,14 @@ flatui/kit package kit
   field Tab.ID string [order=0]
   field Tab.Label string [order=1]
   field Tab.Icon layout.IconName [order=2]
-  field Tab.Leading []layout.Node [order=3]
-  field Tab.Modified bool [order=4]
-  field Tab.Italic bool [order=5]
-  field Tab.Close string [order=6]
-  field Tab.W layout.Size [order=7]
-  field Tab.KeepEnd int [order=8]
-  struct Tab fields=9 comparable=false
+  field Tab.IconColor layout.TextColor [order=3]
+  field Tab.Leading []layout.Node [order=4]
+  field Tab.Modified bool [order=5]
+  field Tab.Italic bool [order=6]
+  field Tab.Close string [order=7]
+  field Tab.W layout.Size [order=8]
+  field Tab.KeepEnd int [order=9]
+  struct Tab fields=10 comparable=false
   type Tabs struct
   field Tabs.ID string [order=0]
   field Tabs.Tabs []Tab [order=1]
@@ -1385,16 +1397,25 @@ flatui/layout package layout
   const BorderNormal BorderKind = 2
   const BorderRounded BorderKind = 1
   const ColorAccent TextColor = 5
+  const ColorBlue TextColor = 11
+  const ColorCyan TextColor = 12
   const ColorDanger TextColor = 10
   const ColorDefault TextColor = 0
   const ColorDisabled TextColor = 4
+  const ColorGreen TextColor = 13
   const ColorInfo TextColor = 7
   const ColorMuted TextColor = 3
   const ColorOnAccent TextColor = 6
+  const ColorOrange TextColor = 15
+  const ColorPink TextColor = 17
   const ColorPrimary TextColor = 1
+  const ColorPurple TextColor = 18
+  const ColorRed TextColor = 16
   const ColorSecondary TextColor = 2
+  const ColorSlate TextColor = 19
   const ColorSuccess TextColor = 8
   const ColorWarning TextColor = 9
+  const ColorYellow TextColor = 14
   const ControlButton ControlKind = 0
   const ControlCheckbox ControlKind = 1
   const ControlRadio ControlKind = 3
@@ -1443,10 +1464,14 @@ flatui/layout package layout
   const IconArrowRight IconName = 19
   const IconArrowUp IconName = 16
   const IconAsterisk IconName = 63
+  const IconAstro IconName = 73
   const IconBlank IconName = 6
   const IconBook IconName = 59
   const IconBraces IconName = 53
   const IconBranch IconName = 45
+  const IconC IconName = 80
+  const IconCPP IconName = 81
+  const IconCSharp IconName = 82
   const IconCertificate IconName = 58
   const IconCheck IconName = 7
   const IconChevronDown IconName = 22
@@ -1456,20 +1481,31 @@ flatui/layout package layout
   const IconCircle IconName = 5
   const IconClock IconName = 36
   const IconClose IconName = 8
+  const IconCode IconName = 75
+  const IconCollapseAll IconName = 91
   const IconContainers IconName = 56
+  const IconCup IconName = 78
+  const IconDatabase IconName = 77
   const IconDisclosureClosed IconName = 2
   const IconDisclosureOpen IconName = 3
   const IconDot IconName = 4
   const IconEllipsis IconName = 23
   const IconEqualizer IconName = 37
   const IconError IconName = 15
+  const IconExpandAll IconName = 90
   const IconFile IconName = 25
+  const IconFlask IconName = 89
   const IconFolder IconName = 24
+  const IconFolderClosed IconName = 69
+  const IconFolderOpen IconName = 70
   const IconFolders IconName = 68
+  const IconFont IconName = 88
   const IconGear IconName = 12
+  const IconGem IconName = 83
   const IconGit IconName = 60
   const IconGo IconName = 48
   const IconHammer IconName = 57
+  const IconHash IconName = 76
   const IconHeart IconName = 34
   const IconHeartOutline IconName = 35
   const IconHexagon IconName = 66
@@ -1477,13 +1513,17 @@ flatui/layout package layout
   const IconImage IconName = 55
   const IconInfo IconName = 13
   const IconJavaScript IconName = 49
+  const IconKey IconName = 87
+  const IconKotlin IconName = 79
   const IconLibrary IconName = 38
   const IconLightBulb IconName = 64
+  const IconLock IconName = 86
   const IconMarkdown IconName = 47
   const IconMinus IconName = 10
   const IconNext IconName = 29
   const IconNone IconName = 0
   const IconOutline IconName = 62
+  const IconPHP IconName = 84
   const IconPanelBottom IconName = 41
   const IconPause IconName = 27
   const IconPlay IconName = 26
@@ -1491,6 +1531,7 @@ flatui/layout package layout
   const IconPrevious IconName = 28
   const IconPuzzle IconName = 67
   const IconPython IconName = 51
+  const IconReact IconName = 74
   const IconRepeat IconName = 31
   const IconRepeatOne IconName = 39
   const IconReplaceAll IconName = 65
@@ -1503,9 +1544,13 @@ flatui/layout package layout
   const IconSliders IconName = 54
   const IconSparkle IconName = 44
   const IconSpeaker IconName = 32
+  const IconSvelte IconName = 72
+  const IconSwift IconName = 85
+  const IconTarget IconName = 92
   const IconTerminal IconName = 40
   const IconText IconName = 61
   const IconTypeScript IconName = 50
+  const IconVue IconName = 71
   const IconWarning IconName = 14
   const ImageContain ImageFit = 0
   const ImageCover ImageFit = 1

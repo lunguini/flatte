@@ -1,6 +1,7 @@
 package flatui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -108,5 +109,73 @@ func TestTreeRowsAccess(t *testing.T) {
 		if g := got[i]; g.Role != layout.AccessRow || g.ID != w.ID || g.Label != w.Label || g.Level != w.Level || g.Expandable != w.Expandable || g.Expanded != w.Expanded || g.Selected != w.Selected {
 			t.Errorf("row %d: %+v, want %+v", i, g, w)
 		}
+	}
+}
+
+func folderTree() Tree {
+	return NewTree([]TreeNode{
+		{ID: "a", Label: "a", Children: []TreeNode{
+			{ID: "a/b", Label: "b", Children: []TreeNode{{ID: "a/b/x", Label: "x"}}},
+			{ID: "a/y", Label: "y"},
+		}},
+		{ID: "z", Label: "z", Children: []TreeNode{{ID: "z/w", Label: "w"}}},
+	})
+}
+
+func treeIDs(t Tree) string {
+	var ids []string
+	for _, r := range t.VisibleRows() {
+		ids = append(ids, r.ID)
+	}
+	return strings.Join(ids, " ")
+}
+
+func TestTreeExpandAndCollapseAll(t *testing.T) {
+	tr := folderTree()
+	tr.SetHeight(3)
+	tr.Expand("a/b", "a", "z", "a/y", "nothing")
+	if got := treeIDs(tr); got != "a a/b a/b/x a/y z z/w" {
+		t.Fatalf("expanded: %s", got)
+	}
+	i, ok := tr.IndexOf("a/b/x")
+	if !ok || i != 2 {
+		t.Fatalf("a/b/x at %d %v", i, ok)
+	}
+	tr.SelectVisible(i)
+	tr.Scroll(3) // the cursor's row is out of view
+	kept := tr
+	tr.CollapseAll()
+	if got := treeIDs(tr); got != "a z" || tr.CursorID() != "a" || tr.Offset() != 0 {
+		t.Fatalf("collapsed: %s, cursor %s, offset %d", got, tr.CursorID(), tr.Offset())
+	}
+	if _, ok := tr.IndexOf("a/b"); ok {
+		t.Error("a folded row still has an index")
+	}
+	if got := treeIDs(kept); got != "a a/b a/b/x a/y z z/w" { // a copy is its own
+		t.Errorf("the copy changed too: %s", got)
+	}
+	tr.Expand("a", "a/b", "z")
+	tr.CollapseAll("a")
+	if got := treeIDs(tr); got != "a a/b a/y z" {
+		t.Errorf("collapsed all but a: %s", got)
+	}
+}
+
+// Rows and indexes are kept while the tree is the same: a frame costs what it
+// draws, however many rows there are.
+func TestTreeRowsAreKept(t *testing.T) {
+	nodes := make([]TreeNode, 20000)
+	for i := range nodes {
+		nodes[i] = TreeNode{ID: strconv.Itoa(i), Label: "x"}
+	}
+	tr := NewTree(nodes)
+	tr.SetHeight(30)
+	tr.IndexOf("0")
+	if n := testing.AllocsPerRun(20, func() {
+		tr.VisibleRows()
+		tr.CursorID()
+		tr.IndexOf("19999")
+	}); n > 0 {
+		t.Errorf("%v allocations to read an unchanged tree", n)
 	}
 }

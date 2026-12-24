@@ -30,13 +30,19 @@ func (d Divider) Layout() layout.Node {
 	return layout.Row{NodeBase: layout.NodeBase{ID: d.ID, H: h, Gap: 1, PadLeft: 1, PadRight: 1, Tooltip: d.Tooltip}, Align: layout.AlignCenter, Children: kids}
 }
 
-// NameEnd is the length of a file name's extension, its dot included: what
-// to keep of a cut-off name (KeepEnd). 0 for a name without one, a dot file,
-// or an "extension" too long to be one.
+// NameEnd is the length of a file name's extension, its dot included, with
+// what tells a file from its twin before it (invoice_test.go, Table.spec.ts,
+// env.d.ts): what to keep of a cut-off name (KeepEnd). 0 for a name without
+// one, a dot file, or an "extension" too long to be one.
 func NameEnd(name string) int {
 	i := strings.LastIndexByte(name, '.')
 	if i <= 0 || i == len(name)-1 || len(name)-i > 10 || strings.ContainsAny(name[i:], " /") {
 		return 0
+	}
+	for _, twin := range []string{"_test", ".test", ".spec", ".stories", ".d", ".module"} {
+		if stem, ok := strings.CutSuffix(name[:i], twin); ok && stem != "" {
+			return len(name) - len(stem)
+		}
 	}
 	return len(name) - i
 }
@@ -49,6 +55,14 @@ func NameEnd(name string) int {
 type ListRow struct {
 	ID   string
 	Icon layout.IconName
+	// IconColor is the icon's own color (a file kind's, layout.ColorBlue);
+	// ColorDefault is the row's neutral one. A disabled or dimmed row's
+	// icon is dimmed all the same.
+	IconColor layout.TextColor
+	// Mark stands in the icon's place: a row's state, at the icon's size.
+	Mark layout.Node
+	// Field stands in the title's place: a name being typed.
+	Field layout.Node
 	// Glyph is text drawn in the icon's place when Icon is IconNone (a
 	// calculator's "="), in the icon's color and column.
 	Glyph string
@@ -65,6 +79,16 @@ type ListRow struct {
 	// Disclosure is a tree row's chevron, before the icon: DisclosureLeaf
 	// keeps the chevron's room empty so leaves line up with folders.
 	Disclosure Disclosure
+	// DisclosureID names the chevron's node, for a row whose chevron does
+	// something else than the row.
+	DisclosureID string
+	// Level is how deep the row is in a tree, 1 at its top (0: no tree, and
+	// Indent says how far in it is). A window draws a line down from each
+	// folder above it, under that folder's chevron, and keeps chevron and
+	// icon close; a terminal indents by two cells a level. LitLevel is the
+	// level of the folder whose line is marked (0: none): the one that leads
+	// to the open file.
+	Level, LitLevel int
 	// TitleColor colors the title (and dims the icon with it) while the row
 	// stays clickable: secondary files, disabled-grey ignored entries.
 	TitleColor layout.TextColor
@@ -151,6 +175,19 @@ func (r ListRow) Layout() layout.Node {
 	if r.Disabled {
 		color = layout.ColorDisabled
 	}
+	var icon layout.Node
+	switch {
+	case r.Mark != nil:
+		icon = r.Mark
+	case r.Icon != layout.IconNone:
+		c := iconColor(r)
+		if r.IconColor != layout.ColorDefault && c != layout.ColorDisabled {
+			c = r.IconColor
+		}
+		icon = Icon(r.Icon, c)
+	case r.Glyph != "":
+		icon = layout.Icon{NodeBase: layout.NodeBase{W: layout.IconSize()}, Name: layout.IconNone, Text: r.Glyph, Style: layout.TextStyle{Color: iconColor(r)}}
+	}
 	if r.Disclosure != DisclosureNone {
 		name, g := layout.IconBlank, " "
 		switch r.Disclosure {
@@ -159,13 +196,15 @@ func (r ListRow) Layout() layout.Node {
 		case DisclosureOpen:
 			name, g = layout.IconDisclosureOpen, "▾"
 		}
-		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.Points(disclosurePoints)}, Name: name, Text: g, Style: layout.TextStyle{Color: iconColor(r)}})
+		chevron := layout.Icon{NodeBase: layout.NodeBase{ID: r.DisclosureID, W: layout.Points(disclosurePoints)}, Name: name, Text: g, Style: layout.TextStyle{Color: iconColor(r)}}
+		if r.Level > 0 {
+			kids, icon = append(kids, r.lead(chevron, icon)), nil
+		} else {
+			kids = append(kids, chevron)
+		}
 	}
-	switch {
-	case r.Icon != layout.IconNone:
-		kids = append(kids, Icon(r.Icon, iconColor(r)))
-	case r.Glyph != "":
-		kids = append(kids, layout.Icon{NodeBase: layout.NodeBase{W: layout.IconSize()}, Name: layout.IconNone, Text: r.Glyph, Style: layout.TextStyle{Color: iconColor(r)}})
+	if icon != nil {
+		kids = append(kids, icon)
 	}
 	kids = append(kids, r.Leading...)
 	title := layout.TextStyle{Color: color, Italic: r.Italic}
@@ -181,7 +220,9 @@ func (r ListRow) Layout() layout.Node {
 		title.Role = layout.TextStrong
 	}
 	label := layout.Label{NodeBase: layout.NodeBase{W: layout.Grow(1)}, Text: r.Title, Runs: runs, Style: title, Truncate: true, KeepEnd: r.KeepEnd}
-	if r.Detail != "" {
+	if r.Field != nil {
+		kids = append(kids, r.Field)
+	} else if r.Detail != "" {
 		// The title keeps the widest one's width, so the details line up,
 		// and is laid out first: a narrow row cuts the detail.
 		label.W = layout.Auto()
@@ -226,12 +267,37 @@ func (r ListRow) Layout() layout.Node {
 	access := layout.Access{Role: layout.AccessRow, Selected: r.Selected}
 	if r.Disclosure != DisclosureNone { // a tree's row
 		access.Level = 1 + max(r.Indent, 0)
+		if r.Level > 0 {
+			access.Level = r.Level
+		}
 		access.Expandable, access.Expanded = r.Disclosure != DisclosureLeaf, r.Disclosure == DisclosureOpen
 	}
 	return layout.Row{
 		NodeBase: layout.NodeBase{ID: r.ID, H: h, Gap: 1, PadLeft: 1 + max(r.Indent, 0), PadRight: 1, Box: box, Tooltip: r.Tooltip, Access: access},
 		Align:    layout.AlignCenter, Children: kids,
 	}
+}
+
+// lead is a tree row's start: a line for each folder above it, its chevron
+// and its icon (nil: none), close together.
+func (r ListRow) lead(chevron, icon layout.Node) layout.Node {
+	kids := make([]layout.Node, 0, r.Level+2)
+	for level := 1; level < r.Level; level++ {
+		line := layout.FillSeparator
+		if level == r.LitLevel {
+			line = layout.FillAccent
+		}
+		before := layout.NodeBase{NoPadding: true, W: layout.Points(disclosurePoints / 2).Cells(0)}
+		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{NoPadding: true, W: layout.Points(levelPoints).Cells(2), H: layout.Grow(1)}, Children: []layout.Node{
+			layout.Col{NodeBase: before},
+			layout.Col{NodeBase: layout.NodeBase{NoPadding: true, W: layout.Points(1).Cells(0), H: layout.Grow(1), Box: layout.Box{Fill: line}}},
+		}})
+	}
+	kids = append(kids, chevron)
+	if icon != nil {
+		kids = append(kids, layout.Col{NodeBase: layout.NodeBase{NoPadding: true, W: layout.Points(disclosureGap).Cells(1)}}, icon)
+	}
+	return layout.Row{NodeBase: layout.NodeBase{NoPadding: true, H: layout.Grow(1)}, Align: layout.AlignCenter, Children: kids}
 }
 
 // codeRuns is runs in the code font: a run's own style keeps its color
@@ -260,6 +326,13 @@ func zeroStyle(s layout.TextStyle) bool {
 // disclosurePoints is a chevron's width in a window (a cell in a terminal,
 // before the row's gap).
 const disclosurePoints = 8
+
+// A tree's row in a window: how far in each level is, and the room between
+// a chevron and its icon.
+const (
+	levelPoints   = 12
+	disclosureGap = 4
+)
 
 // iconColor keeps icons neutral: a selected row reads by its fill, and
 // colour stays free for meaning (an app's status colours). On the strong

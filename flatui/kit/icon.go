@@ -16,10 +16,16 @@ func Icon(name layout.IconName, c layout.TextColor) layout.Node {
 // through IconText: the monograms as letters, the rest as one symbol.
 var fileGlyphs = [...]string{"M↓", "GO", "JS", "TS", "PY", "RS", "{}", "☰", "▨", "▦", "⚒", "§", "¶", "±", "≡"}
 
+// moreFileGlyphs are the same for IconFolderClosed through IconTarget.
+var moreFileGlyphs = [...]string{"▸", "▾", "V", "S", "A", "⚛", "<>", "#", "⛁", "☕", "K", "C", "C+", "C#", "◆", "PH", "SW", "§", "⚿", "Aa", "⚗", "⇕", "⇳", "◎"}
+
 // glyph is an icon's terminal spelling.
 func glyph(name layout.IconName) string {
 	if name >= layout.IconMarkdown && name <= layout.IconText {
 		return fileGlyphs[name-layout.IconMarkdown]
+	}
+	if name >= layout.IconFolderClosed && name <= layout.IconTarget {
+		return moreFileGlyphs[name-layout.IconFolderClosed]
 	}
 	switch name {
 	case layout.IconFile:

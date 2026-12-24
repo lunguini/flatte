@@ -11,13 +11,17 @@ import (
 // after the label (in place of the dot's when Modified: the dot then closes
 // too). Leading nodes (a number, a badge) come before the icon.
 type Tab struct {
-	ID       string
-	Label    string
-	Icon     layout.IconName
-	Leading  []layout.Node
-	Modified bool
-	Italic   bool
-	Close    string
+	ID    string
+	Label string
+	Icon  layout.IconName
+	// IconColor is the icon's own color (a file kind's, layout.ColorBlue);
+	// ColorDefault is the strip's neutral one. Modified's warning color goes
+	// before it.
+	IconColor layout.TextColor
+	Leading   []layout.Node
+	Modified  bool
+	Italic    bool
+	Close     string
 	// W is the tab's width (Auto: its label's, or its share of a Fill
 	// strip): a held strip's (see HoldTabs).
 	W layout.Size
@@ -315,8 +319,11 @@ func (t Tabs) tab(tab Tab, active bool) layout.Node {
 	parts := append([]layout.Node{}, tab.Leading...)
 	if tab.Icon != layout.IconNone {
 		c := layout.ColorSecondary
-		if tab.Modified {
+		switch {
+		case tab.Modified:
 			c = layout.ColorWarning
+		case tab.IconColor != layout.ColorDefault:
+			c = tab.IconColor
 		}
 		parts = append(parts, Icon(tab.Icon, c))
 	}
