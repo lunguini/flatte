@@ -41,7 +41,7 @@ func (f font) pitch() float64 { return math.Round(f.lineHeight() * f.spacing) }
 // a layout pass measures each label several times, and a live resize lays
 // the same labels out frame after frame.
 func (f font) width(s string) float64 {
-	k := widthKey{f.ref, f.kern, s}
+	k := widthKey{font: f.ref, kern: f.kern, text: s}
 	if w, ok := widths.get(k); ok {
 		return w
 	}
@@ -58,7 +58,36 @@ type widthKey struct {
 	// tracked caption from the same text untracked.
 	kern float64
 	text string
+	// wrap is the width the text is wrapped at, for its wrapped size.
+	wrap float64
 }
+
+// wrapped is the size of s in f wrapped by words at maxWidth, remembered
+// whole: wrapping measures every line as it grows, word by word, and a page
+// of such text would push everything else out of widths.
+func (f font) wrapped(s string, maxWidth float64) wrappedSize {
+	if maxWidth <= 0 && !strings.Contains(s, "\n") {
+		return wrappedSize{width: f.width(s), lines: 1}
+	}
+	k := widthKey{font: f.ref, kern: f.kern, text: s, wrap: maxWidth}
+	if w, ok := wraps.get(k); ok {
+		return w
+	}
+	lines := wrapWords(s, maxWidth, f.width)
+	w := wrappedSize{lines: len(lines)}
+	for _, l := range lines {
+		w.width = max(w.width, f.width(l))
+	}
+	wraps.put(k, w)
+	return w
+}
+
+type wrappedSize struct {
+	width float64
+	lines int
+}
+
+var wraps = &twoGen[wrappedSize]{limit: 2048}
 
 // widthCache is a bounded cache in two generations: when the current one
 // fills it becomes the previous, so text still in use survives the turn.
@@ -250,7 +279,7 @@ func newLineCache(limit int) *twoGen[textLine] {
 // The line comes from shapedLines when it has it.
 func shape(text string, f font) textLine {
 	retain := func(l textLine) { cfRetain(l.ref) }
-	if l, ok := shapedLines.hold(widthKey{f.ref, f.kern, text}, retain); ok {
+	if l, ok := shapedLines.hold(widthKey{font: f.ref, kern: f.kern, text: text}, retain); ok {
 		return l
 	}
 	linesShaped.Add(1)
@@ -269,7 +298,7 @@ func shape(text string, f font) textLine {
 	l.width = ctLineGetTypographicBounds(l.ref, nil, nil, nil)
 	retain(l) // the caller's; the creation's is the cache's
 	cachedLines.Add(1)
-	shapedLines.put(widthKey{f.ref, f.kern, text}, l)
+	shapedLines.put(widthKey{font: f.ref, kern: f.kern, text: text}, l)
 	return l
 }
 

@@ -132,12 +132,8 @@ func (th theme) metrics() layout.Metrics {
 		Border:         0, // the GUI stroke overlays Rect and takes no layout space
 		MeasureText: func(text string, style layout.TextStyle, maxWidth float64) (float64, float64) {
 			f := th.styleFont(style)
-			lines := wrapWords(text, maxWidth, f.width)
-			w := 0.0
-			for _, s := range lines {
-				w = max(w, f.width(s))
-			}
-			return w, float64(len(lines)) * f.pitch()
+			size := f.wrapped(text, maxWidth)
+			return size.width, float64(size.lines) * f.pitch()
 		},
 		MeasureRuns: func(runs []layout.Run, maxWidth float64) (float64, float64) {
 			rt := th.richText(runs)

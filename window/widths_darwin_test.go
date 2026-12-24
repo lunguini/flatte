@@ -72,3 +72,26 @@ func BenchmarkSnapshotTable(b *testing.B) {
 		}
 	}
 }
+
+// Wrapped text measures the same remembered as wrapped again, at each width
+// on its own, and shapes nothing the second time.
+func TestWrappedSizeIsRemembered(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	f := darkTheme.styleFont(layout.TextStyle{})
+	text := "a remembered paragraph of words\nover more than one line"
+	for _, width := range []float64{0, 60, 120, 1000} {
+		want := wrappedSize{lines: len(wrapWords(text, width, f.width))}
+		for _, l := range wrapWords(text, width, f.width) {
+			want.width = max(want.width, f.width(l))
+		}
+		first := f.wrapped(text, width)
+		if _, ok := wraps.get(widthKey{font: f.ref, kern: f.kern, text: text, wrap: width}); !ok {
+			t.Errorf("at %v: not remembered", width)
+		}
+		if again := f.wrapped(text, width); first != want || again != want {
+			t.Errorf("at %v: %+v then %+v, want %+v", width, first, again, want)
+		}
+	}
+}
