@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"testing"
 
 	"github.com/lunguini/flatte/flatui/kit"
@@ -108,4 +109,32 @@ func TestChipIsNotACodeLine(t *testing.T) {
 			t.Errorf("%s %v tall beside 24pt code, want its text's 19", id, h)
 		}
 	}
+}
+
+// At every size a row's title, a tab's label and a chip's number sit on the
+// middle of the icon beside them, and the number on the title's baseline.
+func TestTextSitsBesideItsIcon(t *testing.T) {
+	eachTextSize(t, func(t *testing.T, body float64, _ *ds.Theme, th theme, _ layout.Metrics, s layout.Scene) {
+		var middle, title float64
+		for _, op := range s.Ops {
+			switch op := op.(type) {
+			case layout.IconOp:
+				middle = op.Rect.Y + op.Rect.H/2
+			case layout.TextOp:
+				f := th.styleFont(op.Style)
+				ln := th.opText(op).layout(op)[0]
+				base := ln.y + (ln.pitch-ln.height)/2 + ln.ascent
+				if off := base - (f.ascent-f.descent)/2 - middle; math.Abs(off) > 0.5 {
+					t.Errorf("%q sits %.2f off its icon", op.Text, off)
+				}
+				if op.Text != "12" {
+					title = base
+				} else if off := base - title; math.Abs(off) > body/30 {
+					// Smaller text centered beside larger: a thirtieth of an
+					// em (under half a point at the default text) higher.
+					t.Errorf("the chip's baseline is %.2f off the title's", off)
+				}
+			}
+		}
+	})
 }
