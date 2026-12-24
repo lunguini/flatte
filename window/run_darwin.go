@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"math"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -273,8 +274,12 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 	if lines <= 0 {
 		lines = 20
 	}
-	win, view := makeWindow(n.cls, main.m, w.ID, max(cols, w.MinWidth), max(lines, w.MinHeight), w.MinWidth, w.MinHeight, w.Autosave, chrome{appearance: initialNativeAppearance(n.follow, main.th)})
-	st := &windowState{ui: s, m: main.m, th: main.th, follow: n.follow, dark: isDark(view), window: win, view: view, id: w.ID, title: w.ID, design: main.design}
+	look := chrome{appearance: initialNativeAppearance(n.follow, main.th)}
+	if w.HideTitleBar && main.hideTitle {
+		look.hideTitle, look.titleH = true, main.titleH
+	}
+	win, view := makeWindow(n.cls, main.m, w.ID, max(cols, w.MinWidth), max(lines, w.MinHeight), w.MinWidth, w.MinHeight, w.Autosave, look)
+	st := &windowState{hideTitle: look.hideTitle, titleH: look.titleH, ui: s, m: main.m, th: main.th, follow: n.follow, dark: isDark(view), window: win, view: view, id: w.ID, title: w.ID, design: main.design}
 	id := w.ID
 	st.focused = func() { n.focused(id) }
 	st.closeRequested = func() bool { n.closeRequested(id); return true }
@@ -292,6 +297,12 @@ func (n nativeWindows) openWindow(w flatte.Window, s ui) func() {
 
 // NSWindowOrderingMode.
 const nsWindowAbove = 1
+
+// NSWindowTabbingMode.
+const (
+	nsWindowTabbingModeAutomatic  = 0
+	nsWindowTabbingModeDisallowed = 2
+)
 
 // show configures st's window as w declares it and brings it to the
 // front: as the next tab of w.TabWith's window when that shows and is of
@@ -313,18 +324,20 @@ func (n nativeWindows) updateWindow(w flatte.Window) {
 }
 
 // apply sets what w declares that can change on an open window: its tab
-// group (and with it the delegate that offers a "+"), its document and
+// group (and with it the delegate that offers a "+"; none: never a tab), its document and
 // whether that is edited.
 func (n nativeWindows) apply(st *windowState, w flatte.Window) {
 	if st.declared == w && st.applied {
 		return
 	}
 	st.declared, st.applied = w, true
-	delegate := n.delegate
+	delegate, mode := n.delegate, nsWindowTabbingModeDisallowed
 	if w.TabGroup != "" {
+		mode = nsWindowTabbingModeAutomatic
 		st.window.Send(sel("setTabbingIdentifier:"), nsString(w.TabGroup))
 		delegate = n.tabs
 	}
+	st.window.Send(sel("setTabbingMode:"), mode)
 	if delegate != 0 {
 		st.window.Send(sel("setDelegate:"), delegate)
 	}
@@ -355,6 +368,11 @@ func (n nativeWindows) closeWindow(id string) {
 	st.window.Send(sel("close"))
 	st.view.Send(sel("release"))
 	st.window.Send(sel("release"))
+}
+
+// usesTabs reports a window that asks for the system's tabs.
+func usesTabs(windows []flatte.Window) bool {
+	return slices.ContainsFunc(windows, func(w flatte.Window) bool { return w.TabGroup != "" })
 }
 
 // stateByID is the open window id's state ("" the main window).
@@ -514,6 +532,11 @@ func runWindow(ctx context.Context, session *flatte.Session, opts Options) error
 	}
 	// Launch Services hands a launch's files to the delegate as the app
 	// finishes launching: finish before Init, so its first step has them.
+	// AppKit adds its window tab commands to the menus then, unless told not
+	// to: only an app with tab groups wants them.
+	if state := session.State(); len(state.Windows) > 0 {
+		class("NSWindow").Send(sel("setAllowsAutomaticWindowTabbing:"), usesTabs(state.Windows))
+	}
 	nsApp.Send(sel("finishLaunching"))
 	h.start(width, height)
 	if desktop != nil && !stopped {

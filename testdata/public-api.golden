@@ -511,7 +511,8 @@ flatte package flatte
   field Window.TabWith string [order=7]
   field Window.File string [order=8]
   field Window.Edited bool [order=9]
-  struct Window fields=10 comparable=true
+  field Window.HideTitleBar bool [order=10]
+  struct Window fields=11 comparable=true
   type WindowEvent struct
   field WindowEvent.Window string [order=0]
   field WindowEvent.Kind WindowEventKind [order=1]

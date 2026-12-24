@@ -23,8 +23,11 @@ import (
 // showing in the same TabGroup as the window opens ("" is the main
 // window, as everywhere), opens it as that window's next tab. File is
 // the document the window shows (its title bar's proxy icon) and Edited
-// marks it unsaved (the close button's dot). Terminals and browsers
-// ignore them.
+// marks it unsaved (the close button's dot). HideTitleBar opens the window
+// with the title bar the main window has (window.Options.HideTitleBar and
+// TitleBarHeight), for an app that draws the same header in each; it is read
+// as the window opens. A window with no TabGroup is never made a tab, also
+// where the system prefers tabs. Terminals and browsers ignore them.
 //
 // Declaring the main window (ID "") hands it to the app on a desktop
 // host: from then on it is a window like the others — its close button
@@ -41,6 +44,7 @@ type Window struct {
 	TabWith             string
 	File                string
 	Edited              bool
+	HideTitleBar        bool
 }
 
 func (w Window) size() (int, int) {

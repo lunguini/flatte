@@ -173,3 +173,62 @@ func TestTabDelegateDoneForgetsTheHost(t *testing.T) {
 		})
 	})
 }
+
+func TestOnlyTabGroupsUseTheSystemsTabs(t *testing.T) {
+	if usesTabs([]flatte.Window{{}, {ID: "b", HideTitleBar: true}}) || !usesTabs([]flatte.Window{{}, {ID: "b", TabGroup: "docs"}}) {
+		t.Error("the system's tab commands follow no tab group")
+	}
+}
+
+// A window with no tab group is never a tab, and one that asks for it opens
+// with the main window's title bar; the others keep the system's.
+func TestSecondWindowTakesTheMainTitleBar(t *testing.T) {
+	if err := loadFrameworks(); err != nil {
+		t.Fatal(err)
+	}
+	onMain(func() {
+		withPool(func() {
+			class("NSApplication").Send(sel("sharedApplication"))
+			cls, err := registerViewClass()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			h, _ := newTestHost(t, &testState{content: "x"})
+			m := layout.Metrics{Column: 8, Line: 20}
+			win, view := makeWindow(cls, m, "main", 100, 30, 20, 4, "", chrome{hideTitle: true, titleH: 40})
+			defer win.Send(sel("release"))
+			defer view.Send(sel("release"))
+			main := &windowState{ui: h.surface, m: m, window: win, view: view, hideTitle: true, titleH: 40}
+			register(main)
+			defer unregister(main)
+			n := nativeWindows{cls: cls, main: func() *windowState { return main }, focused: func(string) {}, closeRequested: func(string) {}}
+			for _, w := range []flatte.Window{
+				{ID: "same", Width: 100, Height: 30, HideTitleBar: true},
+				{ID: "own", Width: 100, Height: 30},
+				{ID: "tab", Width: 100, Height: 30, TabGroup: "docs"},
+			} {
+				n.openWindow(w, &surface{h: h, id: w.ID, invalidate: func() {}})
+				st := stateByID(w.ID)
+				if hidden := objc.Send[int](st.window, sel("titleVisibility")) == int(nsWindowTitleHidden); hidden != w.HideTitleBar || st.hideTitle != w.HideTitleBar {
+					t.Errorf("%s: title hidden %v, its strip the app's %v", w.ID, hidden, st.hideTitle)
+				}
+				strip := objc.Send[CGRect](st.window, sel("frame")).Size.Height - objc.Send[CGRect](st.view, sel("frame")).Size.Height
+				if (strip == 0) != w.HideTitleBar {
+					t.Errorf("%s: %v points of the window are not the app's", w.ID, strip)
+				}
+				if w.HideTitleBar && st.titleH != 40 {
+					t.Errorf("%s: a strip of %v points", w.ID, st.titleH)
+				}
+				mode := nsWindowTabbingModeDisallowed
+				if w.TabGroup != "" {
+					mode = nsWindowTabbingModeAutomatic
+				}
+				if got := objc.Send[int](st.window, sel("tabbingMode")); got != mode {
+					t.Errorf("%s: tabbing mode %d, want %d", w.ID, got, mode)
+				}
+				n.closeWindow(w.ID)
+			}
+		})
+	})
+}

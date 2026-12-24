@@ -1473,6 +1473,8 @@ func Windows(s *State) []flatte.Window {
 | `Window{ID: ""}` declared | The app owns the main window: its close button is a `WindowCloseRequest`; undeclared, it hides and Run goes on with no window until `fx.Quit` | Ignored (the main window is the screen or page) |
 | `TabGroup` | Windows sharing it tab together (the system's tab preference, Window ▸ Merge All Windows, ⌘\`, dragging a tab out); their tab bar shows a "+" | Ignored |
 | `TabWith` | Opening, the window becomes the next tab of that open window | Ignored |
+| no `TabGroup` | Never a tab, also where the system prefers tabs (an app that draws its own) | Ignored |
+| `HideTitleBar` | Opens with the main window's title bar (`Options.HideTitleBar`, `TitleBarHeight`), for the same app-drawn header in every window | Ignored |
 | `File`, `Edited` | The title bar's proxy icon and the close button's unsaved dot, kept current | Ignored |
 | `WindowEvent{Kind: WindowNewTab, Window}` | The tab bar's "+" in `Window`: declare one with `TabWith: Window` | Never sent |
 | `WindowEvent{Kind: WindowReopen}` | The Dock icon clicked with no window showing: an app that declares its main window opens one; otherwise the main window shows again by itself | Never sent |

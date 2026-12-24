@@ -80,7 +80,8 @@
 // a WindowCloseRequest, and key changes a WindowFocused. Windows sharing a
 // TabGroup tab together (macOS window tabbing; the tab bar's "+" sends a
 // WindowNewTab, TabWith opens one as a tab); File and Edited show the
-// proxy icon and the unsaved dot. Declaring the main window (ID "") lets
+// proxy icon and the unsaved dot; HideTitleBar gives a window the main
+// window's title bar; one with no TabGroup never becomes a tab. Declaring the main window (ID "") lets
 // the app close and reopen it like the others (WindowReopen: the Dock
 // icon with no window showing). Options.MinWidth,
 // MinHeight, and Autosave set the main window's minimum size and saved
