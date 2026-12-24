@@ -365,6 +365,7 @@ complete build and serve steps.
 | Text input, multiple lines | `flatui.Textarea` | `cmd/flat-editor` |
 | A scrollable block of text | `flatui.Viewport` | `cmd/flat-reader` |
 | Layout taller than its window (a pane or the whole page) | `layout.Scroll` | `cmd/flat-scroll`, `cmd/flat-landing` |
+| A long scrolled page, thousands of rows of any height | `layout.Col{Rows: ...}` in a `layout.Scroll` (see [Long pages](#long-pages)) | |
 | Selection in a vertical list | `flatui.List` | `cmd/flat-list` |
 | Columnar rows | `flatui.Table` | `cmd/flat-table`, `cmd/flat-workspace` |
 | Expand/collapse hierarchy | `flatui.Tree` | `cmd/flat-tree`, `cmd/flat-workspace` |
@@ -470,7 +471,7 @@ whole viewport.
 | Node | Role |
 |---|---|
 | `layout.Row{Children: ...}` | Distribute children horizontally (main axis = width). |
-| `layout.Col{Children: ...}` | Distribute children vertically (main axis = height). |
+| `layout.Col{Children: ...}` | Distribute children vertically (main axis = height). `Rows: &layout.Rows{Count, Height, Row, Keep}` adds rows after `Children` that are built only when in view. See [Long pages](#long-pages). |
 | `layout.Fit{Preferred: ..., Fallback: ...}` | Use `Preferred` when its measured width fits the assigned width, else `Fallback`. A points backend measures text in its active font; a cell backend measures cells. `Measure`, when set, supplies a separate tree for the width decision while `Preferred` remains the laid-out tree. Put IDs on nodes inside each branch. Only the chosen branch is laid out, including its overlays. `MinWidth` (e.g. `Points(80).Cells(10)`) is the least width `Preferred` needs as well: it lets a `Preferred` that grows fit (one that grows without it always falls back), and drops a truncating one when it would be too short to read. |
 | `layout.Label{Text: ..., Style: ...}` | Leaf of plain text with a semantic `TextStyle` (role + overrides); auto-sizes to it. Prefer it to `Text` for app text. `Wrap: true` wraps it by words at its width (cells in the terminal, the font in a window): it fills an Auto width, and its Auto height is the wrapped line count at the width it gets. `Align: layout.AlignStart`, `AlignCenter`, or `AlignEnd` aligns each line inside the label, including wrapped lines. `Runs: []layout.Run{{Text, Style, ID}, ...}` makes it rich text (replacing `Text`; a run with a zero `Style` takes the Label's), wrapping across runs. A run's optional `ID` makes its visible glyphs a mouse target; `MouseEvent.Target` is that ID and `TargetRect` is the fragment hit. `Selectable: true` lets a window user drag-select it and copy with ⌘C — the window draws the selection; the app still gets the clicks. `HoverFg: color` opt-in tints the entire named label, including runs, toward that color while hovered in a window; nil preserves run colors and the terminal ignores it. `Reserve: []layout.Run{...}` makes an Auto-width label at least as wide as each of those texts would be (a zero-`Style` run in the label's), measured by the host's font, while it shows its own: a column of rows' names, so what follows them lines up. |
 | `layout.Icon{Name: ..., Text: ..., Style: ...}` | A small symbol: the terminal shows `Text` in `Style`; a window draws the named shape (`IconChevronRight`, `IconDisclosureClosed`/`Open`, `IconDot`, `IconCircle`; `IconBlank` draws nothing — terminal-only decoration) in the same columns. Larger symbols — `IconCheck`, `IconClose`, `IconPlus`, `IconMinus`, `IconSearch`, `IconGear`, `IconInfo`, `IconWarning`, `IconError`, `IconArrowUp`/`Down`/`Left`/`Right`, `IconEllipsis`, `IconFolder`, `IconFile` — are 0.7 of a line, centered: give them two columns (`"✓ "`). `IconChevronLeft`/`Up`/`Down` match `IconChevronRight`. Media and app shapes: `IconPlay`, `IconPause`, `IconPrevious`, `IconNext`, `IconShuffle`, `IconRepeat`, `IconRepeatOne`, `IconSpeaker`, `IconHome`, `IconHeart`/`IconHeartOutline`, `IconClock`, `IconEqualizer`, `IconLibrary`. IDE shapes for pane toggles: `IconTerminal` (a prompt), `IconPanelBottom`, `IconSidebarLeft`, `IconSidebarRight`; `IconSparkle` (✦, an assistant or agent), `IconAsterisk` (✻, an eight-pointed asterisk, another agent's mark), `IconLightBulb` (a hint or quick fix; 💡 in a terminal), `IconReplaceAll` (two lines and an arrow down to a bar: replace every match; ⇊ in a terminal), `IconHexagon` (a hexagon's outline: a mark with no direction; ⬡ in a terminal), `IconPuzzle` (a puzzle piece: an extension or plugin; ⧉ in a terminal), `IconFolders` (two folders, one behind the other: a workspace; ❐ in a terminal). File-type marks, monochrome, for a file's row or tab (`IconFile` stays the fallback): `IconMarkdown` (M↓), the monograms `IconGo`, `IconJavaScript`, `IconTypeScript`, `IconPython`, `IconRust`, `IconBraces` (data), `IconSliders` (config), `IconImage`, `IconContainers` (a container recipe), `IconHammer` (a build recipe), `IconCertificate` (a license or lock file), `IconBook` (a README), `IconGit`, `IconText`; `kit.Icon` spells each in a terminal (`M↓`, `GO`, `{}`, `§`…). `IconOutline` is a short indented list (a document's outline, a file's definitions; `⊢` in a terminal). Names are shapes; the app decides what they mean. `IconNone` draws `Text` everywhere. |
@@ -592,6 +593,40 @@ as the root. `layout.ScrollToShow(offset, viewport, start, end)` is the nearest
 offset that shows a range. `ScrollX: true` scrolls sideways as well: the child
 keeps its natural width and `OffsetX` is in columns; sideways swipes arrive as
 `MouseWheelLeft`/`MouseWheelRight`. `cmd/flat-scroll` shows panes; `cmd/flat-landing` shows a page.
+
+### Long pages
+
+A `Scroll` paints only what is in view, but every row in `Children` is still
+built and measured each frame. That is fine for some hundreds of rows. For
+more, give the `Col` its rows by index:
+
+```go
+layout.Scroll{OffsetY: s.scroll, Child: layout.Col{
+	NodeBase: layout.NodeBase{ID: "content", W: layout.Grow(1)},
+	Children: []layout.Node{header(s)}, // optional: laid out before the rows
+	Rows: &layout.Rows{
+		Count:  len(s.files),
+		Height: func(i int) layout.Size { return layout.Points(24).Cells(1) },
+		Row:    func(i int) layout.Node { return fileRow(s.files[i]) },
+		Keep:   []int{s.cursor},
+	},
+}}
+```
+
+The frame is the one the same nodes in `Children` give: scroll position, the
+content's height, clicks and tooltips included. `Row` is called for the rows in
+view; `Height` for every row, every frame, so it should only look at state. The
+height it gives replaces the row's own `H`, and rows may differ. For a row whose
+height is not known (wrapped text), return `layout.Auto()`: that row is built
+and measured every frame, in view or not, so nothing jumps, and the page costs
+as much as it has such rows.
+
+A row out of view is not in the frame: it has no rects, and an `Input` or an
+overlay in it does nothing. `Keep` lists rows laid out wherever they are: the
+selected one (its rect in `LayoutEvent` says how far to scroll to reveal it, as
+does a match to jump to), one being dragged or edited, the section headers a
+sticky header follows. `OffsetPoints`, `ScrollBar` and `ClampScroll` work as
+with `Children`. The `Col` fills its width unless `W` is set.
 
 ### Text roles
 

@@ -223,6 +223,15 @@ func (p *cellPainter) leaf(n Node, rr, cc rect[int]) []hitOf[int] {
 	// A Box's background is behind its content: leaf cells with no
 	// background of their own keep the one painted underneath.
 	vis := r.Intersect(clip)
+	if in, ok := n.(Input); ok && in.ID != "" { // CaretIn asks for it out of view too
+		if p.inputs == nil {
+			p.inputs = map[string]placedInput{}
+		}
+		p.inputs[in.ID] = placedInput{in, r}
+	}
+	if vis.W <= 0 || vis.H <= 0 {
+		return nil
+	}
 	under := backgrounds(p.buf, vis)
 	// paintClipped bounds an over-wide or over-tall string to its rect and
 	// skips a leaf scrolled out of view.
@@ -241,12 +250,6 @@ func (p *cellPainter) leaf(n Node, rr, cc rect[int]) []hitOf[int] {
 	}
 	if under != nil {
 		keepBackgrounds(p.buf, vis, under)
-	}
-	if in, ok := n.(Input); ok && in.ID != "" {
-		if p.inputs == nil {
-			p.inputs = map[string]placedInput{}
-		}
-		p.inputs[in.ID] = placedInput{in, r}
 	}
 	if cn, ok := n.(caretNode); ok {
 		if x, y, ok := cn.caret(r); ok && clip.Contains(x, y) {

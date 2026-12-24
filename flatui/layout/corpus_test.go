@@ -98,6 +98,8 @@ type treeGen struct {
 	// wrap turns some Labels into wrapping paragraphs. Off for the golden
 	// corpus, which it would otherwise change.
 	wrap bool
+	// flat leaves out overlays and repeated IDs.
+	flat bool
 }
 
 func (g *treeGen) size() Size {
@@ -141,12 +143,12 @@ func (g *treeGen) base() NodeBase {
 	if g.rng.IntN(2) == 0 {
 		g.ids++
 		nb.ID = fmt.Sprintf("n%d", g.ids)
-		if g.rng.IntN(15) == 0 {
+		if g.rng.IntN(15) == 0 && !g.flat {
 			nb.ID = "dup"
 		}
 	}
 	if g.rng.IntN(14) == 0 {
-		nb.Overlay = true
+		nb.Overlay = !g.flat
 	}
 	return nb
 }

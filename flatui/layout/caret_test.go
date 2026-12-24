@@ -125,3 +125,14 @@ func TestInputDrawsItsSelection(t *testing.T) {
 		t.Fatalf("selection drawn with none: %q", out)
 	}
 }
+
+// An Input scrolled out of view is still there for a drag that began on it.
+func TestCaretInReachesAnInputOutOfView(t *testing.T) {
+	c := Compose(Scroll{OffsetY: 3, Child: Col{Children: []Node{
+		Input{NodeBase: NodeBase{ID: "in", H: Fixed(1)}, Value: "hello"},
+		Text{String: "a\nb\nc\nd\ne\nf"},
+	}}}, 10, 3)
+	if at, r, ok := c.CaretIn("in", 2, 0); !ok || at != 2 || r != (Rect{Y: -3, W: 10, H: 1}) {
+		t.Fatalf("CaretIn = %d %v %v", at, r, ok)
+	}
+}

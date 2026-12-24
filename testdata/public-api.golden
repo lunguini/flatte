@@ -1832,7 +1832,8 @@ flatui/layout package layout
   field Col.NodeBase NodeBase [order=0]
   field Col.Children []Node [order=1]
   field Col.Align Align [order=2]
-  struct Col fields=3 comparable=false
+  field Col.Rows *Rows [order=3]
+  struct Col fields=4 comparable=false
   type Composition struct
   field Composition.Frame string [order=0]
   field Composition.Rects map[string] Rect [order=1]
@@ -2057,6 +2058,12 @@ flatui/layout package layout
   field Row.Children []Node [order=1]
   field Row.Align Align [order=2]
   struct Row fields=3 comparable=false
+  type Rows struct
+  field Rows.Count int [order=0]
+  field Rows.Height func(i int) Size [order=1]
+  field Rows.Row func(i int) Node [order=2]
+  field Rows.Keep []int [order=3]
+  struct Rows fields=4 comparable=false
   type Rule struct
   field Rule.NodeBase NodeBase [order=0]
   field Rule.Hairline bool [order=1]

@@ -220,7 +220,8 @@ func (cells) half(a int) int                     { return a / 2 }
 func (cells) spread(rem, n int) (int, int)       { return rem / n, rem % n }
 func (cells) one() int                           { return 1 }
 func (cells) leaf(n Node, width int) (w, h sized[int]) {
-	w, h = sizedOf(cells{}, n)
+	nw, nh := n.Size()
+	w, h = toSized[int](cells{}, nw, true), toSized[int](cells{}, nh, false)
 	// A terminal-only length on H (Cells) is not Auto here, so Aspect leaves it.
 	if img, ok := imageNode(n); ok && !img.H.hasCells {
 		if ratio, hasAspect := img.aspectHeight(); hasAspect && width >= 0 {
@@ -231,7 +232,7 @@ func (cells) leaf(n Node, width int) (w, h sized[int]) {
 		}
 	}
 	if l, ok := wrapping(n); ok {
-		h = toSized[int](cells{}, l.wrapHeight(width), false)
+		h = toSized[int](cells{}, l.wrapHeight(nh, width), false)
 	}
 	return w, h
 }
@@ -249,22 +250,32 @@ func imageNode(n Node) (Image, bool) {
 }
 
 // dependsOnWidth reports whether n's height can depend on its width: it is, or
-// holds in its layout, a wrapping Label or an Image whose Aspect derives its
-// height. Only such subtrees are measured again once a width is known.
+// holds in its layout, a wrapping Label, an Image whose Aspect derives its
+// height, or a Fit, whose width picks which of two trees it is. A container
+// of a set height does not, whatever it holds. Only nodes that do are
+// measured again once a width is known.
 func dependsOnWidth(n Node) bool {
+	switch c := n.(type) {
+	case Label:
+		return c.Wrap
+	case Row:
+		return !setsLength(c.H) && anyDependsOnWidth(c.Children)
+	case Col:
+		return !setsLength(c.H) && (c.Rows.count() > 0 || anyDependsOnWidth(c.Children)) // which rows do is known once they are built
+	case Fit:
+		return c.dependsOnWidth()
+	case *Fit:
+		return c != nil && c.dependsOnWidth()
+	case Scroll:
+		// Its height is the space it gets, unless MaxH asks for its child's.
+		return !setsLength(c.H) && c.MaxH.Kind != SizeAuto && c.Child != nil && dependsOnWidth(c.Child)
+	}
 	if _, ok := wrapping(n); ok {
 		return true
 	}
 	if img, ok := imageNode(n); ok {
-		if _, hasAspect := img.aspectHeight(); hasAspect {
-			return true
-		}
-	}
-	if f, ok := n.(Fit); ok {
-		return f.dependsOnWidth()
-	}
-	if f, ok := n.(*Fit); ok && f != nil {
-		return f.dependsOnWidth()
+		_, hasAspect := img.aspectHeight()
+		return hasAspect
 	}
 	if sc, ok := n.(scroller); ok {
 		child, _ := sc.scroll()
@@ -287,6 +298,12 @@ func (f Fit) dependsOnWidth() bool {
 		n = f.Fallback
 	}
 	return n != nil && dependsOnWidth(n)
+}
+
+// setsLength reports whether s decides an axis by itself, so what is inside
+// is not measured for it. An unknown token counts as Auto (toSized).
+func setsLength(s Size) bool {
+	return s.Kind != SizeAuto && (s.Kind != SizeToken || s.Value > 0 && s.Value < int(tokenEnd))
 }
 
 // anyDependsOnWidth reports whether a non-overlay child depends on width.
@@ -411,16 +428,16 @@ func measure[T unit](m metric[T], n Node, width T) (w, h sized[T]) {
 		}
 		return sized[T]{}, sized[T]{}
 	case Row:
-		return measureContainer(m, c.NodeBase, c.Children, true, width)
+		return measureContainer(m, n, &c.NodeBase, listed{children: c.Children}, true, width)
 	case *Row:
 		if c != nil {
-			return measureContainer(m, c.NodeBase, c.Children, true, width)
+			return measureContainer(m, n, &c.NodeBase, listed{children: c.Children}, true, width)
 		}
 	case Col:
-		return measureContainer(m, c.NodeBase, c.Children, false, width)
+		return measureContainer(m, n, &c.NodeBase, c.listed(), false, width)
 	case *Col:
 		if c != nil {
-			return measureContainer(m, c.NodeBase, c.Children, false, width)
+			return measureContainer(m, n, &c.NodeBase, c.listed(), false, width)
 		}
 	case Scroll:
 		return measureScroll(m, c, width)
@@ -433,13 +450,13 @@ func measure[T unit](m metric[T], n Node, width T) (w, h sized[T]) {
 }
 
 // measureContainer is Row/Col sizing: on an Auto axis, prefer measured
-// content; if there is none but a child grows on that axis, grow.
-func measureContainer[T unit](m metric[T], nb NodeBase, children []Node, horizontal bool, width T) (w, h sized[T]) {
+// content; if there is none but a child grows on that axis, grow. nb is n's.
+func measureContainer[T unit](m metric[T], n Node, nb *NodeBase, children listed, horizontal bool, width T) (w, h sized[T]) {
 	w, h = toSized(m, nb.W, true), toSized(m, nb.H, false)
 	if w.Kind != SizeAuto && h.Kind != SizeAuto {
 		return w, h
 	}
-	inset := insetsOf(m, Col{NodeBase: nb})
+	inset := insetsOf(m, n)
 	if w.Kind == SizeFixed {
 		width = w.Value
 	}
@@ -474,33 +491,28 @@ func measureContainer[T unit](m metric[T], nb NodeBase, children []Node, horizon
 // cross-axis claim, reporting whether any child grows on either axis. With
 // a known inner width, heights are measured at the width each child gets:
 // a Col's children get its width, a Row's the widths it distributes.
-func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, gap, width T) (main, cross T, mainGrow, crossGrow bool) {
-	if mm := m.memo(); mm != nil && len(children) > 0 && !math.IsNaN(float64(width)) && !math.IsNaN(float64(gap)) {
-		key := childrenKey[T]{&children[0], len(children), horizontal, gap, width}
-		if got, ok := mm.children[key]; ok {
+func measureChildrenOf[T unit](m metric[T], children listed, horizontal bool, gap, width T) (main, cross T, mainGrow, crossGrow bool) {
+	if children.len() == 0 {
+		return
+	}
+	l := listOf(m, children)
+	for _, got := range l.sums {
+		if got.horizontal == horizontal && got.gap == gap && got.width == width {
 			return got.main, got.cross, got.mainGrow, got.crossGrow
 		}
-		defer func() { mm.children[key] = childrenSize[T]{main, cross, mainGrow, crossGrow} }()
 	}
-	// Overlays are laid out on their own layer: they do not size their
-	// parent (as distribution leaves them out too).
-	children = nonOverlayChildren(children)
+	defer func() {
+		l.sums = append(l.sums, childrenSize[T]{horizontal, gap, width, main, cross, mainGrow, crossGrow})
+	}()
 	gap = max(gap, 0)
 	var rowWidths []T
-	if horizontal && width >= 0 && anyDependsOnWidth(children) {
-		rowWidths = distribute(m, children, true, gap, width, noWidth[T]())
+	if horizontal && width >= 0 && l.anyTall() {
+		rowWidths = distribute(m, l, true, gap, width, noWidth[T]())
 	}
-	for i, c := range children {
-		cw, ch := intrinsic(m, c)
-		switch {
-		case rowWidths != nil:
-			_, ch = measure(m, c, rowWidths[i])
-		case !horizontal && width >= 0 && dependsOnWidth(c):
-			_, ch = measure(m, c, crossOf(cw, width))
-		}
-		mn, cr := cw.normalized(), ch.normalized()
-		if !horizontal {
-			mn, cr = cr, mn
+	for i := range l.flow {
+		mn, cr := l.claims(m, i, horizontal, width)
+		if rowWidths != nil {
+			cr = l.heightAt(m, i, rowWidths[i]).normalized()
 		}
 		if mn.Kind == SizeFixed || mn.Kind == SizeContent {
 			main = m.add(main, mn.Value)
@@ -518,34 +530,209 @@ func measureChildrenOf[T unit](m metric[T], children []Node, horizontal bool, ga
 			cross = cr.Value
 		}
 	}
+	if l.rows != nil { // not every row was measured across: they fill the width
+		cross, crossGrow = 0, true
+	}
 	return
 }
 
-// measureMemo remembers, for one solve, what each list of children
-// measured to at each width, so a container nested d levels deep is
-// measured once per width it is asked at, not once per path through its d
-// ancestors (which measure their children again for every width they try).
-// The key is the list itself: the same backing array and length are the
-// same children, and measuring them is a pure function of them, the axis,
-// the gap and the width.
+// measureMemo remembers, for one solve, what each list of children measured
+// to, so a node is measured once per width it is asked at: not again by its
+// parent's distribution and placement, nor once per path through its
+// ancestors (which measure their children for every width they try). The key
+// is the list itself: the same backing array and length are the same
+// children, and measuring them is a pure function of them and the width.
 type measureMemo[T unit] struct {
-	children map[childrenKey[T]]childrenSize[T]
+	lists map[listKey]*childList[T]
+	// Lists and their sizes are cut from blocks, which live as long as the
+	// solve.
+	freeLists []childList[T]
+	freeSizes []childSize[T]
 }
 
-type childrenKey[T unit] struct {
-	first      *Node
-	n          int
-	horizontal bool
-	gap, width T
+type listKey struct {
+	first *Node
+	n     int
+	rows  *Rows
 }
 
+// listed is what a container lays out: its children, then a Col's Rows.
+type listed struct {
+	children []Node
+	rows     *Rows // nil: none
+}
+
+// len counts every child and row.
+func (c listed) len() int { return len(c.children) + c.rows.count() }
+
+// listedIn is container n's.
+func listedIn(n childContainer) listed {
+	switch c := n.(type) {
+	case Col:
+		return c.listed()
+	case *Col:
+		return c.listed()
+	}
+	return listed{children: n.GetChildren()}
+}
+
+func newMeasureMemo[T unit]() *measureMemo[T] {
+	return &measureMemo[T]{lists: map[listKey]*childList[T]{}}
+}
+
+// childList is a container's children and what they measured to.
+type childList[T unit] struct {
+	flow  []Node         // the children without overlays, which take no room; then rows, nil until built
+	sizes []childSize[T] // flow's
+	rows  *Rows
+	first int // rows' first index in flow
+	sums  []childrenSize[T]
+	bears answer // whether any child bearsInside or carries an ID
+}
+
+// childSize is one child's measurements, each made when first asked for.
+type childSize[T unit] struct {
+	w, h     sized[T] // its claims before its width is known
+	at       T        // the last width its height was measured at (atH)
+	atH      sized[T]
+	measured bool
+	atOK     bool
+	tall     answer // dependsOnWidth
+}
+
+// childrenSize is a list's sum along an axis at a gap and a width.
 type childrenSize[T unit] struct {
+	horizontal          bool
+	gap, width          T
 	main, cross         T
 	mainGrow, crossGrow bool
 }
 
-func newMeasureMemo[T unit]() *measureMemo[T] {
-	return &measureMemo[T]{children: map[childrenKey[T]]childrenSize[T]{}}
+// answer is a yes or no worked out when first asked.
+type answer uint8
+
+const (
+	unasked answer = iota
+	no
+	yes
+)
+
+func answerOf(b bool) answer {
+	if b {
+		return yes
+	}
+	return no
+}
+
+// listOf is the entry of what in the solve's memo; outside a solve, a new one.
+func listOf[T unit](m metric[T], what listed) *childList[T] {
+	mm := m.memo()
+	if mm == nil {
+		mm = &measureMemo[T]{}
+	}
+	key := listKey{n: len(what.children), rows: what.rows}
+	if key.n > 0 {
+		key.first = &what.children[0]
+	}
+	if l, ok := mm.lists[key]; ok {
+		return l
+	}
+	flow := nonOverlayChildren(what.children)
+	first := len(flow)
+	if rows := what.rows.count(); rows > 0 {
+		flow = append(make([]Node, 0, first+rows), flow...)[:first+rows]
+	}
+	n := len(flow)
+	if len(mm.freeLists) == 0 {
+		mm.freeLists = make([]childList[T], 32)
+	}
+	l := &mm.freeLists[0]
+	mm.freeLists = mm.freeLists[1:]
+	if n > len(mm.freeSizes) {
+		mm.freeSizes = make([]childSize[T], max(n, 64))
+	}
+	l.flow, l.sizes, l.rows, l.first = flow, mm.freeSizes[:n:n], what.rows, first
+	mm.freeSizes = mm.freeSizes[n:]
+	if mm.lists != nil {
+		mm.lists[key] = l
+	}
+	return l
+}
+
+// node is child i, a row built when first asked for.
+func (l *childList[T]) node(i int) Node {
+	if l.flow[i] == nil && i >= l.first && l.rows != nil {
+		l.flow[i] = l.rows.build(i - l.first)
+	}
+	return l.flow[i]
+}
+
+// setHeight is the height Rows gives child i; ok is false for a child that
+// has to be measured for it.
+func (l *childList[T]) setHeight(m metric[T], i int) (h sized[T], ok bool) {
+	if i < l.first || l.rows == nil || l.rows.Height == nil {
+		return h, false
+	}
+	h = toSized(m, l.rows.Height(i-l.first), false)
+	return h, h.normalized().Kind != SizeAuto
+}
+
+// claims is child i's claim along the container's axis, for the cross
+// width cross in a column (< 0: not known), and its claim across.
+func (l *childList[T]) claims(m metric[T], i int, horizontal bool, cross T) (main, across sized[T]) {
+	if h, ok := l.setHeight(m, i); ok {
+		return h.normalized(), growSized[T]() // a row not built fills the width
+	}
+	w, h := l.size(m, i)
+	if horizontal {
+		return w.normalized(), h.normalized()
+	}
+	if cross >= 0 {
+		h = l.heightAt(m, i, crossOf(w, cross))
+	}
+	return h.normalized(), w.normalized()
+}
+
+// size is child i's intrinsic size claims.
+func (l *childList[T]) size(m metric[T], i int) (w, h sized[T]) {
+	c := &l.sizes[i]
+	if !c.measured {
+		c.w, c.h = intrinsic(m, l.node(i))
+		c.measured = true
+	}
+	return c.w, c.h
+}
+
+// heightAt is child i's height claim laid out width wide.
+func (l *childList[T]) heightAt(m metric[T], i int, width T) sized[T] {
+	if !l.tall(i) {
+		_, h := l.size(m, i)
+		return h
+	}
+	c := &l.sizes[i]
+	if !c.atOK || c.at != width {
+		_, h := measure(m, l.node(i), width)
+		c.at, c.atH, c.atOK = width, h, true
+	}
+	return c.atH
+}
+
+// tall reports whether child i's height depends on its width.
+func (l *childList[T]) tall(i int) bool {
+	c := &l.sizes[i]
+	if c.tall == unasked {
+		c.tall = answerOf(dependsOnWidth(l.node(i)))
+	}
+	return c.tall == yes
+}
+
+func (l *childList[T]) anyTall() bool {
+	for i := range l.flow {
+		if l.tall(i) {
+			return true
+		}
+	}
+	return false
 }
 
 // measureScroll: an Auto width measures the child's; an Auto height grows
@@ -584,8 +771,8 @@ func measureScroll[T unit](m metric[T], s Scroll, width T) (w, h sized[T]) {
 // distribute computes main-axis sizes for children in avail, with gap
 // between them: fixed and content claims first (in order, until avail runs
 // out), then grow children share the remainder by weight.
-func distribute[T unit](m metric[T], children []Node, horizontal bool, gap, avail, cross T) []T {
-	n := len(children)
+func distribute[T unit](m metric[T], l *childList[T], horizontal bool, gap, avail, cross T) []T {
+	n := len(l.flow)
 	if n == 0 {
 		return nil
 	}
@@ -602,16 +789,8 @@ func distribute[T unit](m metric[T], children []Node, horizontal bool, gap, avai
 	var fixedSum T
 	growSum, maxGrow := 0.0, 0.0
 	growCount := 0
-	for i, c := range children {
-		cw, ch := intrinsic(m, c)
-		if horizontal {
-			sizes[i] = cw.normalized()
-		} else {
-			if cross >= 0 && dependsOnWidth(c) {
-				_, ch = measure(m, c, crossOf(cw, cross))
-			}
-			sizes[i] = ch.normalized()
-		}
+	for i := range l.flow {
+		sizes[i], _ = l.claims(m, i, horizontal, cross)
 		switch sizes[i].Kind {
 		case SizeFixed, SizeContent:
 			fixedSum = m.add(fixedSum, sizes[i].Value)
@@ -622,7 +801,7 @@ func distribute[T unit](m metric[T], children []Node, horizontal bool, gap, avai
 		}
 	}
 	if horizontal && fixedSum > avail {
-		for i, c := range children {
+		for i, c := range l.flow {
 			fallback := fitFallback(c)
 			if fallback == nil || (sizes[i].Kind != SizeFixed && sizes[i].Kind != SizeContent) {
 				continue
@@ -878,7 +1057,7 @@ type solver[T unit] struct {
 	m     metric[T]
 	paint painter[T] // nil: geometry only
 	rects map[string]rect[T]
-	first map[string]rect[T]
+	first map[string]rect[T] // where an ID that repeats was first
 	dups  []dupOf[T]
 	hits  []hitOf[T]
 	// grips are the widened hit areas of the current layer's splitters,
@@ -897,7 +1076,7 @@ type solver[T unit] struct {
 func solveTree[T unit](m metric[T], root Node, w, h T, p painter[T]) *solver[T] {
 	frame := rect[T]{0, 0, w, h}
 	m = m.withMemo(newMeasureMemo[T]())
-	s := &solver[T]{m: m, paint: p, rects: map[string]rect[T]{}, first: map[string]rect[T]{}, clip: frame}
+	s := &solver[T]{m: m, paint: p, rects: map[string]rect[T]{}, clip: frame}
 	// An overlay root is resolved only at its centered layer rect, never once
 	// as a frame-sized base node.
 	if isOverlay(root) {
@@ -967,10 +1146,11 @@ func (s *solver[T]) walkBelow(n Node, r rect[T]) {
 	if !ok || len(t.Below) == 0 {
 		return
 	}
-	pm, ok := any(s.m).(pointMetric)
+	mp, ok := any(s.m).(*pointMetric)
 	if !ok {
 		return
 	}
+	pm := *mp
 	pr := any(r).(rect[float64])
 	clip := s.clip
 	s.clip = intersectOf(s.m, r, clip)
@@ -992,17 +1172,25 @@ func (s *solver[T]) flushGrips() {
 func (s *solver[T]) walk(n Node, r rect[T]) {
 	m := s.m
 	if id := getID(n); id != "" {
-		if first, ok := s.first[id]; ok {
+		if prev, dup := s.rects[id]; dup {
+			first, again := s.first[id]
+			if !again {
+				if s.first == nil {
+					s.first = map[string]rect[T]{}
+				}
+				first = prev
+				s.first[id] = first
+			}
 			s.dups = append(s.dups, dupOf[T]{id, first, r})
-		} else {
-			s.first[id] = r
 		}
 		s.rects[id] = r
 		hit := r
 		if b := bleedOf(m, getBox(n)); b > 0 { // the box reaches past the rect: so does the pointer
 			hit.X, hit.W = m.sub(r.X, b), m.add(r.W, m.add(b, b))
 		}
-		s.hits = append(s.hits, hitOf[T]{id: id, rect: r, area: intersectOf(m, hit, s.clip)})
+		if area := intersectOf(m, hit, s.clip); area.W > 0 && area.H > 0 {
+			s.hits = append(s.hits, hitOf[T]{id: id, rect: r, area: area})
+		}
 		if g := m.grip(); g > 0 {
 			// Only the strips past the box's edges: inside it, the box's own
 			// hit (under its children) keeps a draggable bar's controls
@@ -1016,10 +1204,15 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 			}
 			if getBox(n).Resize != ResizeNone {
 				for _, a := range strips {
-					s.grips = append(s.grips, hitOf[T]{id: id, rect: r, area: intersectOf(m, a, s.clip)})
+					if area := intersectOf(m, a, s.clip); area.W > 0 && area.H > 0 {
+						s.grips = append(s.grips, hitOf[T]{id: id, rect: r, area: area})
+					}
 				}
 			}
 		}
+	}
+	if !s.near(r) && !s.bearsInside(n) {
+		return // scrolled out of view, and nothing in it is asked for by name
 	}
 	if fit, ok := n.(Fit); ok {
 		child := fittedChild(m, fit, r.W)
@@ -1077,10 +1270,10 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 		s.paint.chrome(n, r, s.clip)
 		defer s.paint.exit(n)
 	}
-	allChildren := container.GetChildren()
-	children := nonOverlayChildren(allChildren)
-	if len(children) == 0 {
-		for _, child := range allChildren {
+	all := listedIn(container)
+	list := listOf(m, all)
+	if len(list.flow) == 0 {
+		for _, child := range all.children {
 			if isOverlay(child) {
 				s.overlays = append(s.overlays, child)
 			}
@@ -1099,22 +1292,22 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 	if horizontal {
 		cross = noWidth[T]()
 	}
-	mainSizes := distribute(m, children, horizontal, gap, avail, cross)
+	mainSizes := distribute(m, list, horizontal, gap, avail, cross)
 	innerEnd := endOf(m, pos, avail)
 	align := getAlign(n)
-	i := 0
-	for _, c := range allChildren {
-		if isOverlay(c) {
+	place := func(i int) {
+		c := list.node(i)
+		if isOverlay(c) { // one of Rows, whose place was already kept
 			s.overlays = append(s.overlays, c)
-			continue
+			return
 		}
-		cw, ch := intrinsic(m, c)
+		cw, ch := list.size(m, i)
 		var cr rect[T]
 		if horizontal {
 			if align != AlignStretch {
 				// Height for the width it got: a wrapping Label inside
 				// takes the lines it wraps to, as the row's own height does.
-				_, ch = measure(m, c, mainSizes[i])
+				ch = list.heightAt(m, i, mainSizes[i])
 			}
 			size := alignedCross(align, ch, inner.H)
 			cr = rect[T]{pos, m.add(inner.Y, crossOffset(m, align, size, inner.H)), mainSizes[i], size}
@@ -1125,9 +1318,83 @@ func (s *solver[T]) walk(n Node, r rect[T]) {
 		// Fixed/Content children are not shrunk by distribution; clamp so an
 		// overflowing row/col cannot place a child past its parent.
 		s.walk(c, intersectOf(m, cr, inner))
-		pos = min(innerEnd, m.add(pos, m.add(mainSizes[i], gap)))
+	}
+	next := func(i int) { pos = min(innerEnd, m.add(pos, m.add(mainSizes[i], gap))) }
+	i := 0
+	for _, c := range all.children {
+		if isOverlay(c) {
+			s.overlays = append(s.overlays, c)
+			continue
+		}
+		place(i)
+		next(i)
 		i++
 	}
+	if list.rows == nil {
+		return
+	}
+	// Rows out of view are passed over unbuilt.
+	keep := slices.Clone(list.rows.Keep)
+	slices.Sort(keep)
+	for ; i < len(list.flow); i++ {
+		for len(keep) > 0 && keep[0] < i-list.first {
+			keep = keep[1:]
+		}
+		kept := len(keep) > 0 && keep[0] == i-list.first
+		if kept || s.near(rect[T]{inner.X, pos, inner.W, mainSizes[i]}) {
+			place(i)
+		}
+		next(i)
+	}
+}
+
+// near reports whether r is in view or touches it, within a grip's reach: a
+// splitter just out of view can still be grabbed in it.
+func (s *solver[T]) near(r rect[T]) bool {
+	m, c, g := s.m, s.clip, s.m.grip()
+	return m.add(endOf(m, r.X, r.W), g) >= c.X && r.X <= m.add(endOf(m, c.X, c.W), g) &&
+		m.add(endOf(m, r.Y, r.H), g) >= c.Y && r.Y <= m.add(endOf(m, c.Y, c.H), g)
+}
+
+// bearsInside reports whether something inside n matters even where n is
+// clipped away: a node with an ID, whose rect is reported wherever it is,
+// or an overlay, which is laid out on a layer of its own.
+func (s *solver[T]) bearsInside(n Node) bool {
+	bears := func(c Node) bool { return c != nil && (isOverlay(c) || getID(c) != "" || s.bearsInside(c)) }
+	switch c := n.(type) {
+	case Label, Button, Toggle, Icon, Rule: // the common leaves
+		return false
+	case Text:
+		for _, below := range c.Below {
+			if bears(below) {
+				return true
+			}
+		}
+		return false
+	case Input:
+		return c.ID != "" || slices.ContainsFunc(c.Trailing, bears) // CaretIn reaches it out of view
+	case Fit:
+		return bears(c.Preferred) || bears(c.Fallback)
+	case *Fit:
+		return c != nil && (bears(c.Preferred) || bears(c.Fallback))
+	}
+	if sc, ok := n.(scroller); ok {
+		child, _ := sc.scroll()
+		return bears(child)
+	}
+	c, ok := n.(childContainer)
+	if !ok {
+		return false
+	}
+	all := listedIn(c)
+	if all.len() == 0 {
+		return false
+	}
+	l := listOf(s.m, all)
+	if l.bears == unasked {
+		l.bears = answerOf(all.rows != nil && len(all.rows.Keep) > 0 || slices.ContainsFunc(all.children, bears))
+	}
+	return l.bears == yes
 }
 
 // walkScroll lays a Scroll's child out at its natural height (and, with

@@ -2,6 +2,7 @@ package layout
 
 import (
 	"image/color"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -362,7 +363,10 @@ func renderRuns(runs []Run, text string) string {
 }
 
 func (l Label) Size() (Size, Size) {
-	w, h := Text{NodeBase: l.NodeBase, String: l.styled(l.plain())}.Size()
+	w, h := l.NodeBase.Size()
+	if w.Kind == SizeAuto || h.Kind == SizeAuto {
+		w, h = l.contentSize(w, h, l.cellSize)
+	}
 	if l.Wrap && l.W.Kind == SizeAuto {
 		w = Grow(1)
 	}
@@ -373,6 +377,40 @@ func (l Label) Size() (Size, Size) {
 		}
 	}
 	return w, h
+}
+
+// cellSize is the label's unwrapped text in cells. Styling it to measure it
+// is the slow way, needed only for text that is not plain letters.
+func (l Label) cellSize() (w, h int) {
+	title := func(r Run) bool { return r.Style.Role == TextTitle } // can be padded
+	if l.Style.Role != TextTitle && !slices.ContainsFunc(l.Runs, title) {
+		if w, h, ok := plainCells(l.plain()); ok {
+			return w, h
+		}
+	}
+	return measureString(l.styled(l.plain()))
+}
+
+// plainCells is the size of text whose every character is one cell wide on
+// its own and beside any other (Latin, Greek and Cyrillic letters, dashes,
+// quotes, box lines), whatever style it is set in; ok is false for others.
+func plainCells(text string) (w, h int, ok bool) {
+	h = 1
+	line := 0
+	for _, r := range text {
+		switch {
+		case r == '\n':
+			w, line = max(w, line), 0
+			h++
+			continue
+		case r >= ' ' && r <= '~', r >= 0xc0 && r <= 0x2af, r >= 0x391 && r <= 0x3a1, r >= 0x3a3 && r <= 0x3c9, r >= 0x410 && r <= 0x44f,
+			r >= 0x2010 && r <= 0x2027, r == 0x2212, r == 0xb7, r >= 0x2500 && r <= 0x257f:
+			line++
+		default:
+			return 0, 0, false
+		}
+	}
+	return max(w, line), h, true
 }
 
 // reserved is Reserve with each run's text cased and style resolved as
@@ -440,9 +478,9 @@ func TruncatedTail(text string, keep int) string {
 }
 
 // wrapHeight is a wrapping Label's Auto height in cells at a rect width
-// (its unwrapped height when the width is unknown, width < 0).
-func (l Label) wrapHeight(width int) Size {
-	_, h := l.Size()
+// (h, the unwrapped one its Size reports, when the width is unknown,
+// width < 0).
+func (l Label) wrapHeight(h Size, width int) Size {
 	if h.Kind != SizeContent || width < 0 {
 		return h
 	}

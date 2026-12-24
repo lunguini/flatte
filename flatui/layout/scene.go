@@ -589,12 +589,24 @@ func LayoutScene(root Node, width, height float64, m Metrics) Scene {
 type pointMetric struct {
 	Metrics
 	measured *measureMemo[float64]
+	// solving is this metric as the solve holds it, so that measuring a
+	// leaf does not copy it to the heap for every generic call (see any).
+	solving *pointMetric
+}
+
+// any is p as the interface the generic solver code takes.
+func (p pointMetric) any() metric[float64] {
+	if p.solving != nil {
+		return p.solving
+	}
+	return p
 }
 
 func (p pointMetric) memo() *measureMemo[float64] { return p.measured }
 func (p pointMetric) withMemo(memo *measureMemo[float64]) metric[float64] {
 	p.measured = memo
-	return p
+	p.solving = &p
+	return &p
 }
 
 func (p pointMetric) cols(n int) float64           { return float64(n) * p.Column }
@@ -655,7 +667,7 @@ func (pointMetric) share(total, ratio float64) float64 {
 // reaches out.
 func (p pointMetric) padding(n Node) sidesOf[float64] {
 	s := p.insets(n)
-	if bl := bleedOf[float64](p, getBox(n)); bl > 0 {
+	if bl := bleedOf[float64](p.any(), getBox(n)); bl > 0 {
 		s.left, s.right = max(s.left-bl, 0), max(s.right-bl, 0)
 	}
 	return s
@@ -727,13 +739,13 @@ func (p pointMetric) controlRoom(style TextStyle) float64 {
 }
 
 func (p pointMetric) paddedContent(n Node, nb NodeBase, w, h float64) (sw, sh sized[float64]) {
-	sw, sh = toSized[float64](p, nb.W, true), toSized[float64](p, nb.H, false)
-	inset := insetsOf[float64](p, n)
+	sw, sh = toSized[float64](p.any(), nb.W, true), toSized[float64](p.any(), nb.H, false)
+	inset := insetsOf[float64](p.any(), n)
 	if sw.Kind == SizeAuto {
-		sw = sized[float64]{Kind: SizeContent, Value: w + horizOf[float64](p, inset)}
+		sw = sized[float64]{Kind: SizeContent, Value: w + horizOf[float64](p.any(), inset)}
 	}
 	if sh.Kind == SizeAuto {
-		sh = sized[float64]{Kind: SizeContent, Value: h + vertOf[float64](p, inset)}
+		sh = sized[float64]{Kind: SizeContent, Value: h + vertOf[float64](p.any(), inset)}
 	}
 	return sw, sh
 }
@@ -757,7 +769,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 	switch l := n.(type) {
 	case Button:
 		if !p.DefaultPadding && !(p.ControlHeight > 0 && !math.IsInf(p.ControlHeight, 0)) {
-			return sizedOf[float64](p, n)
+			return sizedOf[float64](p.any(), n)
 		}
 		tw, th := p.text(l.Label, l.Style, 0)
 		if l.Icon != IconNone {
@@ -773,7 +785,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		return w, h
 	case Toggle:
 		if !p.DefaultPadding && !(p.ControlHeight > 0 && !math.IsInf(p.ControlHeight, 0)) {
-			return sizedOf[float64](p, n)
+			return sizedOf[float64](p.any(), n)
 		}
 		iw, ih := ToggleIndicator(p.Sizes, l.Kind)
 		var tw, th float64
@@ -786,7 +798,7 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 		if l.Wrap {
 			maxWidth := 0.0 // not known yet: unwrapped
 			if width >= 0 {
-				maxWidth = max(width-horizOf[float64](p, insetsBase[float64](p, l.NodeBase)), 1e-9)
+				maxWidth = max(width-horizOf[float64](p.any(), insetsBase[float64](p.any(), l.NodeBase)), 1e-9)
 			}
 			tw, th := p.label(l, maxWidth)
 			w, h = p.content(l.NodeBase, tw, th)
@@ -809,11 +821,11 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 			w, h = p.content(l.NodeBase, float64(pw), float64(ph))
 			if ratio, hasAspect := l.aspectHeight(); hasAspect {
 				if width >= 0 {
-					inset := insetsOf[float64](p, l)
-					contentWidth := max(width-horizOf[float64](p, inset), 0)
-					h = sized[float64]{Kind: SizeContent, Value: contentWidth*ratio + vertOf[float64](p, inset)}
+					inset := insetsOf[float64](p.any(), l)
+					contentWidth := max(width-horizOf[float64](p.any(), inset), 0)
+					h = sized[float64]{Kind: SizeContent, Value: contentWidth*ratio + vertOf[float64](p.any(), inset)}
 				}
-				h = capSized[float64](p, l.H, h, false)
+				h = capSized[float64](p.any(), l.H, h, false)
 			}
 			return w, h
 		}
@@ -852,23 +864,23 @@ func (p pointMetric) leaf(n Node, width float64) (w, h sized[float64]) {
 			// more for each further one. (Lines of cells would leave the
 			// last line cut short or the room below it larger.)
 			_, pitch := p.text("M", l.Style, 0)
-			h.Value = capSized[float64](p, l.H, sized[float64]{Kind: SizeFixed, Value: float64(rows)*pitch + 2*p.controlRoom(l.Style)}, false).Value
+			h.Value = capSized[float64](p.any(), l.H, sized[float64]{Kind: SizeFixed, Value: float64(rows)*pitch + 2*p.controlRoom(l.Style)}, false).Value
 		}
 		return w, h
 	}
-	return sizedOf[float64](p, n)
+	return sizedOf[float64](p.any(), n)
 }
 
 // content sizes a leaf whose Auto axes hold w×h of content inside its
 // padding and border.
 func (p pointMetric) content(nb NodeBase, w, h float64) (sw, sh sized[float64]) {
-	sw, sh = toSized[float64](p, nb.W, true), toSized[float64](p, nb.H, false)
-	inset := insetsBase[float64](p, nb)
+	sw, sh = toSized[float64](p.any(), nb.W, true), toSized[float64](p.any(), nb.H, false)
+	inset := insetsBase[float64](p.any(), nb)
 	if sw.Kind == SizeAuto {
-		sw = sized[float64]{Kind: SizeContent, Value: w + horizOf[float64](p, inset)}
+		sw = sized[float64]{Kind: SizeContent, Value: w + horizOf[float64](p.any(), inset)}
 	}
 	if sh.Kind == SizeAuto {
-		sh = sized[float64]{Kind: SizeContent, Value: h + vertOf[float64](p, inset)}
+		sh = sized[float64]{Kind: SizeContent, Value: h + vertOf[float64](p.any(), inset)}
 	}
 	return sw, sh
 }

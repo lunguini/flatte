@@ -56,11 +56,70 @@ func (r Row) GetGap() int         { return r.Gap }
 func (r Row) GetAlign() Align     { return r.Align }
 
 // Col lays children out vertically (main axis = height). Align places
-// them horizontally.
+// them horizontally. Rows, when set, are more children after Children,
+// built only when they are in view: a long page's.
 type Col struct {
 	NodeBase
 	Children []Node
 	Align    Align
+	Rows     *Rows
+}
+
+// Rows are a Col's children by index, for a long page in a Scroll: Row(i)
+// is called only for the rows in view, and the result is what the same
+// nodes in Children would show, down to the scroll position and the Col's
+// own height.
+//
+//	layout.Scroll{OffsetY: s.scroll, Child: layout.Col{
+//		Children: []layout.Node{header},
+//		Rows: &layout.Rows{
+//			Count:  len(s.files),
+//			Height: func(int) layout.Size { return layout.Points(24).Cells(1) },
+//			Row:    func(i int) layout.Node { return fileRow(s.files[i]) },
+//		},
+//	}}
+//
+// Height is row i's height, asked of every row each frame, so it should
+// only look at state. It is the row's H (which it replaces), known without
+// building it. Auto says it is not known (wrapped text): that row is built
+// and measured every frame, in view or not, as no guess at it can keep the
+// rows below in place. A nil Height is Auto for every row.
+//
+// The Col fills the width it gets unless W is set, as rows not built have
+// no width to measure.
+//
+// A row out of view is not in the frame at all: it reports no rects, an
+// Input in it takes no keys or drags, and an overlay in it does not show.
+// Keep lists the rows (in any order) that are laid out wherever they are,
+// as Children's are: the selected one, whose rect says how far to scroll to
+// reveal it, one being dragged or edited, the headers a sticky one follows.
+type Rows struct {
+	Count  int
+	Height func(i int) Size
+	Row    func(i int) Node
+	Keep   []int
+}
+
+func (r *Rows) count() int {
+	if r == nil || r.Row == nil {
+		return 0
+	}
+	return max(r.Count, 0)
+}
+
+// build is row i; a nil node is an empty one.
+func (r *Rows) build(i int) Node {
+	if n := r.Row(i); n != nil {
+		return n
+	}
+	return Text{NodeBase: NodeBase{H: Fixed(0)}}
+}
+
+func (c Col) listed() listed {
+	if c.Rows.count() == 0 {
+		return listed{children: c.Children}
+	}
+	return listed{c.Children, c.Rows}
 }
 
 // Size declares the column's claims; see Row.Size.
@@ -73,7 +132,7 @@ func (c Col) Size() (Size, Size) {
 // delegating to the single walk via SolveAndCompose. See Row.Render for the
 // rationale, including why the childless case stays on the direct path.
 func (c Col) Render(rect Rect) string {
-	if len(c.Children) == 0 {
+	if c.listed().len() == 0 {
 		if c.Chrome != nil {
 			return c.Chrome(rect)
 		}
@@ -83,7 +142,19 @@ func (c Col) Render(rect Rect) string {
 	return frame
 }
 
-func (c Col) GetChildren() []Node { return c.Children }
-func (c Col) IsHorizontal() bool  { return false }
-func (c Col) GetGap() int         { return c.Gap }
-func (c Col) GetAlign() Align     { return c.Align }
+// GetChildren is every child, Rows built and all (layout itself builds only
+// those in view).
+func (c Col) GetChildren() []Node {
+	n := c.Rows.count()
+	if n == 0 {
+		return c.Children
+	}
+	out := append(make([]Node, 0, len(c.Children)+n), c.Children...)
+	for i := range n {
+		out = append(out, c.Rows.build(i))
+	}
+	return out
+}
+func (c Col) IsHorizontal() bool { return false }
+func (c Col) GetGap() int        { return c.Gap }
+func (c Col) GetAlign() Align    { return c.Align }

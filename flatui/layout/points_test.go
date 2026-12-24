@@ -5,6 +5,7 @@ import (
 	"image"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -232,6 +233,15 @@ func TestPointsHomogeneous(t *testing.T) {
 	}
 }
 
+// holdsWrapped reports a wrapping Label in n's layout.
+func holdsWrapped(n Node) bool {
+	if _, ok := wrapping(n); ok {
+		return true
+	}
+	c, ok := n.(childContainer)
+	return ok && slices.ContainsFunc(c.GetChildren(), func(c Node) bool { return !isOverlay(c) && holdsWrapped(c) })
+}
+
 // TestPointsHomogeneousWithWrapping: the homogeneity property over trees
 // with wrapping Labels — wrapping (measured at each node's width) must not
 // introduce an integer assumption either. k is 2 so scaling is exact in
@@ -244,7 +254,7 @@ func TestPointsHomogeneousWithWrapping(t *testing.T) {
 		rng := rand.New(rand.NewPCG(uint64(i), 0x3a9))
 		g := &treeGen{rng: rng, wrap: true}
 		root := g.node(0)
-		if dependsOnWidth(root) {
+		if holdsWrapped(root) {
 			wrapped++
 		}
 		w, h := 1+rng.Float64()*500, 1+rng.Float64()*300

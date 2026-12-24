@@ -2,6 +2,7 @@ package layout
 
 import (
 	"image/color"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -163,14 +164,7 @@ func (t Text) place(c Caret, r Rect) (x, y int, ok bool) {
 func (t Text) Size() (Size, Size) {
 	w, h := t.NodeBase.Size()
 	if w.Kind == SizeAuto || h.Kind == SizeAuto {
-		mw, mh := measureString(t.String)
-		inset := t.insetSides()
-		if w.Kind == SizeAuto {
-			w = Size{Kind: SizeContent, Value: satAdd(mw, inset.horiz())}
-		}
-		if h.Kind == SizeAuto {
-			h = Size{Kind: SizeContent, Value: satAdd(mh, inset.vert())}
-		}
+		w, h = t.contentSize(w, h, func() (int, int) { return measureString(t.String) })
 	}
 	return w, h
 }
@@ -211,6 +205,20 @@ func (s *Spacer) Render(r Rect) string {
 
 // --- helpers ---
 
+// contentSize fills the Auto axes of w and h with the size of content inside
+// the node's insets.
+func (n NodeBase) contentSize(w, h Size, content func() (w, h int)) (Size, Size) {
+	cw, ch := content()
+	inset := n.insetSides()
+	if w.Kind == SizeAuto {
+		w = Size{Kind: SizeContent, Value: satAdd(cw, inset.horiz())}
+	}
+	if h.Kind == SizeAuto {
+		h = Size{Kind: SizeContent, Value: satAdd(ch, inset.vert())}
+	}
+	return w, h
+}
+
 func measureString(s string) (int, int) {
 	lines := strings.Split(s, "\n")
 	h := len(lines)
@@ -223,12 +231,11 @@ func measureString(s string) (int, int) {
 	return w, h
 }
 
+// nonOverlayChildren is children without the overlays: the same slice when
+// there are none.
 func nonOverlayChildren(children []Node) []Node {
-	var out []Node
-	for _, c := range children {
-		if o, ok := c.(interface{ IsOverlay() bool }); !ok || !o.IsOverlay() {
-			out = append(out, c)
-		}
+	if !slices.ContainsFunc(children, isOverlay) {
+		return children
 	}
-	return out
+	return slices.DeleteFunc(slices.Clone(children), isOverlay)
 }

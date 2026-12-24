@@ -56,7 +56,7 @@ func TestLabelRunsWrap(t *testing.T) {
 		t.Errorf("bold leaked:\n%q", raw)
 	}
 	// The wrapped height counts the runs' text.
-	if h := l.wrapHeight(9); h != (Size{Kind: SizeContent, Value: 4}) {
+	if h := func() Size { _, h := l.Size(); return l.wrapHeight(h, 9) }(); h != (Size{Kind: SizeContent, Value: 4}) {
 		t.Errorf("wrapHeight = %+v", h)
 	}
 	if rects := Solve(Col{Children: []Node{l, Label{NodeBase: NodeBase{ID: "after"}, Text: "x"}}}, 9, 10); rects["after"].Y != 4 {
