@@ -23,6 +23,8 @@ import (
 	"image/color"
 	"math"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -731,8 +733,18 @@ func fillBox(content string, r Rect, pad sides, box Box) string {
 	if r.W <= 0 || r.H <= 0 {
 		return ""
 	}
-	bordered := box.hasBorder()
+	if !box.hasBorder() && !pad.any() && !box.hasBackground() {
+		if out, ok := fillPlain(content, r.W, r.H); ok {
+			return out
+		}
+	}
 
+	return fillStyled(content, r, pad, box)
+}
+
+// fillStyled is fillBox through Lip Gloss, for any content and chrome.
+func fillStyled(content string, r Rect, pad sides, box Box) string {
+	bordered := box.hasBorder()
 	// Lip Gloss Width/Height are *minimum* total-frame sizes; when
 	// content+padding+border exceed them, MaxWidth/MaxHeight hard-truncate —
 	// eating the bottom/right chrome. Clipping the content to the inner box
@@ -772,6 +784,69 @@ func fillBox(content string, r Rect, pad sides, box Box) string {
 		out = titled(out, r.W, box)
 	}
 	return out
+}
+
+// fillPlain is fillBox without chrome, for content whose lines each end in
+// the plain style they began in: clipped and padded with spaces, with no
+// wrapping or restyling to work out. ok is false for other content.
+func fillPlain(content string, w, h int) (out string, ok bool) {
+	var b strings.Builder
+	b.Grow(len(content) + h*(w/2+1))
+	for y := range h {
+		if y > 0 {
+			b.WriteByte('\n')
+		}
+		var line string
+		line, content, _ = strings.Cut(content, "\n")
+		if !plainEnds(line) {
+			return "", false
+		}
+		width := ansi.StringWidth(line)
+		if width > w {
+			line = ansi.Truncate(line, w, "")
+			width = ansi.StringWidth(line)
+		}
+		b.WriteString(line)
+		for ; width < w; width++ {
+			b.WriteByte(' ')
+		}
+	}
+	return b.String(), true
+}
+
+// plainEnds reports a line that is printable text and SGR sequences, the
+// last of them a reset.
+func plainEnds(line string) bool {
+	styled := false
+	for i := 0; i < len(line); {
+		c := line[i]
+		switch {
+		case c == '\x1b':
+			if i+1 >= len(line) || line[i+1] != '[' {
+				return false
+			}
+			end := i + 2
+			for end < len(line) && (line[end] >= '0' && line[end] <= '9' || line[end] == ';' || line[end] == ':') {
+				end++
+			}
+			if end >= len(line) || line[end] != 'm' {
+				return false
+			}
+			styled = line[i+2:end] != "" && line[i+2:end] != "0"
+			i = end + 1
+		case c < ' ' || c == 0x7f:
+			return false
+		case c < utf8.RuneSelf:
+			i++
+		default:
+			r, size := utf8.DecodeRuneInString(line[i:])
+			if r == utf8.RuneError || !unicode.IsPrint(r) || unicode.IsMark(r) {
+				return false // a stray byte, a control, or what joins or spaces text
+			}
+			i += size
+		}
+	}
+	return !styled
 }
 
 // titled writes box's title into the top rule of a bordered block w cells

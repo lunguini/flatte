@@ -1,0 +1,4 @@
+go test fuzz v1
+string("👩\u200a\u200d")
+byte('4')
+byte('\x02')
