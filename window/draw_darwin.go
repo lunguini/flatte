@@ -45,6 +45,14 @@ type painter struct {
 	caretCell              bool // the primary caret is a cell grid's
 	// clip is the clip of the op being drawn.
 	clip layout.PointRect
+	// within is the clip clipped has set, with every clip around it (nil:
+	// none).
+	within *layout.PointRect
+	// painted is what each op so far left (under); wash is what the op being
+	// drawn leaves, and filled that it filled something already.
+	painted []paintedArea
+	wash    paintedArea
+	filled  bool
 	// presentation is what the host draws itself: hovered and pressed
 	// controls, selected label text.
 	presentation
@@ -80,10 +88,16 @@ func rectOf(r layout.PointRect) CGRect { return cgRect(r.X, r.Y, r.W, r.H) }
 
 // clipped runs f with drawing clipped to r.
 func (p *painter) clipped(r layout.PointRect, f func()) {
+	around, within := p.within, r
+	if around != nil {
+		within = intersect(*around, r)
+	}
+	p.within = &within
 	cgContextSaveGState(p.ctx)
 	cgContextClipToRect(p.ctx, rectOf(r))
 	f()
 	cgContextRestoreGState(p.ctx)
+	p.within = around
 }
 
 func (p *painter) draw(s layout.Scene, width, height float64) {
@@ -100,6 +114,7 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 		}
 		p.fill(bg)
 		cgContextFillRect(p.ctx, rectOf(r))
+		p.painted = append(p.painted[:0], paintedArea{bounds: p.clip, even: p.clip, px: blended(pixel{}, bg)})
 	}
 	// The space is flipped; flip glyphs back.
 	cgContextSetTextMatrix(p.ctx, CGAffineTransform{A: 1, D: -1})
@@ -121,6 +136,7 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 				continue
 			}
 		}
+		p.wash, p.filled = paintedArea{bounds: p.paintBounds(op)}, false
 		switch op := op.(type) {
 		case layout.LayerOp:
 			// A decorated overlay paints its own raised surface. Clearing its
@@ -137,6 +153,8 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 			if !raisedBox && !op.SeeThrough {
 				p.fill(p.th.bg)
 				cgContextFillRect(p.ctx, rectOf(op.Rect))
+			} else {
+				p.wash.bounds = layout.PointRect{} // it paints nothing
 			}
 			p.layer, p.inLayer = op.Rect, true
 			if !op.SeeThrough {
@@ -169,6 +187,7 @@ func (p *painter) draw(s layout.Scene, width, height float64) {
 			p.extra, p.extraAlpha = append(p.extra, r), a
 			p.extraClip = append(p.extraClip, op.Clip)
 		}
+		p.painted = append(p.painted, p.wash)
 	}
 }
 
@@ -204,6 +223,110 @@ func (p *painter) roundedPath(r CGRect, rad float64, f func()) {
 	cgPathRelease(path)
 }
 
+// wideFill is the area, in square points, from which a rounded fill is
+// painted in parts (fillRounded); a variable for tests.
+var wideFill = 20000.0
+
+// fillRounded fills a rounded rect with c. CoreGraphics rasterizes a path's
+// coverage over all of its bounds, milliseconds for a pane or a card on a
+// Retina display; a plain rect is a fraction of that. So a large one's inside,
+// whole pixels away from its corners and edges, is filled as a rect, and the
+// path only along the edges. The pixels are the same.
+func (p *painter) fillRounded(r CGRect, rad float64, c rgba) {
+	p.fillRoundedIn(r, pointRect(r), rad, c)
+}
+
+// fillRoundedIn is the part of fillRounded(r, …) within cut.
+func (p *painter) fillRoundedIn(r CGRect, cut layout.PointRect, rad float64, c rgba) {
+	defer func() { p.filled = true }()
+	fill := func() { p.roundedPath(r, rad, func() { cgContextFillPath(p.ctx) }) }
+	in, edges, ok := p.fillParts(pointRect(r), cut, rad)
+	if ok {
+		p.fillInside(in, c)
+	}
+	p.fill(c)
+	switch {
+	case !ok && cut == pointRect(r):
+		fill()
+	case !ok:
+		p.clipped(cut, fill)
+	}
+	for _, e := range edges {
+		if ok && e.W > 0 && e.H > 0 && p.visible(e) {
+			p.clipped(e, fill)
+		}
+	}
+}
+
+// fillInside fills r, whole pixels, with c. Where one color is under it, it
+// fills with the pixel the blend gives (fillEven), which is what the box
+// leaves there.
+func (p *painter) fillInside(r layout.PointRect, c rgba) {
+	p.wash.even = layout.PointRect{}
+	at := r
+	if p.within != nil {
+		at = intersect(r, *p.within)
+	}
+	// Only the box's first fill: under tells of the ops before it.
+	even, px := layout.PointRect{}, pixel{}
+	if !alwaysBlend && !p.filled && snapOut(at, p.scale) == at {
+		if even = at; c.A < 1 {
+			even, px = p.under(at)
+		}
+	}
+	p.fill(c)
+	if even.W*even.H < wideFill {
+		cgContextFillRect(p.ctx, rectOf(r))
+		return
+	}
+	for _, rest := range around(at, even) {
+		if rest.W > 0 && rest.H > 0 {
+			cgContextFillRect(p.ctx, rectOf(rest))
+		}
+	}
+	p.wash.even, p.wash.px = even, p.fillEven(even, c, px)
+}
+
+// around is the four parts of r around in, a rect inside it.
+func around(r, in layout.PointRect) [4]layout.PointRect {
+	right, bottom := in.X+in.W, in.Y+in.H
+	return [4]layout.PointRect{
+		{X: r.X, Y: r.Y, W: r.W, H: in.Y - r.Y},
+		{X: r.X, Y: bottom, W: r.W, H: r.Y + r.H - bottom},
+		{X: r.X, Y: in.Y, W: in.X - r.X, H: in.H},
+		{X: right, Y: in.Y, W: r.X + r.W - right, H: in.H},
+	}
+}
+
+// fillParts is the inside of the rounded rect r clear of its corners, on
+// whole pixels, and the four edges around it, all within cut; ok is false for
+// a rect to fill in one go: a small one, or one an edge of which the clip cuts
+// through a pixel (a clip within such a clip blends that pixel otherwise).
+func (p *painter) fillParts(r, cut layout.PointRect, rad float64) (in layout.PointRect, edges [4]layout.PointRect, ok bool) {
+	if r.W*r.H < wideFill || !(p.scale > 0) {
+		return in, edges, false
+	}
+	out := snapOut(r, p.scale)
+	in = snapIn(intersect(grow(r, -rad), cut), p.scale)
+	if in.W <= 0 || in.H <= 0 {
+		return in, edges, false
+	}
+	edges = around(out, in)
+	for i, e := range edges {
+		if cut != r {
+			e = intersect(e, cut)
+			edges[i] = e
+		}
+		if p.within == nil {
+			continue
+		}
+		if c := intersect(*p.within, e); c.W > 0 && c.H > 0 && c != e && snapOut(c, p.scale) != c {
+			return in, edges, false
+		}
+	}
+	return in, edges, true
+}
+
 // boxPath is roundedPath for a Round box: with Box.Flat, the corners along
 // that side stay square (the path runs past the side, clipped at it).
 func (p *painter) boxPath(box layout.Box, r CGRect, rad float64, f func()) {
@@ -216,6 +339,16 @@ func (p *painter) boxPath(box layout.Box, r CGRect, rad float64, f func()) {
 	cgContextClipToRect(p.ctx, r)
 	p.roundedPath(rectOf(ext), rad, f)
 	cgContextRestoreGState(p.ctx)
+}
+
+// fillBox fills a Round box (boxPath) with c.
+func (p *painter) fillBox(box layout.Box, r CGRect, rad float64, c rgba) {
+	ext, ok := flatExtend(pointRect(r), box.Flat, rad)
+	if !ok {
+		p.fillRounded(r, rad, c)
+		return
+	}
+	p.fillRoundedIn(rectOf(ext), pointRect(r), rad, c)
 }
 
 // boxRadius is the corner radius a Round box's fill takes: up to a pill's
@@ -252,6 +385,7 @@ func boxFillRadius(box layout.Box, r CGRect, th theme) float64 {
 // backdrop draws bd's picture covering op's box (rounded like its fill),
 // blurred and at its opacity.
 func (p *painter) backdrop(op layout.BoxOp, bd layout.Backdrop) {
+	p.filled = true
 	r := rectOf(op.Rect)
 	cgContextSaveGState(p.ctx)
 	defer cgContextRestoreGState(p.ctx)
@@ -283,10 +417,10 @@ func (p *painter) hoverFill(op layout.BoxOp) {
 		c = rgbaOf(op.Box.Hover)
 		c.A *= min(hot+0.5*down, 1.5)
 	}
-	r := rectOf(op.Rect)
-	p.fill(c)
+	p.wash.even = layout.PointRect{}
 	if op.Box.Round {
-		p.boxPath(op.Box, r, boxFillRadius(op.Box, r, p.th), func() { cgContextFillPath(p.ctx) })
+		r := rectOf(op.Rect)
+		p.fillBox(op.Box, r, boxFillRadius(op.Box, r, p.th), c)
 		return
 	}
 	p.cellFill(c, op.Rect.X, op.Rect.Y, op.Rect.W, op.Rect.H)
@@ -298,6 +432,7 @@ func (p *painter) edge(op layout.BoxOp) {
 	if !ok {
 		return
 	}
+	p.wash.even = layout.PointRect{}
 	p.clipped(op.Clip, func() {
 		if op.Box.Round { // inside the box's rounded corners
 			b := rectOf(op.Rect)
@@ -337,12 +472,15 @@ func (p *painter) box(op layout.BoxOp) {
 		r := rectOf(op.Rect)
 		defer p.ring(r, boxFillRadius(op.Box, r, p.th))
 	}
+	if !p.paints(op, raised) {
+		p.wash.bounds = layout.PointRect{}
+		return
+	}
 	defer p.hoverFill(op)
 	defer p.edge(op)
 	if op.Box.Selected {
 		r := rectOf(op.Rect)
-		p.fill(p.th.selection)
-		p.roundedPath(r, selectionRadius(r, p.th), func() { cgContextFillPath(p.ctx) })
+		p.fillRounded(r, selectionRadius(r, p.th), p.th.selection)
 	}
 	bg, hasBg := rgba{}, false
 	if op.Box.Background != nil && op.Box.Background != color.Transparent {
@@ -359,20 +497,25 @@ func (p *painter) box(op layout.BoxOp) {
 			p.lifted(bg, func(f func()) { p.boxPath(op.Box, r, boxFillRadius(op.Box, r, p.th), f) })
 		case hasBg && op.Box.Round:
 			r := rectOf(op.Rect)
-			p.fill(bg)
-			p.boxPath(op.Box, r, boxFillRadius(op.Box, r, p.th), func() { cgContextFillPath(p.ctx) })
+			p.fillBox(op.Box, r, boxFillRadius(op.Box, r, p.th), bg)
 		case hasBg:
 			// Snapped like cell fills: adjacent filled boxes meet on whole
 			// pixels, with no seam at fractional edges.
-			p.cellFill(bg, op.Rect.X, op.Rect.Y, op.Rect.W, op.Rect.H)
+			if x, y := p.snap(op.Rect.X), p.snap(op.Rect.Y); op.Rect.W*op.Rect.H >= wideFill {
+				p.fillInside(layout.PointRect{X: x, Y: y, W: p.snap(op.Rect.X+op.Rect.W) - x, H: p.snap(op.Rect.Y+op.Rect.H) - y}, bg)
+			} else {
+				p.cellFill(bg, op.Rect.X, op.Rect.Y, op.Rect.W, op.Rect.H)
+			}
 		}
 		return
 	}
 	in := strokeRect(op.Rect, strokeWidth)
 	rad := min(p.th.radiusOf(op.Box.Border), in.Size.Width/2, in.Size.Height/2)
 	if hasBg {
-		p.fill(bg)
-		p.roundedPath(in, rad, func() { cgContextFillPath(p.ctx) })
+		p.fillRounded(in, rad, bg)
+	}
+	if p.wash.even.W > 0 { // the stroke goes over its rim
+		p.wash.even = grow(p.wash.even, -damagePad)
 	}
 	c := p.th.border
 	if raised && p.th.lk.filled { // a popover's edge is a hairline, its shadow the elevation
@@ -393,12 +536,22 @@ func (p *painter) box(op layout.BoxOp) {
 	p.legend(op, in, rad, stroke)
 }
 
+// paints reports whether a box shows at all: one that only groups its
+// children, or takes presses, leaves the frame as it was.
+func (p *painter) paints(op layout.BoxOp, raised bool) bool {
+	b := op.Box
+	_, filled := p.th.fill(b.Fill)
+	hot := (b.Hover != nil || b.Interactive) && (p.hovers[op.ID] > 0 || p.presses[op.ID] > 0)
+	return raised || filled || hot || b.Background != nil || b.Backdrop != nil || b.Border != layout.BorderNone || b.Selected || b.Focused || b.Edge != layout.SideNone
+}
+
 // titleGap is the space between a box title and the stroke broken around it.
 const titleGap = 4.0
 
 // legend draws a titled border: the title on the top stroke, past the
 // corner, with the stroke broken around it (cut to fit the box).
 func (p *painter) legend(op layout.BoxOp, in CGRect, rad float64, stroke func()) {
+	p.wash.even = layout.PointRect{}
 	f := p.th.styleFont(op.Box.TitleStyle)
 	pitch := f.pitch()
 	right := in.Origin.X + in.Size.Width - rad - titleGap

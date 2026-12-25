@@ -331,3 +331,10 @@ func snapOut(r layout.PointRect, scale float64) layout.PointRect {
 	x1, y1 := math.Ceil((r.X+r.W)*scale)/scale, math.Ceil((r.Y+r.H)*scale)/scale
 	return layout.PointRect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
 }
+
+// snapIn is the whole device pixels at scale within r.
+func snapIn(r layout.PointRect, scale float64) layout.PointRect {
+	x0, y0 := math.Ceil(r.X*scale)/scale, math.Ceil(r.Y*scale)/scale
+	x1, y1 := math.Floor((r.X+r.W)*scale)/scale, math.Floor((r.Y+r.H)*scale)/scale
+	return layout.PointRect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+}
