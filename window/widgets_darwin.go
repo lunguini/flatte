@@ -64,7 +64,7 @@ func (p *painter) scrollBar(op layout.ScrollBarOp) {
 
 func (p *painter) icon(op layout.IconOp) {
 	if op.Animate && op.Name == layout.IconEqualizer {
-		p.animated = true
+		p.animated = append(p.animated, opBounds(op))
 		s := min(0.7*op.Rect.H, op.Rect.W)
 		p.shape(equalizer(op.Rect.X+op.Rect.W/2, op.Rect.Y+op.Rect.H/2, s, p.now), p.roleColor(op.Style))
 		return

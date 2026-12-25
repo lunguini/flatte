@@ -229,7 +229,7 @@ func (b *scrollBench) frame(deltas ...float64) frameSample {
 	if p.caretOK {
 		carets = append(carets, p.caret)
 	}
-	b.last = &drawnFrame{scene: scene, pres: pres, width: w, height: h, carets: carets, animated: p.animated || p.moving}
+	b.last = &drawnFrame{scene: scene, pres: pres, width: w, height: h, carets: carets, animated: p.animated}
 	return frameSample{render: t1.Sub(t0), draw: time.Since(t1), lines: linesShaped.Load() - before, repainted: share}
 }
 

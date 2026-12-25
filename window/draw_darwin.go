@@ -14,8 +14,9 @@ type painter struct {
 	ctx uintptr
 	m   layout.Metrics
 	th  theme
-	// animated reports an animated icon drawn: the view draws again soon.
-	animated bool
+	// animated is where an animation was drawn (an animated icon, a
+	// scrolling label): the view draws there again soon.
+	animated []layout.PointRect
 	// glass, above 0, is the window's translucency level (Frame.
 	// TranslucencyLevel): the background is laid over the blur behind at
 	// glassOpacity.
@@ -494,7 +495,9 @@ func (p *painter) text(op layout.TextOp, from, to int) {
 		// land a hair under the measured width (fitSlack).
 		if w := rt.width(ln.start, ln.end); op.Truncate && overflows(w, op.Rect.W) {
 			off, more := p.scroll.offset(op, w-op.Rect.W, p.now)
-			p.animated = p.animated || more
+			if more {
+				p.animated = append(p.animated, opBounds(op))
+			}
 			if x -= off; off == 0 {
 				end, ellipsis, tail = rt.truncatedKeeping(ln.span, op.Rect.W, op.KeepEnd)
 			}
