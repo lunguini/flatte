@@ -1016,7 +1016,7 @@ layout pass from host-measured tab content, including tab padding and close
 actions, `Rest`, trailing nodes and `End`; the equal-width branch reports a
 rect at `Tabs.ID + ".fill"`. `Fill` still forces equal widths. `Scroll` with an
 `Offset` you keep scrolls a strip that does
-not fit instead of squeezing it, `MinTabCols` the narrowest `Fill` tab; `End`
+not fit instead of squeezing it, `MinTabCols` the narrowest `Fill` tab (an `AutoFill` strip with no room for that scrolls its tabs at their names' width, at most `MaxTabCols`); `End`
 nodes sit at the far end; `Rest` takes the room the tabs leave before them, decided in the same frame and never scrolled (a `layout.Fit` with a `MinWidth` there drops it when too narrow; a `Fill` strip has none); `kit.HoldTabs` and `Held` keep the next close button
 under the pointer until a `LeaveEvent` for the strip; `InsertAt: &slot` draws a dropped tab's insertion line (an accent bar at `Tabs.ID + ".insert"`) before tab `slot`, or after the last at `len(Tabs)`; `KeepEnd: kit.NameEnd(name)`
 on a tab or list row keeps a cut-off name's extension, "agentl….go", over

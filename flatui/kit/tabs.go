@@ -3,6 +3,8 @@ package kit
 import (
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/lunguini/flatte/flatui/layout"
 )
 
@@ -46,7 +48,9 @@ type Tab struct {
 //
 // Scroll keeps tabs readable however many there are: a strip wider than its
 // room scrolls sideways instead of squeezing its tabs, and Fill never makes
-// one narrower than MinTabCols. Offset is app state, in columns: clamp it
+// one narrower than MinTabCols; an AutoFill strip too full for that gives
+// each tab its name's width (at most MaxTabCols) and scrolls, as cutting
+// names would win no room. Offset is app state, in columns: clamp it
 // with layout.ClampScroll over the rects of ViewID and ContentID, and bring
 // a tab into view with layout.ScrollToShow. It needs an ID.
 type Tabs struct {
@@ -92,15 +96,19 @@ type Tabs struct {
 	// len(Tabs), in place of the gap there. Its node ID is
 	// ID + ".insert".
 	InsertAt *int
+	// whole gives the tabs of a Fill strip that scrolls their names' width.
+	whole bool
 }
 
 // Tab geometry: the plain gap between tabs and the wider one between those
 // with a Ground, in points (one column in a terminal), and the narrowest
-// tab of a scrolling Fill strip, in columns.
+// tab of a scrolling Fill strip and the widest of one that scrolls because
+// of AutoFill, in columns.
 const (
 	TabGap         = 2
 	DetachedTabGap = 4
 	MinTabCols     = 18
+	MaxTabCols     = 40
 	InsertWidth    = 2
 )
 
@@ -167,6 +175,7 @@ func (t Tabs) Layout() layout.Node {
 		filled := t
 		filled.Fill = true
 		filled.AutoFill = false
+		filled.whole = t.Scroll
 		fallback := layout.Col{
 			NodeBase: layout.NodeBase{ID: t.ID + ".fill", W: layout.Grow(1), H: layout.TabSize(), NoPadding: true},
 			Align:    layout.AlignStretch,
@@ -186,19 +195,7 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 	if t.InsertAt != nil && *t.InsertAt >= 0 && *t.InsertAt <= len(t.Tabs) {
 		insert = *t.InsertAt
 	}
-	tabs := make([]layout.Node, 0, 2*len(t.Tabs)+1)
-	for i, tab := range t.Tabs {
-		switch {
-		case i == insert:
-			tabs = append(tabs, t.insertLine(max(t.Gap(), InsertWidth)))
-		case i > 0: // the strip shows through: each tab is its own shape
-			tabs = append(tabs, layout.Col{NodeBase: layout.NodeBase{W: layout.Points(t.Gap()), H: layout.Grow(1), NoPadding: true}})
-		}
-		tabs = append(tabs, t.tab(tab, i == t.Active))
-	}
-	if insert == len(t.Tabs) {
-		tabs = append(tabs, t.insertLine(InsertWidth))
-	}
+	tabs := t.row(insert, false)
 	trailing := make([]layout.Node, 0, len(t.Trailing))
 	center := func(n layout.Node) layout.Node { // on the strip's height, not stretched
 		return layout.Row{NodeBase: layout.NodeBase{H: layout.Grow(1), NoPadding: true}, Align: layout.AlignCenter, Children: []layout.Node{n}}
@@ -219,7 +216,16 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 			content.Children = append(append(content.Children, trailing...), t.rest(false))
 			trailing = nil
 		}
-		kids = []layout.Node{layout.Scroll{NodeBase: layout.NodeBase{ID: t.ViewID(), W: layout.Grow(1), H: layout.Grow(1)}, ScrollX: true, OffsetX: t.Offset, Child: content}}
+		view := func(content layout.Row) layout.Node {
+			return layout.Scroll{NodeBase: layout.NodeBase{ID: t.ViewID(), W: layout.Grow(1), H: layout.Grow(1)}, ScrollX: true, OffsetX: t.Offset, Child: content}
+		}
+		strip := view(content)
+		if t.whole { // it scrolls: nothing is won by cutting names
+			named := content
+			named.W, named.Children = layout.Size{}, t.row(insert, true)
+			strip = layout.Fit{Preferred: strip, MinWidth: layout.Fixed(len(t.Tabs) * MinTabCols), Fallback: view(named)}
+		}
+		kids = []layout.Node{strip}
 	} else {
 		kids = tabs
 	}
@@ -236,6 +242,31 @@ func (t Tabs) layout(measureRest bool) layout.Node {
 	}
 	box.ReportLeave = t.Held > 0
 	return layout.Row{NodeBase: layout.NodeBase{ID: t.ID, H: layout.TabSize(), Box: box, Access: layout.Access{Role: layout.AccessTabGroup}}, Align: layout.AlignStretch, Children: kids}
+}
+
+// row is the tabs, the gaps between them and the insertion line; named has
+// each as wide as its name, to MaxTabCols, in a Fill strip too.
+func (t Tabs) row(insert int, named bool) []layout.Node {
+	if named {
+		t.Fill = false
+	}
+	tabs := make([]layout.Node, 0, 2*len(t.Tabs)+1)
+	for i, tab := range t.Tabs {
+		if named && tab.W.Kind == layout.SizeAuto && ansi.StringWidth(tab.Label) > MaxTabCols {
+			tab.W = layout.Fixed(MaxTabCols)
+		}
+		switch {
+		case i == insert:
+			tabs = append(tabs, t.insertLine(max(t.Gap(), InsertWidth)))
+		case i > 0: // the strip shows through: each tab is its own shape
+			tabs = append(tabs, layout.Col{NodeBase: layout.NodeBase{W: layout.Points(t.Gap()), H: layout.Grow(1), NoPadding: true}})
+		}
+		tabs = append(tabs, t.tab(tab, i == t.Active))
+	}
+	if insert == len(t.Tabs) {
+		tabs = append(tabs, t.insertLine(InsertWidth))
+	}
+	return tabs
 }
 
 // insertLine is InsertAt's accent bar, w points wide.
