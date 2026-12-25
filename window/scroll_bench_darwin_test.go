@@ -172,12 +172,7 @@ func newScrollBench(tb testing.TB, scale float64) *scrollBench {
 	}
 	pw, ph := int(math.Ceil(r.width*scale)), int(math.Ceil(r.height*scale))
 	b := &scrollBench{r: r, x: e.X + e.W/2, y: e.Y + e.H/2, pw: pw, ph: ph, partial: true}
-	cs := cgColorSpaceCreateDeviceRGB()
-	defer cgColorSpaceRelease(cs)
-	b.ctx = cgBitmapContextCreate(0, uintptr(pw), uintptr(ph), 8, 0, cs, cgImageAlphaPremultipliedLast|cgBitmapByteOrder32Big)
-	tb.Cleanup(func() { cgContextRelease(b.ctx) })
-	cgContextTranslateCTM(b.ctx, 0, float64(ph))
-	cgContextScaleCTM(b.ctx, scale, -scale)
+	b.ctx = newFlippedBitmap(tb, pw, ph, scale)
 	return b
 }
 
@@ -206,31 +201,59 @@ func (b *scrollBench) frame(deltas ...float64) frameSample {
 	p := &painter{ctx: b.ctx, m: st.m, th: st.th, scale: b.r.scale, presentation: pres}
 	share := 1.0
 	if !full {
-		p.dirty, share = dirty, 0
+		share = 0
 		for _, r := range dirty {
 			share += r.W * r.H / (w * h)
 		}
 	}
-	if full || len(dirty) > 0 {
-		withPool(func() {
-			cgContextSaveGState(b.ctx)
-			if !full { // as AppKit clips drawRect: to the invalidated rects
-				rects := make([]CGRect, len(dirty))
-				for i, r := range dirty {
-					rects[i] = rectOf(r)
-				}
-				cgContextClipToRects(b.ctx, &rects[0], uintptr(len(rects)))
-			}
-			p.draw(scene, w, h)
-			cgContextRestoreGState(b.ctx)
-		})
+	carets := paintFrame(p, scene, w, h, dirty, full, false)
+	b.last = &drawnFrame{scene: scene, pres: pres, width: w, height: h, carets: carets, animated: p.animated}
+	return frameSample{render: t1.Sub(t0), draw: time.Since(t1), lines: linesShaped.Load() - before, repainted: share}
+}
+
+// newFlippedBitmap is a bitmap of pw×ph pixels to draw in as in a view: in
+// points from its top left.
+func newFlippedBitmap(tb testing.TB, pw, ph int, scale float64) uintptr {
+	tb.Helper()
+	cs := cgColorSpaceCreateDeviceRGB()
+	defer cgColorSpaceRelease(cs)
+	ctx := cgBitmapContextCreate(0, uintptr(pw), uintptr(ph), 8, 0, cs, cgImageAlphaPremultipliedLast|cgBitmapByteOrder32Big)
+	tb.Cleanup(func() { cgContextRelease(ctx) })
+	cgContextTranslateCTM(ctx, 0, float64(ph))
+	cgContextScaleCTM(ctx, scale, -scale)
+	return ctx
+}
+
+// paintFrame has p paint scene as drawRect: does, whole (full) or clipped to
+// dirty as AppKit clips it to the rects invalidated, with the carets when they
+// are on, and returns the carets' places.
+func paintFrame(p *painter, scene layout.Scene, w, h float64, dirty []layout.PointRect, full, caretOn bool) []CGRect {
+	if !full {
+		if len(dirty) == 0 {
+			return nil
+		}
+		p.dirty = dirty
 	}
+	withPool(func() {
+		cgContextSaveGState(p.ctx)
+		defer cgContextRestoreGState(p.ctx)
+		if !full {
+			rects := make([]CGRect, len(dirty))
+			for i, r := range dirty {
+				rects[i] = rectOf(r)
+			}
+			cgContextClipToRects(p.ctx, &rects[0], uintptr(len(rects)))
+		}
+		p.draw(scene, w, h)
+		if caretOn {
+			p.paintCaret()
+		}
+	})
 	carets := slices.Clone(p.extra)
 	if p.caretOK {
 		carets = append(carets, p.caret)
 	}
-	b.last = &drawnFrame{scene: scene, pres: pres, width: w, height: h, carets: carets, animated: p.animated}
-	return frameSample{render: t1.Sub(t0), draw: time.Since(t1), lines: linesShaped.Load() - before, repainted: share}
+	return carets
 }
 
 // pixels is a copy of the bitmap drawn so far.
