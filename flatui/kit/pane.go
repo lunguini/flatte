@@ -21,6 +21,9 @@ type PaneHeader struct {
 	Bare bool
 }
 
+// metaPoints is the least of a cut-off meta worth showing.
+const metaPoints = 48
+
 func (h PaneHeader) Layout() layout.Node {
 	caption := layout.TextStyle{Role: layout.TextCaption}
 	if h.Active {
@@ -28,11 +31,20 @@ func (h PaneHeader) Layout() layout.Node {
 	}
 	kids := []layout.Node{layout.Label{Text: h.Title, Style: caption, Truncate: true}}
 	if h.Meta != "" {
-		kids = append(kids, layout.Label{Text: h.Meta, Style: layout.TextStyle{Role: layout.TextMeta}, Truncate: true})
+		meta := layout.Label{Text: h.Meta, Style: layout.TextStyle{Role: layout.TextMeta}, Truncate: true}
+		if h.Body != nil {
+			kids = append(kids, meta)
+		} else { // in the room the actions leave, never theirs; left out where that shows next to nothing of it
+			natural := meta
+			meta.W = layout.Grow(1)
+			kids = append(kids, layout.Fit{Preferred: meta, Measure: natural, Fallback: layout.Fit{
+				Preferred: meta, MinWidth: layout.Points(metaPoints).Cells(6), Fallback: layout.NewSpacer(),
+			}})
+		}
 	}
 	if h.Body != nil {
 		kids = append(kids, layout.Row{NodeBase: layout.NodeBase{W: layout.Grow(1), H: layout.Grow(1), NoPadding: true}, Align: layout.AlignStretch, Children: []layout.Node{h.Body}})
-	} else {
+	} else if h.Meta == "" {
 		kids = append(kids, &layout.Spacer{NodeBase: layout.NodeBase{W: layout.Grow(1)}})
 	}
 	kids = append(kids, h.Actions...)
