@@ -38,7 +38,10 @@ func (st *windowState) showFrame() {
 	case len(rects) == 0: // nothing shows differently
 		st.drawn.scene, st.drawn.pres = scene, pres
 		st.applyFrame()
-		if pres.tipWait > 0 {
+		switch {
+		case pres.moving: // a fade that shows nothing yet, or nowhere
+			st.frameIn(fadeFrame)
+		case pres.tipWait > 0:
 			st.frameIn(pres.tipWait)
 		}
 		return
@@ -80,7 +83,7 @@ func (st *windowState) drawView() {
 	switch {
 	case p.moving:
 		st.frameIn(fadeFrame)
-	case p.animated:
+	case len(p.animated) > 0:
 		st.frameIn(animateFrame)
 	case p.tipWait > 0:
 		st.frameIn(p.tipWait) // a resting pointer's tooltip is due
@@ -109,7 +112,7 @@ func (st *windowState) afterPaint(p *painter, f *drawnFrame, style *flatte.Curso
 	if p.caretOK {
 		carets = append(carets, p.caret)
 	}
-	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated || p.moving}
+	st.drawn = &drawnFrame{scene: f.scene, pres: f.pres, width: f.width, height: f.height, marked: st.marked, carets: carets, animated: p.animated}
 	st.ui.survive("Draw", st.accessFrameDrawn)
 	st.applyFrame()
 }

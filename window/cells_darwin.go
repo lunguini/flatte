@@ -21,9 +21,13 @@ func (p *painter) cells(op layout.CellsOp) {
 	buf := uv.NewScreenBuffer(op.Cols, op.Lines)
 	uv.NewStyledString(op.Content).Draw(buf, buf.Bounds())
 	for y := range op.Lines {
-		top, _ := op.Row(y, g.cell)
+		top, h := op.Row(y, g.cell)
 		if top >= op.Rect.Y+op.Rect.H {
 			break
+		}
+		// A line's glyphs reach past it by less than its height.
+		if !p.visible(layout.PointRect{X: op.Rect.X, Y: top - h, W: op.Rect.W, H: 3 * h}) {
+			continue
 		}
 		split := op.Cols // a run never crosses into the scaled columns
 		switch {

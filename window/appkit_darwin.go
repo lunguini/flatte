@@ -73,6 +73,7 @@ var (
 	cgContextSetRGBFillColor    func(ctx uintptr, r, g, b, a float64)
 	cgContextSetRGBStrokeColor  func(ctx uintptr, r, g, b, a float64)
 	cgContextFillRect           func(ctx uintptr, r CGRect)
+	cgContextSetBlendMode       func(ctx uintptr, mode int32)
 	cgContextClearRect          func(ctx uintptr, r CGRect)
 	cgContextSetLineWidth       func(ctx uintptr, w float64)
 	cgContextAddPath            func(ctx, path uintptr)
@@ -191,6 +192,7 @@ func bindFrameworks() error {
 		{&cgContextSetRGBFillColor, cg, "CGContextSetRGBFillColor"},
 		{&cgContextSetRGBStrokeColor, cg, "CGContextSetRGBStrokeColor"},
 		{&cgContextFillRect, cg, "CGContextFillRect"},
+		{&cgContextSetBlendMode, cg, "CGContextSetBlendMode"},
 		{&cgContextClearRect, cg, "CGContextClearRect"},
 		{&cgContextSetLineWidth, cg, "CGContextSetLineWidth"},
 		{&cgContextAddPath, cg, "CGContextAddPath"},
